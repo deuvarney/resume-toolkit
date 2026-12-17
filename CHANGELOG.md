@@ -4,6 +4,12 @@ All packages share one version (see VERSIONING.md).
 
 ## Unreleased
 
+- **`backend_focus` scorer:** a few points off jobs that are mainly or only backend
+  (−6 for a backend title with almost no frontend in the posting, −3 for a backend
+  title with some frontend or a neutral title on an all-backend posting; mixed
+  roles and full-stack / frontend titles are untouched). Patterns and points are
+  settings (`[plugins.backend_focus]`); add `backend_focus` to a profile's scorers
+  to use it.
 - **`url` column in `applications.csv`** (optional, the posting's link). The
   `applied` scorer reads it and marks that exact posting (`applied.this_job`), so
   "applied to this job" is told apart from "applied to this company before". A link

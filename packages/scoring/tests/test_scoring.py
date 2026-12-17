@@ -7,6 +7,7 @@ import pytest
 from rtk_core.testing import sandbox, settings
 from rtk_scoring import (
     Applied,
+    BackendFocus,
     Freshness,
     Industry,
     Level,
@@ -145,3 +146,20 @@ def test_applied_scoring_spares_current_employer(applied, tmp_path):
 
 def test_current_employer_comes_from_profile(applied):
     assert applied.settings["current_employer"] == "Initech"
+
+
+@pytest.mark.parametrize(
+    "title, description, skills, points",
+    [
+        ("Senior Backend Engineer", "Build APIs and services in Go. Own our backend.", [], -6),  # backend only
+        ("Backend Engineer", "APIs in Python; some React and a little CSS for internal tools.", [], -3),
+        ("Senior Backend Engineer", "React, Vue, CSS, HTML, front-end and UI work on our web app.", [], 0),  # mixed
+        ("Full Stack Engineer (Backend leaning)", "Backend APIs.", [], 0),  # the title promises more
+        ("Software Engineer", "Our backend team builds backend services. Server-side Java.", [], -3),
+        ("Software Engineer", "Backend services with a React frontend and a design system.", ["React"], 0),
+        ("Senior Backend Engineer", "", [], -3),  # no saved posting: the title alone, the smaller penalty
+    ],
+)
+def test_backend_focus(tmp_path, title, description, skills, points):
+    got = pts(BackendFocus, tmp_path, view(title=title, description=description, skills=skills))
+    assert got[0] == points and (bool(got[1]) == bool(points))

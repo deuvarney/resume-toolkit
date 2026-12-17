@@ -152,3 +152,51 @@ class RequiredSection(Scorer):
             p = self.settings["penalty_no_required_section"]
             return -p, [f"−{p} no clear required section"]
         return 0, []
+
+
+class BackendFocus(Scorer):
+    name = "backend_focus"
+    description = "A few points off when the job is mainly or only backend engineering"
+    defaults = {
+        # a title like this says backend...
+        "backend_title": r"(?i)\b(back[- ]?end|server[- ]side)\b",
+        # ...unless it also promises more than backend
+        "broad_title": r"(?i)\b(full[- ]?stack|front[- ]?end|ui|ux|web|mobile|product engineer)\b",
+        # what counts as a backend / frontend mention in the posting and its top skills
+        "backend_terms": r"(?i)\b(back[- ]?end|server[- ]side)\b",
+        "frontend_terms": r"(?i)\b(front[- ]?end|full[- ]?stack|react|vue|angular|svelte|next\.?js|css|html|ui|"
+        r"user interfaces?|web app(lication)?s?|design systems?)\b",
+        "min_frontend_mentions": 2,  # fewer than this = no real frontend work in the posting
+        "mixed_frontend_mentions": 6,  # this many or more = a mixed role, whatever the title says
+        "min_backend_mentions": 3,  # a neutral title needs this many backend mentions to count
+        "backend_only_penalty": 6,  # backend title, (almost) no frontend in the posting
+        "mainly_backend_penalty": 3,  # backend title with some frontend, or a neutral title on a backend posting
+    }
+
+    def setup(self):
+        s = self.settings
+        self.title_rx, self.broad_rx = re.compile(s["backend_title"]), re.compile(s["broad_title"])
+        self.be_rx, self.fe_rx = re.compile(s["backend_terms"]), re.compile(s["frontend_terms"])
+
+    def mentions(self, view):
+        text = " ".join([view.get("description") or "", " · ".join(view.get("skills") or [])])
+        return len(self.be_rx.findall(text)), len(self.fe_rx.findall(text))
+
+    def score(self, view, job):
+        s, title = self.settings, view.get("title") or ""
+        if self.broad_rx.search(title):
+            return 0, []
+        be, fe = self.mentions(view)
+        has_text = bool(view.get("description"))
+        if has_text and fe >= s["mixed_frontend_mentions"]:
+            return 0, []
+        if self.title_rx.search(title):
+            if has_text and fe < s["min_frontend_mentions"]:
+                p = s["backend_only_penalty"]
+                return -p, [f"−{p} backend-only role (title, and {fe} frontend mentions in the posting)"]
+            p = s["mainly_backend_penalty"]
+            return -p, [f"−{p} backend title" + (f" ({fe} frontend mentions in the posting)" if has_text else "")]
+        if be >= s["min_backend_mentions"] and fe < s["min_frontend_mentions"]:
+            p = s["mainly_backend_penalty"]
+            return -p, [f"−{p} mainly backend posting ({be} backend, {fe} frontend mentions)"]
+        return 0, []

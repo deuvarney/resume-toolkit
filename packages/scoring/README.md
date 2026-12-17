@@ -4,16 +4,14 @@ The parts of the 0–100 fit score behind the "Recommended" sort. Each scorer
 adds or subtracts points and gives a reason (hover a card's score to see them);
 the engine adds them in the profile's order and clamps the total.
 
+`backend_focus` takes a few points off a job that is mainly or only backend
+engineering: a backend title with (almost) no frontend in the posting loses
+the most; a neutral title on an all-backend posting loses a little; a title or
+posting that is clearly mixed loses nothing.
+
 `applied` also puts the "Applied" chip on a card, from your application log and
 any folders of past applications. Your current employer gets a "Current
-employer" chip instead, read from your applicant profile. A row's optional `url`
-column (the posting's link) marks that exact posting as applied to.
-
-`uv run applications` checks the application log: extra spaces, dates in other
-formats, one spelling per status, exact and likely duplicate rows, and cells that
-look garbled. It writes nothing unless you pass `--write` (which saves a backup
-first); likely duplicates are merged only with `--write --merge`, and garbled
-cells are only reported.
+employer" chip instead, read from your applicant profile.
 
 <!-- generated: uv run toolkit readmes (edit above this line, not below) -->
 
@@ -37,6 +35,7 @@ cells are only reported.
 | `scorer.warnings` | Points off per warning and per top skill that's a stack you lack |
 | `scorer.applied` | "Applied" chip from your application log and folders, and points off for a past application |
 | `scorer.required_section` | Points off when the posting has no clear required section |
+| `scorer.backend_focus` | A few points off when the job is mainly or only backend engineering |
 
 #### `scorer.salary`
 
@@ -145,6 +144,23 @@ Settings, with their defaults, in `user/toolkit.toml`:
 ```toml
 [plugins.required_section]
 penalty_no_required_section = 3
+```
+
+#### `scorer.backend_focus`
+
+Settings, with their defaults, in `user/toolkit.toml`:
+
+```toml
+[plugins.backend_focus]
+backend_title = '(?i)\b(back[- ]?end|server[- ]side)\b'
+broad_title = '(?i)\b(full[- ]?stack|front[- ]?end|ui|ux|web|mobile|product engineer)\b'
+backend_terms = '(?i)\b(back[- ]?end|server[- ]side)\b'
+frontend_terms = '(?i)\b(front[- ]?end|full[- ]?stack|react|vue|angular|svelte|next\.?js|css|html|ui|user interfaces?|web app(lication)?s?|design systems?)\b'
+min_frontend_mentions = 2
+mixed_frontend_mentions = 6
+min_backend_mentions = 3
+backend_only_penalty = 6
+mainly_backend_penalty = 3
 ```
 
 ### Commands
