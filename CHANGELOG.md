@@ -27,6 +27,12 @@ All packages share one version (see VERSIONING.md).
   day), unrated or stale first, with ratings, layoff notices from your files and
   research links; an Add form per company (dates default to today); a rating
   request for Claude Code (first 10 by score).
+- **Skill names** from job boards are respelled (`Next.Js` → `Next.js`, `Ci/Cd` →
+  `CI/CD`, `.Net` → `.NET`) and de-duplicated when cards are built
+  (`rtk_core.util.skill_name`). Case-sensitive stack patterns now match tags they
+  used to miss (e.g. `\.NET\b` on `.Net`), which lowers some scores.
+- The `skills` scorer records `my_skills` on each card, so the results page can
+  highlight your skills.
 
 ## 0.0.1
 

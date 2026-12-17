@@ -31,6 +31,218 @@ def text(fragment):
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", fragment or "")).split())
 
 
+# Job boards title-case skill tags ("Next.Js", "Ci/Cd", "Graphql"). skill_name()
+# restores the usual spelling: known names from SKILL_SPELLING, ".js"/".NET"
+# suffixes, and short Title-case tokens (2-3 letters) read as acronyms unless
+# they're ordinary words or names in SKILL_WORDS.
+SKILL_SPELLING = {
+    s.lower(): s
+    for s in [
+        "GraphQL",
+        "MySQL",
+        "PostgreSQL",
+        "NoSQL",
+        "TypeScript",
+        "JavaScript",
+        "GitHub",
+        "GitLab",
+        "OpenAI",
+        "LangChain",
+        "RabbitMQ",
+        "MongoDB",
+        "DynamoDB",
+        "OAuth",
+        "gRPC",
+        "tRPC",
+        "WebSockets",
+        "WebSocket",
+        "iOS",
+        "macOS",
+        "DevOps",
+        "DevSecOps",
+        "MLOps",
+        "LLMOps",
+        "GenAI",
+        "SDKs",
+        "APIs",
+        "LLMs",
+        "SaaS",
+        "REST",
+        "RESTful",
+        "SQLAlchemy",
+        "pytest",
+        "mypy",
+        "NumPy",
+        "PyTorch",
+        "TensorFlow",
+        "FastAPI",
+        "jQuery",
+        "SCSS",
+        "Sass",
+        "SvelteKit",
+        "OpenTelemetry",
+        "OpenShift",
+        "Elasticsearch",
+        "OpenSearch",
+        "BigQuery",
+        "ClickHouse",
+        "PagerDuty",
+        "SageMaker",
+        "CloudFormation",
+        "CloudWatch",
+        "EventBridge",
+        "uv",
+        "dbt",
+        "npm",
+        "pnpm",
+        "Neo4j",
+        "EC2",
+        "S3",
+        "K8s",
+        "JSON",
+        "YAML",
+        "HTML",
+        "CSS",
+        "HTTP",
+        "HTTPS",
+        "Redis",
+        "gRPC",
+        "LLM",
+        "NestJS",
+        "NextJS",
+        "VS",
+        "WordPress",
+        "PySpark",
+        "PHPUnit",
+        "OCaml",
+        "ESLint",
+        "SQLite",
+        "MariaDB",
+        "CockroachDB",
+        "AppSync",
+        "LaunchDarkly",
+        "HubSpot",
+        "Salesforce",
+        "ServiceNow",
+        "GitOps",
+        "ArgoCD",
+        "FinOps",
+        "IoT",
+        "IPv4",
+        "IPv6",
+        "IaC",
+        "DoD",
+        "OWASP",
+        "WCAG",
+        "FHIR",
+        "RBAC",
+        "ABAC",
+        "HIPAA",
+        "Nx",
+        "Wix",
+    ]
+}
+SKILL_SPELLING["google ad manager"] = "Google Ad Manager"
+SKILL_WORDS = {
+    w.lower()
+    for w in [
+        "Go",
+        "Git",
+        "Vue",
+        "Bun",
+        "Gin",
+        "Jax",
+        "Elm",
+        "and",
+        "or",
+        "of",
+        "for",
+        "the",
+        "to",
+        "in",
+        "on",
+        "as",
+        "at",
+        "by",
+        "Web",
+        "App",
+        "Bot",
+        "Big",
+        "Low",
+        "New",
+        "Key",
+        "Raw",
+        "Run",
+        "Log",
+        "Map",
+        "Set",
+        "Tag",
+        "Hub",
+        "Lab",
+        "Ops",
+        "Pub",
+        "Sub",
+        "Do",
+        "Use",
+        "Air",
+        "Bit",
+        "Box",
+        "Fly",
+        "Hat",
+        "Red",
+        "Sun",
+        "Ace",
+        "Arm",
+        "Ant",
+        "End",
+        "Non",
+        "Bus",
+        "Sim",
+        "Top",
+        "Now",
+        "Win",
+        "Fx",
+    ]
+}
+
+
+def skill_name(skill):
+    """One skill tag in its usual spelling: "Next.Js" -> "Next.js", "Ci/Cd" -> "CI/CD"."""
+    s = " ".join((skill or "").split())
+    if s.lower() in SKILL_SPELLING:
+        return SKILL_SPELLING[s.lower()]
+    out = []
+    for i, tok in enumerate(re.split(r"([A-Za-z]+)", s)):
+        if i % 2 == 0:  # separators, digits, punctuation
+            out.append(tok)
+            continue
+        low, prev = tok.lower(), "".join(out)
+        if low == "x" and re.search(r"\d\.$", prev):  # "4.X" -> "4.x"
+            out.append("x")
+        elif prev.endswith(".") and low == "js":
+            out.append("js")
+        elif prev.endswith(".") and low == "net":
+            out.append("NET")
+        elif low in SKILL_SPELLING:
+            out.append(SKILL_SPELLING[low])
+        elif re.fullmatch(r"[A-Z][a-z]{1,2}", tok) and low not in SKILL_WORDS and not re.search(r"\d$", prev):
+            out.append(tok.upper())
+        else:
+            out.append(tok)
+    return "".join(out)
+
+
+def skill_list(skills):
+    """skill_name() on each tag, dropping repeats (case-insensitive), order kept."""
+    seen, out = set(), []
+    for x in skills:
+        name = skill_name(x)
+        if name and name.lower() not in seen:
+            seen.add(name.lower())
+            out.append(name)
+    return out
+
+
 def short(line, n=160):
     return line if len(line) <= n else line[: n - 1] + "…"
 
