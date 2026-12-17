@@ -10,6 +10,44 @@ All packages share one version (see VERSIONING.md).
   roles and full-stack / frontend titles are untouched). Patterns and points are
   settings (`[plugins.backend_focus]`); add `backend_focus` to a profile's scorers
   to use it.
+- **`url` column in `applications.csv`** (optional, the posting's link). The
+  `applied` scorer reads it and marks that exact posting (`applied.this_job`), so
+  "applied to this job" is told apart from "applied to this company before". A link
+  past the last column of an older six-column header is read too (#9).
+- **`uv run applications`** checks the application log: extra spaces, dates in
+  other formats, one spelling per status, exact and likely duplicate rows, cells
+  that look garbled, values past the last column. It writes nothing without
+  `--write` (which saves a backup first); likely duplicates merge only with
+  `--merge`; garbled cells are only reported.
+- **Results page redesign** (`viewer.html`). A slim sticky toolbar (search, sort,
+  each active filter as a removable chip) with the full filter set in a dialog;
+  stat tiles that double as quick filters; run details folded away. Cards are
+  about half as tall: your skills in blue, stacks you lack in red, flagged ones in
+  amber, the rest behind "+N more"; the score's main reasons inline; one-line
+  notes; icon buttons (description, saved posting, research, copy tailoring
+  request); same-company roles folded under the top one. Filters: minimum score,
+  level, minimum salary (replaces the slider), overall company rating (unrated
+  companies kept by default). Filters live in the URL and localStorage. Keyboard
+  shortcuts, a jump-to-top button, and the page's own tooltips (hover, focus or
+  tap) replace the browser's. The count line now counts matches and
+  less-preferred jobs correctly.
+- **Marks** (interested / skip / applied, with undo, saved in the browser) and a
+  "Marked, all days" view. A job already in `applications.csv` (by its posting
+  URL) shows "Applied to this job" and no Applied button.
+- **"To save" queue:** the page can't write files, so rows for your own files wait
+  there: applications you marked, plus ratings and layoff / WARN notices entered
+  in the Companies dialog. One section per file with its CSV rows, "Copy with
+  header" for a new file, and one request for Claude Code covering all of them.
+- **Companies dialog:** the companies in view (or marked interested, or the whole
+  day), unrated or stale first, with ratings, layoff notices from your files and
+  research links; an Add form per company (dates default to today); a rating
+  request for Claude Code (first 10 by score).
+- **Skill names** from job boards are respelled (`Next.Js` → `Next.js`, `Ci/Cd` →
+  `CI/CD`, `.Net` → `.NET`) and de-duplicated when cards are built
+  (`rtk_core.util.skill_name`). Case-sensitive stack patterns now match tags they
+  used to miss (e.g. `\.NET\b` on `.Net`), which lowers some scores.
+- The `skills` scorer records `my_skills` on each card, so the results page can
+  highlight your skills.
 
 ## 0.0.1
 

@@ -34,8 +34,11 @@ class Skills(Scorer):
         alts = "|".join(re.escape(x) for x in sorted(self.settings["my_skills"], key=len, reverse=True))
         self.rx = re.compile(r"(?<![\w])(?:" + alts + r")(?![\w])", re.I) if alts else re.compile(r"(?!x)x")
 
+    def annotate(self, view, job):
+        view["my_skills"] = [x for x in view["skills"] if self.rx.search(x)]
+
     def score(self, view, job):
-        mine = [x for x in view["skills"] if self.rx.search(x)]
+        mine = view.get("my_skills") or [x for x in view["skills"] if self.rx.search(x)]
         pts = min(self.settings["skill_points_max"], self.settings["skill_points_each"] * len(mine))
         return pts, [
             f"+{pts} your stack in top skills: {', '.join(mine)}" if mine else "+0 none of your stack in top skills"

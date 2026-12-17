@@ -20,6 +20,9 @@ dependencies = ["rtk-core"]
 "scorer.required_section" = "rtk_scoring:RequiredSection"
 "scorer.backend_focus" = "rtk_scoring:BackendFocus"
 
+[project.scripts]
+applications = "rtk_scoring.cli:main"
+
 [tool.uv.sources]
 rtk-core = { workspace = true }
 

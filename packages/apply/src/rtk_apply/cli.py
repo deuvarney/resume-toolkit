@@ -76,7 +76,7 @@ CATEGORIES = [
     (
         "Demographic / EEO (you answer)",
         None,
-        r"(?i)gender|race|ethnic|hispanic|latino|veteran|disabilit|sexual orientation|transgender|pronoun|age range|lgbt",
+        r"(?i)gender|race|ethnic|hispanic|latino|veteran|disabilit|sexual orientation|transgender|pronoun|age range|lgbt|equal (?:employment )?opportunity|voluntary self",
     ),
     ("Sponsorship", "facts.md", r"(?i)sponsor|visa|immigration|h-?1b"),
     (
@@ -87,7 +87,7 @@ CATEGORIES = [
     (
         "Citizenship / clearance",
         "open-questions.md",
-        r"(?i)citizen|clearance|polygraph|export control|itar|permanent resident",
+        r"(?i)citizen|clearance|polygraph|export (?:control|compliance)|u\.s\. person|itar|permanent resident|government official",
     ),
     (
         "Location / residence",
@@ -97,12 +97,12 @@ CATEGORIES = [
     (
         "Relocation / on-site",
         "open-questions.md",
-        r"(?i)relocat|on-?site|in[- ]office|hybrid|commut|days (?:a|per) week",
+        r"(?i)relocat|on-?site|in[- ]office|hybrid|commut|days (?:a|per) week|in-person|travel",
     ),
     (
         "Pay expectations",
         "open-questions.md",
-        r"(?i)salary|compensation|pay expectation|desired pay|(?:hourly|pay) rate|salary range",
+        r"(?i)salary|compensation|pay expectation|desired pay|(?:hourly|pay) rate|salary range|^\W*currency\b",
     ),
     (
         "Start date / notice",
@@ -117,7 +117,7 @@ CATEGORIES = [
     (
         "Previously worked here / referral",
         "facts.md",
-        r"(?i)previously (?:worked|employed|applied)|ever worked|ever been (?:an )?(?:employee|employed|contractor|credentialed)|employed by or engaged|immediate (?:or close )?family|worked (?:at|for) .* before|former employee|\breferr|know anyone|relatives?|related to",
+        r"(?i)previously (?:worked|employed|applied|been employed)|have you been employed by|existing employee|contract work for|ever worked|ever been (?:an )?(?:employee|employed|contractor|credentialed)|employed by or engaged|immediate (?:or close )?family|worked (?:at|for) .* before|former employee|\breferr|know anyone|relatives?|related to",
     ),
     (
         "How did you hear",
@@ -137,7 +137,7 @@ CATEGORIES = [
     (
         "Why this company",
         "why-company.md",
-        r"(?i)why (?:do you want to|are you interested|.*interest)|why .* (?:join|work (?:at|for|with))|what (?:interests|excites|draws|attracts) you|why us|motivat|^\W*why [A-Z]|what made you (?:decide|want) to apply",
+        r"(?i)why (?:do you want to|are you interested|.*interest)|why .* (?:join|work (?:at|for|with))|what (?:interests|excites|draws|attracts) you|why us|motivat|^\W*why [A-Z]|what made you (?:decide|want) to apply|why you're applying|purpose means to you",
     ),
     (
         "AI-assisted development",
@@ -168,6 +168,11 @@ CATEGORIES = [
         r"(?i)(?:what|which) (?:company stages?|company size|industries|type\(?s?\)? of opportunit|work environment)|preferred work environment|interested in\?$",
     ),
     (
+        "Marketing opt-in (you answer)",
+        None,
+        r"(?i)stay up to date|receive (?:job )?alerts|similar jobs|newsletter|talent community",
+    ),
+    (
         "Icebreaker / personality",
         None,
         r"(?i)snack|fun fact|hobb|favorite (?:book|food|movie|tool)|superpower|outside of work",
@@ -180,22 +185,22 @@ CATEGORIES = [
     (
         "Experience story (role-specific)",
         "proudest-work.md",
-        r"(?i)describe (?:your|a time|an? )|tell us about (?:your|a time|an? )|walk us through|give an example|share an example",
+        r"(?i)describe (?:your|a time|an? |the )|tell us about (?:your|a time|an? )|walk us through|give an example|share an example",
     ),
     (
         "Experience / skills check",
         "open-questions.md",
-        r"(?i)years of experience|how many years|experience with|proficien|familiar with|have you (?:used|worked with|built)|rate your|level of",
+        r"(?i)years of experience|how many years|^\W*(?:total )?years\b|years of hands-on|experience do you have|experience with|proficien|familiar with|have you (?:used|worked with|built)|rate your|level of|do you have experience|are you experienced",
     ),
     (
         "Languages spoken",
         None,
-        r"(?i)language skill|languages? (?:do you )?speak|fluent|proficiency in (?:english|spanish)",
+        r"(?i)language skill|languages? (?:do you )?speak|english level|fluent|proficiency in (?:english|spanish)",
     ),
     (
         "Contact / profile fields",
         "facts.md",
-        r"(?i)^(?:(?:first|last|full|middle|preferred|legal)\s*(?:&|and)?\s*)*name\b|twitter|\bx\b ?/|handle|college||e-?mail|phone|linkedin|github|website|portfolio|resume|cv|cover letter|current (?:company|employer|title)|most recent (?:company|employer)|school|university|degree|education|pronunciation",
+        r"(?i)legal (?:first |last |birth )?name|other links|stackexchange|^(?:(?:first|last|full|middle|preferred|legal)\s*(?:&|and)?\s*)*name\b|twitter|\bx\b ?/|handle|college|e-?mail|phone|linkedin|github|website|portfolio|resume|cv|cover letter|current (?:company|employer|title)|most recent (?:company|employer)|school|university|degree|education|pronunciation",
     ),
     (
         "Open-ended / anything else",

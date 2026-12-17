@@ -163,4 +163,8 @@ backend_only_penalty = 6
 mainly_backend_penalty = 3
 ```
 
+### Commands
+
+- `uv run applications`: Check the application log for duplicates, odd dates and spellings; tidy it with --write.
+
 <!-- end generated -->

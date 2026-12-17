@@ -46,9 +46,16 @@ def test_sample_ratings_and_layoffs_load(tmp_path):
 
 
 def test_sample_applications_csv_header():
-    assert (EX / "reference" / "applications.csv").read_text().splitlines()[
-        0
-    ] == "company,role,salary,applied,updated,status"
+    import csv
+
+    from rtk_scoring.tidy import COLUMNS, tidy
+
+    path = EX / "reference" / "applications.csv"
+    assert path.read_text().splitlines()[0] == ",".join(COLUMNS)
+    with path.open(newline="") as f:
+        reader = csv.DictReader(f)
+        res = tidy(list(reader), reader.fieldnames)
+    assert not res.fixes and not res.likely and not res.warnings  # the sample is already tidy
 
 
 def test_sample_resume_passes_the_checker(tmp_path):

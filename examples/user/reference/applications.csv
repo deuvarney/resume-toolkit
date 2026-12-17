@@ -1,5 +1,5 @@
-company,role,salary,applied,updated,status
-Umbrella Health,Senior Software Engineer,"$160,000-$190,000",2026-10-02,2026-10-20,Interviewing
-Stark Payments,Staff Frontend Engineer,180K-230K,2026-10-15,,Pending
-Wayne Logistics,Senior Full Stack Engineer,,2026-09-01,2026-09-12,Rejected
-Hooli,Software Engineer III,$150K-$175K,2026-11-03,,Recruiter contact
+company,role,salary,applied,updated,status,url
+Umbrella Health,Senior Software Engineer,"$160,000-$190,000",2026-10-02,2026-10-20,Interviewing,
+Stark Payments,Staff Frontend Engineer,180K-230K,2026-10-15,,Pending,https://example.com/jobs/staff-frontend
+Wayne Logistics,Senior Full Stack Engineer,,2026-09-01,2026-09-12,Rejected,
+Hooli,Software Engineer III,$150K-$175K,2026-11-03,,Recruiter contact,

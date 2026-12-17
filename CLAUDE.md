@@ -195,6 +195,13 @@ and never submit a form; the user submits.
 
 Listed in `CLAUDE.local.md` (they involve the user's work history).
 
+## Backlog
+
+Known defects and follow-ups are GitHub issues (`gh issue list`). File new ones with
+`gh issue create` in the same shape: a title, labels (`bug`/`enhancement` plus an
+`area: ...` label), then Problem, Seen, Where, Proposed fix, Done when. Issues are
+public: no personal details, private source names, or copied posting text.
+
 ## Tests
 
 `make check` (lint, format, types, READMEs, all tests; about 30 s) before and after any
@@ -241,7 +248,7 @@ opens at the start and fills in live; Ctrl-C keeps what was checked.
 | `packages/scoring/`, `packages/signals/` | Scorers for the 0–100 fit score; `applied` (chip from `user/reference/applications.csv`), `company_signals` (ratings, layoffs, research links; `uv run company-signals`) |
 | `packages/outputs/` | Outputs `viewer` (results page; template `viewer.html` there) and `report` (`user/jobs/<day>.md`) |
 | `user/jobs/` | Results: `index.html` + `data/<day>.js`, `<day>.json` (merged state), `seen.json`, `postings/<id>.md` (use as the job description when tailoring), `logs/jobwatch.log` and `errors.log` |
-| `user/reference/applications.csv` | Private. The user's application log (company, role, salary, applied, updated, status). **Outcomes are incomplete** (statuses weren't always updated), so don't draw strong conclusions from status counts. When the user says they applied somewhere, append a row (date as YYYY-MM-DD, status `Pending`) |
+| `user/reference/applications.csv` | Private. The user's application log (company, role, salary, applied, updated, status). **Outcomes are incomplete** (statuses weren't always updated), so don't draw strong conclusions from status counts. When the user says they applied somewhere, append a row (date as YYYY-MM-DD, status `Pending`, the posting's link in `url` when known). `uv run applications` checks it for duplicates and odd dates (`--write` tidies, after a backup) |
 | `user/reference/company-ratings.csv`, `user/reference/layoffs/*.csv` | Private. Ratings (one row per company + source, newest `checked` wins) and layoff/WARN exports the user downloaded |
 | `packages/apply/` | `uv run ats fetch <url>`: company-site posting + application form via public feeds, questions mapped to the answer bank. **Run `fetch` only on jobs the user names, never in bulk.** `harvest` grows `user/reference/answers/question-catalog.md`; `catalog` rebuilds it offline |
 
