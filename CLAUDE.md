@@ -195,6 +195,13 @@ and never submit a form; the user submits.
 
 Listed in `CLAUDE.local.md` (they involve the user's work history).
 
+## Backlog
+
+Known defects and follow-ups are GitHub issues (`gh issue list`). File new ones with
+`gh issue create` in the same shape: a title, labels (`bug`/`enhancement` plus an
+`area: ...` label), then Problem, Seen, Where, Proposed fix, Done when. Issues are
+public: no personal details, private source names, or copied posting text.
+
 ## Tests
 
 `make check` (lint, format, types, READMEs, all tests; about 30 s) before and after any
