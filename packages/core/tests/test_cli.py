@@ -68,7 +68,7 @@ def test_check_plugins_version(tmp_path, capsys):
     assert "profile default (default)" in capsys.readouterr().out
     tk.cmd_plugins(paths)
     out = capsys.readouterr().out
-    assert "sources:" in out and "builtin" in out and "api 1" in out
+    assert "sources:" in out and "boards" in out and "api 1" in out
     tk.cmd_version(paths)
     assert "plugin API 1" in capsys.readouterr().out
 
