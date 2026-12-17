@@ -40,7 +40,7 @@ description = "Company job boards; every check and scorer; results page + report
 sources = ["boards"]
 checks = ["title", "us_location", "stack", "eligibility"]
 scorers = ["salary", "skills", "level", "title_bonus", "industry", "remote", "freshness",
-           "warnings", "applied", "required_section", "company_signals"]
+           "warnings", "applied", "required_section", "company_signals", "backend_focus"]
 outputs = ["viewer", "report"]
 
 [profiles.plain]
@@ -163,6 +163,25 @@ level_points = [['(?i)\b(staff|principal|distinguished)\b', 15], ['(?i)\b(lead|s
 
 [plugins.title_bonus]
 patterns = [['(?i)full[- ]?stack|platform', 5]]
+
+# A few points off when a job is mainly or only backend engineering (for a
+# frontend / full-stack search). The title decides first: one that also says
+# full-stack, frontend, UI, web, mobile or product engineer is never penalized.
+# Then the saved posting and its top skills are counted for backend and
+# frontend mentions. Backend title + fewer than min_frontend_mentions frontend
+# mentions = backend_only_penalty; backend title with some frontend, or a
+# neutral title on a posting with min_backend_mentions+ backend and almost no
+# frontend = mainly_backend_penalty; mixed_frontend_mentions+ = a mixed role, 0.
+[plugins.backend_focus]
+backend_title = '(?i)\b(back[- ]?end|server[- ]side)\b'
+broad_title = '(?i)\b(full[- ]?stack|front[- ]?end|ui|ux|web|mobile|product engineer)\b'
+backend_terms = '(?i)\b(back[- ]?end|server[- ]side)\b'
+frontend_terms = '(?i)\b(front[- ]?end|full[- ]?stack|react|vue|angular|svelte|next\.?js|css|html|ui|user interfaces?|web app(lication)?s?|design systems?)\b'
+min_frontend_mentions = 2
+mixed_frontend_mentions = 6
+min_backend_mentions = 3
+backend_only_penalty = 6
+mainly_backend_penalty = 3
 
 [plugins.industry]
 pattern = '(?i)fintech|payments|education'
