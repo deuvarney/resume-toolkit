@@ -24,7 +24,7 @@ from typing import Any
 
 from rtk_core.api import DROP, NON_US, RateLimited, empty_check
 from rtk_core.plugins import create
-from rtk_core.util import age_minutes, days_between, load_json, salary_range, write_atomic
+from rtk_core.util import age_minutes, days_between, load_json, salary_range, skill_list, write_atomic
 
 log = logging.getLogger("jobwatch")
 EMPTY_STATE: dict[str, Any] = {"matches": {}, "rejected": {}, "non_us": {}, "runs": []}
@@ -90,7 +90,7 @@ class Pipeline:
     def view(self, j, status, is_new):
         """The fields the results page needs for one job, annotated and scored."""
         r = j.get("check", {})
-        skills = [x.strip() for x in (j.get("top_skills") or "").split(",") if x.strip()]
+        skills = skill_list(x.strip() for x in (j.get("top_skills") or "").split(",") if x.strip())
         low, high = salary_range(j.get("salary"))
         # entries saved before warnings carried a reason
         old_reason = (
@@ -113,6 +113,7 @@ class Pipeline:
             age_minutes=age_minutes(j.get("posted")),
             skills=skills,
             lacking_skills=[],
+            my_skills=[],
             flags=r.get("flags", []),
             has_required_section=r.get("has_required_section", True),
             warnings=[

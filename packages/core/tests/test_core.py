@@ -7,7 +7,7 @@ from rtk_core.api import Check, Scorer
 from rtk_core.config import Config, ConfigError
 from rtk_core.plugins import PluginError, create, plugin_class, register, unregister
 from rtk_core.testing import sample_config, sandbox
-from rtk_core.util import age_minutes, posted_text, salary_range, salary_top
+from rtk_core.util import age_minutes, posted_text, salary_range, salary_top, skill_list, skill_name
 
 
 # --------------------------------------------------------------------- config
@@ -109,6 +109,33 @@ def test_salary_range(salary, expected):
 
 def test_salary_top():
     assert salary_top("110K-160K Annually") == 160000 and salary_top("") == 0
+
+
+@pytest.mark.parametrize(
+    "raw, name",
+    [
+        ("Next.Js", "Next.js"),
+        ("Ci/Cd Pipelines", "CI/CD Pipelines"),
+        ("Asp.Net Core", "ASP.NET Core"),
+        ("Graphql", "GraphQL"),
+        ("Server-Sent Events (Sse)", "Server-Sent Events (SSE)"),
+        ("Neo4J", "Neo4j"),
+        ("Uv", "uv"),
+        ("Arcgis Javascript Api 4.X", "Arcgis JavaScript API 4.x"),
+        ("Git", "Git"),
+        ("Go", "Go"),
+        ("GCP", "GCP"),
+        ("Kubernetes", "Kubernetes"),
+        ("End-To-End Testing", "End-To-End Testing"),
+        ("Win32", "Win32"),
+    ],
+)
+def test_skill_name(raw, name):
+    assert skill_name(raw) == name
+
+
+def test_skill_list_drops_repeats():
+    assert skill_list(["Git", "git", "Ci/Cd", "CI/CD", " Docker "]) == ["Git", "CI/CD", "Docker"]
 
 
 @pytest.mark.parametrize(
