@@ -2,6 +2,32 @@
 
 All packages share one version (see VERSIONING.md).
 
+## Unreleased
+
+- **Results page redesign** (`viewer.html`). A slim sticky toolbar (search, sort,
+  each active filter as a removable chip) with the full filter set in a dialog;
+  stat tiles that double as quick filters; run details folded away. Cards are
+  about half as tall: your skills in blue, stacks you lack in red, flagged ones in
+  amber, the rest behind "+N more"; the score's main reasons inline; one-line
+  notes; icon buttons (description, saved posting, research, copy tailoring
+  request); same-company roles folded under the top one. Filters: minimum score,
+  level, minimum salary (replaces the slider), overall company rating (unrated
+  companies kept by default). Filters live in the URL and localStorage. Keyboard
+  shortcuts, a jump-to-top button, and the page's own tooltips (hover, focus or
+  tap) replace the browser's. The count line now counts matches and
+  less-preferred jobs correctly.
+- **Marks** (interested / skip / applied, with undo, saved in the browser) and a
+  "Marked, all days" view. A job already in `applications.csv` (by its posting
+  URL) shows "Applied to this job" and no Applied button.
+- **"To save" queue:** the page can't write files, so rows for your own files wait
+  there: applications you marked, plus ratings and layoff / WARN notices entered
+  in the Companies dialog. One section per file with its CSV rows, "Copy with
+  header" for a new file, and one request for Claude Code covering all of them.
+- **Companies dialog:** the companies in view (or marked interested, or the whole
+  day), unrated or stale first, with ratings, layoff notices from your files and
+  research links; an Add form per company (dates default to today); a rating
+  request for Claude Code (first 10 by score).
+
 ## 0.0.1
 
 First versioned release: the toolkit as packages.
