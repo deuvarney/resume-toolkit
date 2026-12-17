@@ -235,14 +235,24 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 @pytest.mark.skipif(not Path(CHROME).exists(), reason="needs Google Chrome")
 def test_page_renders_in_chrome(ctx):
     url = go(ctx, FakeSource(ctx, fake_jobs()))
-    dom = subprocess.run(
-        [CHROME, "--headless=new", "--disable-gpu", "--virtual-time-budget=5000", "--dump-dom", url],
-        capture_output=True,
-        text=True,
-        timeout=60,
-    ).stdout
-    assert dom.count('class="card job') == 2 and "Showing 2 of 2 matches" in dom
-    assert "Research:" in dom and "no rating" in dom
+
+    def dom(u):
+        return subprocess.run(
+            [CHROME, "--headless=new", "--disable-gpu", "--virtual-time-budget=5000", "--dump-dom", u],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        ).stdout
+
+    page = dom(url)
+    assert page.count('class="card job') == 2 and "Showing all 2 jobs (2 matches + 0 less preferred)" in page
+    assert 'aria-label="Research the company"' in page and 'aria-label="No rating"' in page
+    assert 'class="chip mine"' in page
+    # the page's own tooltips, never the browser's
+    assert 'data-tip="1"' in page and ' title="' not in page.split("<main", 1)[1]
+    # filters ride in the URL: nothing scores above 100
+    page = dom(url + "&score=101")
+    assert "Showing 0 of 2 jobs" in page and "Score 101+" in page
 
 
 @pytest.mark.slow

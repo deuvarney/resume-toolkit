@@ -2,7 +2,9 @@
 <!-- Job watcher viewer. TEMPLATE: edit this file in packages/outputs/src/rtk_outputs/; the viewer output copies
      it to jobs/index.html. Data comes from <home>/jobs/data/<day>.js (one per day) and
      <home>/jobs/data/index.js (list of days), loaded with <script> tags so the page
-     works straight from disk. All job text is inserted with textContent. -->
+     works straight from disk. All job text is inserted with textContent.
+     Filters live in the URL (#<day>&remote=1&score=70) and in localStorage; marks
+     (interested / skip / applied) live in localStorage only, on this browser. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -10,76 +12,153 @@
 <title>Job matches</title>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--muted:#5d6678;--line:#e3e6ec;--accent:#2952cc;
---accent-soft:#e8eefc;--warn:#9a5b00;--warn-soft:#fff3dc;--bad:#b42318;--bad-soft:#fde8e7;--good:#1a7f45;--good-soft:#e3f5ea;color-scheme:light}
+--accent-soft:#e8eefc;--warn:#9a5b00;--warn-soft:#fff3dc;--bad:#b42318;--bad-soft:#fde8e7;--good:#1a7f45;--good-soft:#e3f5ea;
+--shadow:0 10px 30px rgba(20,30,50,.18);color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b1f27;--ink:#e6e9ef;--muted:#9aa3b5;--line:#2c323d;--accent:#8aa8ff;
---accent-soft:#232c45;--warn:#f0b75a;--warn-soft:#3a2e17;--bad:#ff8a80;--bad-soft:#3d1f1d;--good:#6fd59a;--good-soft:#173325;color-scheme:dark}}
+--accent-soft:#232c45;--warn:#f0b75a;--warn-soft:#3a2e17;--bad:#ff8a80;--bad-soft:#3d1f1d;--good:#6fd59a;--good-soft:#173325;
+--shadow:0 10px 30px rgba(0,0,0,.5);color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-.wrap{max-width:980px;margin:0 auto;padding:28px 16px 64px}
-header{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
-header h1{margin:0 0 2px;font-size:26px}
+.wrap{max-width:980px;margin:0 auto;padding:24px 16px 80px}
+button{font:inherit;color:inherit}
+a{color:var(--accent)}
+header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;justify-content:space-between}
+header h1{margin:0 0 2px;font-size:24px}
 .sub{color:var(--muted);margin:0}
-select,input[type=search]{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:20px 0 10px}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
-.stat .n{font-size:24px;font-weight:650}
-.stat .l{color:var(--muted);font-size:13px}
-.runs{color:var(--muted);font-size:13px;margin:0 0 12px}
-.controls{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0 12px;border-bottom:1px solid var(--line);margin-bottom:8px}
-.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:6px 0}
-.row input[type=search]{flex:1 1 260px}
-.row label{font-size:14px;color:var(--muted);display:flex;gap:6px;align-items:center}
-.salary-filter{display:flex;align-items:center;gap:10px;flex:1 1 360px}
-.salary-filter output{font-variant-numeric:tabular-nums;font-weight:600;min-width:120px;color:var(--ink)}
-.dual{position:relative;flex:1;height:28px;min-width:160px}
-.dual input[type=range]{position:absolute;inset:0;width:100%;margin:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}
-.dual input[type=range]::-webkit-slider-thumb{pointer-events:auto;-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--accent);border:2px solid var(--card);cursor:pointer;margin-top:-7px}
-.dual input[type=range]::-moz-range-thumb{pointer-events:auto;width:16px;height:16px;border-radius:50%;background:var(--accent);border:2px solid var(--card);cursor:pointer}
-.dual input[type=range]::-webkit-slider-runnable-track{height:4px;background:transparent}
-.dual .track{position:absolute;left:0;right:0;top:12px;height:4px;border-radius:2px;background:var(--line)}
-.dual .fill{position:absolute;top:12px;height:4px;border-radius:2px;background:var(--accent)}
-.showing{font-size:13px;color:var(--muted)}
-h2{font-size:18px;margin:26px 0 6px}
-.section-note{color:var(--muted);font-size:13px;margin:0 0 12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:0 0 12px}
-.card h3{margin:0;font-size:17px;line-height:1.35}
+select,input[type=search]{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* stat tiles double as quick filters */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0 8px}
+.tile{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
+.tile:hover{border-color:var(--accent)}
+.tile[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.tile .n{display:block;font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
+.tile .l{display:block;color:var(--muted);font-size:13px}
+details.rundetails{font-size:13px;color:var(--muted);margin:0 0 6px}
+details.rundetails summary{cursor:pointer;padding:2px 0}
+details.rundetails ul{margin:4px 0 6px;padding-left:18px}
+
+/* slim sticky toolbar; the full set of filters is in the dialog */
+.toolbar{position:sticky;top:0;z-index:3;background:var(--bg);padding:10px 0 8px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.tb-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tb-row input[type=search]{flex:1 1 240px;min-width:0}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn .badge{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:var(--accent);color:#fff;font-size:12px;font-weight:650;text-align:center}
+.active-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:13px}
+.fchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:1px 4px 1px 10px;font-size:12.5px;cursor:pointer}
+.fchip span{font-size:14px;line-height:1;padding:0 4px}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font-size:13px}
+.linkbtn:hover{text-decoration:underline}
+.showing{color:var(--muted);margin-left:auto}
+
+/* filter dialog */
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:0;width:min(560px,calc(100% - 32px));box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(10,14,22,.45)}
+.dlg-head,.dlg-foot{display:flex;align-items:center;gap:10px;padding:14px 18px}
+.dlg-head{border-bottom:1px solid var(--line)}
+.dlg-head h2{margin:0;font-size:17px;flex:1}
+.dlg-foot{border-top:1px solid var(--line);flex-wrap:wrap}
+.dlg-foot .spacer{flex:1}
+.dlg-body{padding:6px 18px 12px;max-height:min(70vh,640px);overflow:auto}
+fieldset{border:0;margin:0;padding:10px 0;border-bottom:1px solid var(--line)}
+fieldset:last-child{border-bottom:0}
+legend{font-weight:600;font-size:14px;padding:0;margin-bottom:6px}
+.fgrid{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:14px}
+.fgrid label{display:flex;gap:6px;align-items:center}
+.hint{color:var(--muted);font-size:12.5px;margin:4px 0 0}
+kbd{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:var(--bg)}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;color:var(--muted);margin:4px 0 0}
+
+/* sections */
+h2.section{font-size:18px;margin:22px 0 6px}
+.section-note{color:var(--muted);font-size:13px;margin:0 0 10px}
+
+/* job cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px 10px;margin:0 0 10px;scroll-margin-top:120px}
+.card.cursor{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.card.mark-skip{opacity:.55}
+.card.mark-interested{box-shadow:inset 3px 0 0 var(--good)}
+.card.follower{margin-left:22px}
+.card h3{margin:0;font-size:16.5px;line-height:1.35}
 .card h3 a{color:var(--ink);text-decoration:none}
 .card h3 a:hover{color:var(--accent);text-decoration:underline}
-.company{color:var(--muted);margin:2px 0 10px}
-.co-meta{font-size:13.5px}
-.salary{float:right;font-weight:650;color:var(--good);margin-left:12px;white-space:nowrap}
-.salary.none{color:var(--muted);font-weight:400;font-style:italic}
-.salary{text-align:right}
+.company{color:var(--muted);margin:1px 0 8px;font-size:14px}
+.salary{float:right;text-align:right;font-weight:650;color:var(--good);margin-left:12px;white-space:nowrap}
+.salary.none{color:var(--muted);font-weight:400;font-style:italic;font-size:13.5px}
 .salary .avg{display:block;font-size:12.5px;font-weight:500;color:var(--muted)}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
-.chip{font-size:12.5px;padding:2px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line);color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0}
+.chip{font-size:12.5px;padding:1px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line);color:var(--muted);text-decoration:none}
+a.chip:hover{border-color:var(--accent)}
+button.chip{cursor:pointer}
 .chip.new{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
 .chip.score{background:var(--card);border-color:var(--accent);color:var(--accent);font-weight:650;cursor:help;font-variant-numeric:tabular-nums}
 .chip.score.hi{background:var(--accent);color:#fff}
 .chip.applied{background:var(--bad-soft);border-color:transparent;color:var(--bad);font-weight:600}
-details.desc{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 14px;margin:10px 0 0}
-details.desc summary{font-size:14px;padding:8px 0}
-details.desc .body{font-size:14px;line-height:1.55;max-height:480px;overflow:auto;padding:0 0 10px}
-details.desc h4{margin:12px 0 4px;font-size:14px}
-details.desc ul{margin:4px 0;padding-left:20px}
-details.desc p{margin:6px 0}
 .chip.remote{background:var(--good-soft);border-color:transparent;color:var(--good);font-weight:600}
 .chip.partial{background:var(--warn-soft);border-color:transparent;color:var(--warn);font-weight:600}
-.chip.skill{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
-.chip.lack{background:var(--bad-soft);border-color:transparent;color:var(--bad)}
-.note{font-size:13.5px;margin:6px 0 0;padding:6px 10px;border-radius:8px}
+.chip.mine{background:var(--accent-soft);border-color:transparent;color:var(--accent);font-weight:600}
+.chip.lack{background:var(--bad-soft);border-color:transparent;color:var(--bad);cursor:help}
+.chip.flag{background:var(--warn-soft);border-color:transparent;color:var(--warn);cursor:help}
+.chip.more{border-style:dashed}
+.chip.arrived{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.chip.warnchip{border-color:transparent;background:var(--warn-soft);color:var(--warn);cursor:help}
+.chip.multi{cursor:help;border-style:dashed}
+.why{font-size:12.5px;color:var(--muted);margin:2px 0 4px;font-variant-numeric:tabular-nums}
+.why .p{color:var(--good)} .why .m{color:var(--bad)}
+.note{font-size:13px;margin:5px 0 0;padding:4px 10px;border-radius:8px}
 .note.flag,.note.warn{background:var(--warn-soft);color:var(--warn)}
+.note.clip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help}
 .note.pref{background:var(--bg);color:var(--muted);border:1px dashed var(--line)}
-.saved{margin:8px 0 0;font-size:13.5px}
-.saved a,td a{color:var(--accent)}
-details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 18px;margin:12px 0}
-summary{cursor:pointer;font-weight:600;padding:10px 0}
+.rating{color:var(--good);font-weight:600;text-decoration:none;font-variant-numeric:tabular-nums;cursor:help}
+a.rating{cursor:pointer}
+a.rating:hover{text-decoration:underline}
+.rating.low{color:var(--warn)}
+.rating.stale{color:var(--muted);font-weight:500}
+.norating{font-style:italic;opacity:.75}
+.company .norating{display:inline-flex;vertical-align:-2px;font-style:normal;color:var(--muted)}
+
+/* card footer: one action row */
+.actions{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:13px;margin-top:8px;padding-top:6px;border-top:1px solid var(--line)}
+.actions a{text-decoration:none}
+.actions a:hover{text-decoration:underline}
+.actions .marks{margin-left:auto;display:flex;gap:4px}
+.iconbar{display:flex;gap:2px;align-items:center}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:30px;height:28px;border:1px solid transparent;border-radius:7px;background:none;color:var(--muted);cursor:pointer;padding:0}
+.ib:hover,.ib:focus-visible{color:var(--accent);background:var(--accent-soft)}
+.ib[aria-expanded=true],details.menu[open]>summary.ib{color:var(--accent);background:var(--accent-soft);border-color:var(--accent)}
+.mk{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:1px 10px;font-size:12.5px;cursor:pointer;color:var(--muted)}
+.mk:hover{border-color:var(--accent);color:var(--ink)}
+.mk[aria-pressed=true]{font-weight:600;color:#fff}
+.mk.interested[aria-pressed=true]{background:var(--good);border-color:var(--good)}
+.mk.skip[aria-pressed=true]{background:var(--muted);border-color:var(--muted)}
+.mk.applied[aria-pressed=true]{background:var(--bad);border-color:var(--bad)}
+@media (prefers-color-scheme:dark){.mk[aria-pressed=true]{color:#12151b}}
+details.menu{position:relative;display:inline-block}
+details.menu summary{list-style:none;cursor:pointer}
+details.menu summary::-webkit-details-marker{display:none}
+details.menu .pop{position:absolute;z-index:2;top:calc(100% + 4px);left:0;min-width:160px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px 0}
+details.menu .pop a{display:block;padding:4px 14px;text-decoration:none;white-space:nowrap}
+details.menu .pop a:hover{background:var(--accent-soft)}
+.desc-body{font-size:14px;line-height:1.55;max-height:480px;overflow:auto;margin:8px 0 2px;padding:8px 14px;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.desc-body h4{margin:12px 0 4px;font-size:14px}
+.desc-body ul{margin:4px 0;padding-left:20px}
+.desc-body p{margin:6px 0}
+.group{margin:8px 0 0;font-size:13px}
+
+/* rejected / outside the US tables */
+details.fold{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 18px;margin:12px 0}
+details.fold>summary{cursor:pointer;font-weight:600;padding:10px 0}
 table{width:100%;border-collapse:collapse;font-size:14px;margin:0 0 12px}
 td{padding:8px 6px;border-top:1px solid var(--line);vertical-align:top}
-td .why{color:var(--bad);font-weight:600}
+td .whyno{color:var(--bad);font-weight:600}
 td q{color:var(--muted)}
 .empty{color:var(--muted);font-style:italic}
 .errors{color:var(--bad)}
+
+/* live run banner */
 .live{display:flex;gap:10px;align-items:center;margin:16px 0 0;padding:10px 14px;border-radius:10px;font-size:14px;border:1px solid var(--line);background:var(--card)}
 .live.running{border-color:var(--accent);background:var(--accent-soft)}
 .live.stopped{border-color:transparent;background:var(--warn-soft);color:var(--warn)}
@@ -89,18 +168,82 @@ td q{color:var(--muted)}
 @keyframes pulse{50%{opacity:.25}}
 .card.arrived{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
 tr.arrived td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
-.chip.arrived{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
-.rating{color:var(--good);font-weight:600;font-size:13.5px;text-decoration:none;cursor:help;font-variant-numeric:tabular-nums}
-a.rating{cursor:pointer}
-a.rating:hover{text-decoration:underline}
-.rating.low{color:var(--warn)}
-.rating.stale{color:var(--muted);font-weight:500}
-.norating{font-size:13px;font-style:italic;opacity:.75}
-.research{margin:8px 0 0;font-size:13px;color:var(--muted)}
-.research a{color:var(--accent);margin-right:10px;white-space:nowrap}
-@media (prefers-reduced-motion:reduce){.live.running .dot{animation:none}}
-.hidden{display:none!important}
-@media (max-width:560px){.salary{float:none;display:block;margin:4px 0 0}}
+
+/* jump to top + toast */
+#totop{position:fixed;right:20px;bottom:20px;z-index:4;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);box-shadow:var(--shadow);cursor:pointer;font-size:18px;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .15s,transform .15s}
+#totop.show{opacity:1;transform:none;pointer-events:auto}
+#totop:hover{border-color:var(--accent);color:var(--accent)}
+#toast{position:fixed;left:50%;bottom:20px;z-index:5;transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 14px;font-size:14px;display:flex;gap:12px;align-items:center;max-width:calc(100% - 100px);transition:opacity .15s,transform .15s}
+#toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast button{background:none;border:0;color:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0}
+@media (prefers-reduced-motion:reduce){.live.running .dot{animation:none}#totop,#toast{transition:none}}
+
+/* our tooltip: one element, filled per target (text, or a small layout) */
+#tip{position:fixed;z-index:6;max-width:min(380px,calc(100vw - 16px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:8px 12px;font-size:13px;line-height:1.45;pointer-events:none;opacity:0;transform:translateY(2px);transition:opacity .1s,transform .1s}
+#tip.show{opacity:1;transform:none}
+#tip .t-head{font-weight:650;margin-bottom:4px}
+#tip .t-muted{color:var(--muted)}
+#tip table{margin:0;font-size:13px;width:auto}
+#tip td{border:0;padding:1px 8px 1px 0;vertical-align:top}
+#tip td.pts{text-align:right;font-variant-numeric:tabular-nums;font-weight:650;white-space:nowrap}
+#tip .p{color:var(--good)} #tip .m{color:var(--bad)}
+#tip ul{margin:2px 0;padding-left:16px}
+[data-tip]{cursor:help}
+.t-muted{color:var(--muted)}
+a[data-tip],button[data-tip]{cursor:pointer}
+@media (prefers-reduced-motion:reduce){#tip{transition:none}}
+
+/* log + companies dialogs */
+dialog.wide{width:min(900px,calc(100% - 32px))}
+.dtable td{white-space:nowrap}
+.dtable td:first-child,.dtable td.wrap{white-space:normal}
+.dtable{width:100%;font-size:13.5px}
+.dtable th{text-align:left;font-weight:600;color:var(--muted);font-size:12.5px;padding:6px 6px;border-bottom:1px solid var(--line)}
+.dtable td{padding:6px}
+.dtable .num{text-align:right;font-variant-numeric:tabular-nums}
+.dtable .links a{margin-right:8px;white-space:nowrap;font-size:12.5px;text-decoration:none}
+.dtable .links a:hover{text-decoration:underline}
+.dtable tr.unrated td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
+.preview{width:100%;min-height:90px;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
+.btn.tool{font-size:14px}
+.btn.tool .badge{background:var(--bad)}
+.dlg-body{overflow-x:auto}
+.savesec{margin:10px 0 18px}
+.savesec h3{font-size:15px;margin:6px 0}
+.savesec .fgrid{margin-top:6px}
+.queued{font-size:12.5px;color:var(--accent);font-weight:600}
+tr.addtr>td{background:var(--bg);white-space:normal}
+tr.justadded>td{animation:added 2.4s ease-out}
+@keyframes added{0%,40%{background:var(--accent-soft)}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){tr.justadded>td{animation:none;background:var(--accent-soft)}}
+.addrow{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:6px 2px}
+.addrow .hint{grid-column:1/-1;margin:0}
+.addbox h4{margin:0 0 6px;font-size:14px}
+.addbox .fgrid{gap:8px 12px;margin-bottom:8px}
+.fgrid label.ff{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:12.5px;color:var(--muted)}
+.ff input,.ff select{font:inherit;font-size:13.5px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+.ff input[type=url],.ff input[type=text]{min-width:180px}
+.ff input[type=number]{width:90px}
+.ff span{display:flex;gap:6px}
+@media (max-width:560px){.addrow{grid-template-columns:1fr}}
+
+.hidden,.folded{display:none!important}
+@media (max-width:560px){
+  .wrap{padding-top:16px}
+  header h1{font-size:21px}
+  .salary{float:none;display:block;text-align:left;margin:4px 0 0}
+  .salary .avg{display:inline;margin-left:6px}
+  .card.follower{margin-left:10px}
+  .actions .marks{margin-left:0;width:100%}
+  .active-row .showing{margin-left:0;width:100%}
+  .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .tile{padding:6px 10px}
+  .tile .n{font-size:18px}
+  .tile .l{font-size:12px;line-height:1.3}
+  dialog{width:100%;max-width:100%;height:100%;max-height:100%;border-radius:0;margin:0}
+  dialog[open]{display:flex;flex-direction:column}
+  .dlg-body{max-height:none;flex:1}
+}
 </style>
 </head>
 <body>
@@ -113,45 +256,130 @@ a.rating:hover{text-decoration:underline}
     <label class="sub">Day <select id="day"></select></label>
   </header>
   <div class="live hidden" id="live" role="status" aria-live="polite"><span class="dot"></span><span id="livetext"></span></div>
-  <div class="stats" id="stats"></div>
-  <p class="runs" id="runs"></p>
+  <div class="tiles" id="tiles" role="group" aria-label="Quick filters"></div>
+  <details class="rundetails" id="rundetails"><summary id="runsummary">Run details</summary><div id="runbody"></div></details>
 
-  <div class="controls">
-    <div class="row">
-      <input id="q" type="search" placeholder="Filter by title, company, skill, location…">
-      <label>Sort <select id="sort">
-        <option value="score">Recommended</option><option value="salary">Salary</option>
-        <option value="age">Newest</option><option value="company">Company</option>
-      </select></label>
-      <label>Posted within <select id="within">
-        <option value="99999999">Any time</option><option value="1440">24 hours</option>
-        <option value="4320">3 days</option><option value="10080">7 days</option>
-      </select></label>
+  <div class="toolbar">
+    <div class="tb-row">
+      <input id="q" type="search" placeholder="Filter by title, company, skill, location…  ( / )" aria-label="Search">
+      <select id="sort" aria-label="Sort">
+        <option value="score">Sort: Recommended</option><option value="salary">Sort: Salary</option>
+        <option value="age">Sort: Newest</option><option value="company">Sort: Company</option>
+      </select>
+      <button class="btn" id="openfilters" type="button" aria-haspopup="dialog">Filters<span class="badge hidden" id="fcount"></span></button>
+      <button class="btn tool" id="opencompanies" type="button" aria-haspopup="dialog">Companies</button>
+      <button class="btn tool hidden" id="openlog" type="button" aria-haspopup="dialog">To save<span class="badge" id="logcount"></span></button>
     </div>
-    <div class="row">
-      <div class="salary-filter">
-        <span class="sub">Salary</span>
-        <div class="dual">
-          <div class="track"></div><div class="fill" id="fill"></div>
-          <input id="smin" type="range" step="10000" aria-label="Minimum salary">
-          <input id="smax" type="range" step="10000" aria-label="Maximum salary">
-        </div>
-        <output id="srange"></output>
-      </div>
-      <label><select id="spresence">
-        <option value="all">With or without salary</option>
-        <option value="with">Only with a salary</option>
-        <option value="without">Only without a salary</option>
-      </select></label>
-      <label><input id="remoteonly" type="checkbox"> Fully remote only</label>
-      <label><input id="hideapplied" type="checkbox"> Hide companies I've applied to</label>
-      <label id="newwrap" class="hidden"><input id="newonly" type="checkbox"> New this run only</label>
-    </div>
-    <div class="showing" id="showing"></div>
+    <div class="active-row" id="active"></div>
   </div>
 
   <main id="main"></main>
 </div>
+
+<dialog id="filters" aria-labelledby="ftitle">
+  <form method="dialog" id="fform" novalidate>
+    <div class="dlg-head"><h2 id="ftitle">Filters</h2><button class="btn" value="done" aria-label="Close">✕</button></div>
+    <div class="dlg-body">
+      <fieldset><legend>Fit</legend>
+        <div class="fgrid">
+          <label>Score at least <select id="f-score">
+            <option value="0">Any</option><option value="50">50</option><option value="60">60</option>
+            <option value="70">70</option><option value="80">80</option></select></label>
+          <label><input type="checkbox" id="f-group"> Group roles at the same company</label>
+        </div>
+      </fieldset>
+      <fieldset><legend>Company</legend>
+        <div class="fgrid">
+          <label>Overall rating at least <select id="f-rating">
+            <option value="0">Any</option><option value="3">3.0</option><option value="3.5">3.5</option>
+            <option value="4">4.0</option><option value="4.5">4.5</option></select></label>
+          <label><input type="checkbox" id="f-unrated"> Include companies without a rating</label>
+        </div>
+        <p class="hint">Overall = every saved rating for the company, weighted by its review count. Most companies aren't rated yet, so unrated ones stay in unless you untick the box.</p>
+      </fieldset>
+      <fieldset><legend>Salary</legend>
+        <div class="fgrid">
+          <label>Top of range at least <select id="f-minpay">
+            <option value="0">Any</option><option value="120000">$120K</option><option value="150000">$150K</option>
+            <option value="180000">$180K</option><option value="200000">$200K</option><option value="250000">$250K</option></select></label>
+          <label><select id="f-pay" aria-label="Salary listed">
+            <option value="all">With or without a salary</option><option value="with">Only with a salary</option>
+            <option value="without">Only without a salary</option></select></label>
+        </div>
+        <p class="hint">Jobs without a listed salary stay in unless you pick “Only with a salary”.</p>
+      </fieldset>
+      <fieldset><legend>Where and when</legend>
+        <div class="fgrid">
+          <label><input type="checkbox" id="f-remote"> Fully remote only</label>
+          <label>Posted within <select id="f-within">
+            <option value="99999999">Any time</option><option value="1440">24 hours</option>
+            <option value="4320">3 days</option><option value="10080">7 days</option></select></label>
+          <label id="f-newwrap"><input type="checkbox" id="f-new"> New this run only</label>
+        </div>
+      </fieldset>
+      <fieldset><legend>Level</legend>
+        <div class="fgrid" id="f-levels"></div>
+      </fieldset>
+      <fieldset><legend>Applications and marks</legend>
+        <div class="fgrid">
+          <label><input type="checkbox" id="f-applied"> Hide companies I've applied to</label>
+          <label>Show <select id="f-marks">
+            <option value="open">Everything except skipped</option><option value="all">Everything</option>
+            <option value="interested">Only interested</option><option value="skip">Only skipped</option></select></label>
+        </div>
+        <p class="hint">Marks are saved in this browser only.
+          <button type="button" class="linkbtn" id="exportmarks">Export marks</button> ·
+          <button type="button" class="linkbtn" id="importmarks">Import</button>
+          <input type="file" id="importfile" accept="application/json,.json" class="hidden"></p>
+      </fieldset>
+      <fieldset><legend>Keyboard</legend>
+        <div class="keys">
+          <span><kbd>/</kbd></span><span>Search</span>
+          <span><kbd>j</kbd> <kbd>k</kbd></span><span>Next / previous job</span>
+          <span><kbd>o</kbd></span><span>Open the posting</span>
+          <span><kbd>d</kbd></span><span>Show or hide the description</span>
+          <span><kbd>i</kbd> <kbd>x</kbd> <kbd>a</kbd></span><span>Mark interested / skip / applied</span>
+          <span><kbd>t</kbd></span><span>Copy the tailoring request</span>
+          <span><kbd>f</kbd> <kbd>c</kbd> <kbd>l</kbd></span><span>Filters / companies / to save</span>
+        </div>
+      </fieldset>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="btn" id="resetfilters">Reset all</button>
+      <span class="spacer"></span>
+      <span class="showing" id="dlgshowing"></span>
+      <button class="btn primary" value="done">Done</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="logdlg" class="wide" aria-labelledby="logtitle">
+  <form method="dialog" novalidate>
+    <div class="dlg-head"><h2 id="logtitle">To save</h2><button class="btn" value="done" aria-label="Close">✕</button></div>
+    <div class="dlg-body" id="logbody"></div>
+    <div class="dlg-foot">
+      <button type="button" class="btn" id="logcopyreq">Copy one request for Claude Code</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn primary" id="logdone">Mark all as saved</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="codlg" class="wide" aria-labelledby="cotitle">
+  <form method="dialog" novalidate>
+    <div class="dlg-head"><h2 id="cotitle">Companies</h2><button class="btn" value="done" aria-label="Close">✕</button></div>
+    <div class="dlg-body" id="cobody"></div>
+    <div class="dlg-foot">
+      <button type="button" class="btn" id="cocopy">Copy rating request for Claude Code</button>
+      <span class="spacer"></span>
+      <button class="btn primary" value="done">Done</button>
+    </div>
+  </form>
+</dialog>
+
+<button id="totop" type="button" aria-label="Back to top">↑</button>
+<div id="tip" role="tooltip" aria-hidden="true"></div>
+<div id="toast" role="status" aria-live="polite"><span id="toastmsg"></span><button id="toastact" type="button" class="hidden"></button><button id="toastundo" type="button" class="hidden">Undo</button></div>
 
 <script>
 "use strict";
@@ -163,57 +391,258 @@ function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
-    if (k === "class") el.className = v; else if (k.startsWith("data-")) el.setAttribute(k, v); else el[k] = v;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("data-") || k.startsWith("aria-")) el.setAttribute(k, v);
+    else if (k === "onclick") el.addEventListener("click", v);
+    else if (k === "tip" || k === "qtip") setTip(el, v, k === "tip");
+    else el[k] = v;
   }
-  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
+  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
   return el;
 }
+// ---- tooltips: ours, not the browser's. tip = text ("\n" = new line) or a
+// function returning nodes, built when shown. "tip" targets join the tab order
+// (keyboard users get the tip on focus); "qtip" ones (skill chips) don't.
+const TIPS = new WeakMap();
+function setTip(el, v, focusable) {
+  TIPS.set(el, v);
+  el.dataset.tip = "1";
+  if (focusable && !el.matches("a[href], button, input, select, textarea") && !el.hasAttribute("tabindex")) el.tabIndex = 0;
+}
+let TIP_EL = null, TIP_TIMER = null;
+function tipContent(v) {
+  const c = typeof v === "function" ? v() : v;
+  if (typeof c !== "string") return [c].flat(Infinity).filter(x => x != null && x !== false);  // optional lines may be null
+  return c.split("\n").map((line, i) => h("div", {class: i ? "" : "t-first"}, line));
+}
+function showTip(el) {
+  const v = TIPS.get(el);
+  if (!v) return;
+  const box = $("tip");
+  // a modal dialog sits in the top layer: the tip must live inside it to show
+  const host = el.closest("dialog") || document.body;
+  if (box.parentNode !== host) host.append(box);
+  box.replaceChildren(...tipContent(v));
+  if (TIP_EL && TIP_EL !== el) TIP_EL.removeAttribute("aria-describedby");
+  TIP_EL = el;
+  el.setAttribute("aria-describedby", "tip");
+  box.setAttribute("aria-hidden", "false");
+  box.style.left = "0px"; box.style.top = "0px";
+  box.classList.add("show");
+  const r = el.getBoundingClientRect(), b = box.getBoundingClientRect(), pad = 8;
+  let top = r.top - b.height - 8;
+  if (top < pad) top = r.bottom + 8;
+  const left = Math.max(pad, Math.min(innerWidth - b.width - pad, r.left + r.width / 2 - b.width / 2));
+  box.style.left = left + "px"; box.style.top = Math.min(top, innerHeight - b.height - pad) + "px";
+}
+function hideTip() {
+  clearTimeout(TIP_TIMER);
+  if (TIP_EL) TIP_EL.removeAttribute("aria-describedby");
+  TIP_EL = null;
+  $("tip").classList.remove("show");
+  $("tip").setAttribute("aria-hidden", "true");
+}
+const tipTarget = e => e.target instanceof Element ? e.target.closest("[data-tip]") : null;
+document.addEventListener("mouseover", e => {
+  const el = tipTarget(e);
+  if (el === TIP_EL) return;
+  clearTimeout(TIP_TIMER);
+  if (!el) { TIP_TIMER = setTimeout(hideTip, 80); return; }
+  TIP_TIMER = setTimeout(() => showTip(el), TIP_EL ? 0 : 250);  // instant when moving between tips
+});
+document.addEventListener("focusin", e => { const el = tipTarget(e); if (el && el.matches(":focus-visible")) showTip(el); else if (!el) hideTip(); });
+document.addEventListener("focusout", e => { if (tipTarget(e) === TIP_EL) hideTip(); });
+// touch: tap a tip target (not a link or button) to toggle its tip
+document.addEventListener("pointerup", e => {
+  if (e.pointerType !== "touch") return;
+  const el = tipTarget(e);
+  if (!el) { hideTip(); return; }
+  if (el.matches("a[href], button")) return;
+  if (TIP_EL === el) hideTip(); else showTip(el);
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && TIP_EL) hideTip(); }, true);
+window.addEventListener("scroll", () => { if (TIP_EL) hideTip(); }, {passive: true});
+
+// ---- icons: small inline SVGs (stroke = currentColor, so they follow the theme)
+const ICONS = {
+  text: ["M4 6h16", "M4 12h16", "M4 18h10"],                                     // description
+  file: ["M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6", "M15 3h6v6", "M21 3l-8 8"],  // saved posting
+  search: ["M18 11a7 7 0 1 1-14 0a7 7 0 1 1 14 0", "M21 21l-4.3-4.3"],            // research
+  clipboard: ["M9 3h6v4H9z", "M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2", "M9 13h6", "M9 17h4"],
+  nostar: ["M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z", "M3 3l18 18"],  // no rating
+};
+function icon(name, size = 16) {
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+  for (const [k, v] of Object.entries({viewBox: "0 0 24 24", width: size, height: size, fill: "none", stroke: "currentColor",
+    "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", focusable: "false"})) svg.setAttribute(k, v);
+  for (const d of ICONS[name]) { const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); svg.append(p); }
+  return svg;
+}
+
 // Job links: any https URL (sources other than Built In link to company boards).
 const safeUrl = u => (typeof u === "string" && u.startsWith("https://")) ? u : "#";
 const httpsUrl = u => (typeof u === "string" && u.startsWith("https://")) ? u : null;
+const plural = (n, w) => `${n} ${n === 1 ? w : w.endsWith("y") && !/[aeiou]y$/.test(w) ? w.slice(0, -1) + "ies" : w + "s"}`;
+const money = n => n >= 1000 ? "$" + Math.round(n / 1000) + "K" : "$" + n;
 
-// Employee ratings (saved by hand in reference/company-ratings.csv) and recent
-// layoffs (from CSVs in reference/layoffs/). Null for rows without signals.
-// One letter per source on the company line ("G 4.2 (1.2k)"); the tooltip has
-// the full name, review count and date. Unknown sources use their first letter.
-const SOURCE_LETTER = {glassdoor: "G", indeed: "I", blind: "B", comparably: "C", "levels.fyi": "L"};
-const compact = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(n);
+// localStorage can be missing or throw (private windows, blocked storage).
+function lsGet(key, fallback) {
+  try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); } catch (e) { return fallback; }
+}
+function lsSet(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* not saved */ } }
 
-function ratingsInline(s) {
-  if (!s) return null;
-  if (!s.ratings.length) {
-    return [" · ", h("span", {class: "norating", title: "No rating saved yet (reference/company-ratings.csv)"}, "no rating")];
+// ---- filters: state, URL hash, saved defaults
+const DEFAULTS = {sort: "score", within: 99999999, minpay: 0, pay: "all", score: 0, remote: false,
+                  hideapplied: false, newonly: false, levelsoff: [], marks: "open", group: true, minrating: 0, unrated: true};
+// URL key -> [state key, kind]
+const PARAMS = {sort: ["sort", "s"], within: ["within", "n"], minpay: ["minpay", "n"], pay: ["pay", "s"], score: ["score", "n"],
+                remote: ["remote", "b"], applied: ["hideapplied", "b"], new: ["newonly", "b"], levels: ["levelsoff", "l"],
+                marks: ["marks", "s"], group: ["group", "b"], rating: ["minrating", "n"], unrated: ["unrated", "b"]};
+let F = {...DEFAULTS, levelsoff: []};
+
+function filtersFrom(params) {
+  const f = {...DEFAULTS, levelsoff: []};
+  for (const [p, [k, kind]] of Object.entries(PARAMS)) {
+    if (!params.has(p)) continue;
+    const v = params.get(p);
+    f[k] = kind === "n" ? (+v || 0) : kind === "b" ? v === "1" : kind === "l" ? v.split("|").filter(x => x !== "") : v;
   }
-  return s.ratings.flatMap(r => {
-    const letter = SOURCE_LETTER[r.source.toLowerCase()] || r.source.charAt(0).toUpperCase();
-    const label = `${letter} ${r.rating.toFixed(1)}` + (r.reviews ? ` (${compact(r.reviews)})` : "");
-    const tip = [`${r.source} ${r.rating.toFixed(1)}` + (r.reviews ? ` from ${r.reviews.toLocaleString("en-US")} reviews` : ""),
-                 `Checked ${r.checked || "(no date)"}`,
-                 r.stale ? "Older than the stale limit, so not scored" : r.low ? "Below the low-rating mark" : "",
-                 r.notes].filter(Boolean).join("\n");
-    const cls = "rating" + (r.stale ? " stale" : r.low ? " low" : "");
-    const url = httpsUrl(r.url);
-    return [" · ", url ? h("a", {class: cls, href: url, target: "_blank", rel: "noopener", title: tip}, label)
-                       : h("span", {class: cls, title: tip}, label)];
-  });
+  if (!f.within) f.within = DEFAULTS.within;
+  return f;
+}
+function filtersTo(f) {
+  const p = new URLSearchParams();
+  for (const [name, [k, kind]] of Object.entries(PARAMS)) {
+    const v = f[k], d = DEFAULTS[k];
+    if (kind === "l") { if (v.length) p.set(name, v.join("|")); }
+    else if (v !== d) p.set(name, kind === "b" ? (v ? "1" : "0") : String(v));
+  }
+  return p.toString();
+}
+// "#2026-12-16&remote=1" -> {day, params}
+function parseHash() {
+  const [day, ...rest] = decodeURIComponent(location.hash.slice(1)).split("&");
+  return {day, params: new URLSearchParams(rest.join("&"))};
+}
+function saveFilters() {
+  const qs = filtersTo(F);
+  const want = "#" + (DAY || "") + (qs ? "&" + qs : "");
+  if (location.hash !== want) history.replaceState(null, "", want);
+  lsSet("jobwatch.filters", F);
+}
+
+// ---- marks (interested / skip / applied), this browser only
+// {id: {mark, day, title, company, at}}
+let MARKS = lsGet("jobwatch.marks", {});
+const markOf = id => (MARKS[id] && MARKS[id].mark) || null;
+function setMark(j, mark) {
+  const before = MARKS[j.id] ? {...MARKS[j.id]} : null;
+  if (!mark) delete MARKS[j.id];
+  else MARKS[j.id] = {mark, day: j._day || DAY, title: j.title, company: j.company, url: j.url,
+                      salary_low: j.salary_low || 0, salary_high: j.salary_high || 0, at: today(), logged: false};
+  lsSet("jobwatch.marks", MARKS);
+  return () => { if (before) MARKS[j.id] = before; else delete MARKS[j.id]; lsSet("jobwatch.marks", MARKS); refreshMarks(); apply(); updateLog(); };
+}
+
+// ---- small UI helpers
+let toastTimer = null;
+function toast(msg, undo, action) {
+  $("toastmsg").textContent = msg;
+  const b = $("toastundo"), a = $("toastact");
+  b.classList.toggle("hidden", !undo);
+  b.onclick = () => { undo(); hideToast(); };
+  a.classList.toggle("hidden", !action);
+  if (action) { a.textContent = action[0]; a.onclick = () => { hideToast(); action[1](); }; }
+  $("toast").classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, undo ? 6000 : 3000);
+}
+function hideToast() { $("toast").classList.remove("show"); }
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* fall back */ }
+  const ta = h("textarea", {value: text});
+  ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.append(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+  ta.remove();
+  return ok;
+}
+
+// Absolute path of a saved posting (jobs/postings/<id>.md) on this disk.
+function postingPath(j) {
+  if (!j.posting || location.protocol !== "file:") return null;
+  try { return decodeURIComponent(new URL(j.posting, location.href).pathname); } catch (e) { return null; }
+}
+function tailorRequest(j) {
+  const where = postingPath(j);
+  return `Tailor my resume for ${j.title} at ${j.company}. Job description: ${where || j.url}`;
+}
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+const usd = n => "$" + n.toLocaleString("en-US");
+const payText = m => m.salary_low && m.salary_high ? `${usd(m.salary_low)}-${usd(m.salary_high)}` : m.salary_high ? usd(m.salary_high) : "";
+// One row for reference/applications.csv: company,role,salary,applied,updated,status,url
+const csvLine = vals => vals.map(x => { const s = String(x ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(",");
+function csvRow(m) { return csvLine([m.company, m.title, payText(m), m.at, "", "Pending", m.url || ""]); }
+
+// ---- ratings, layoffs, research
+// Employee ratings (reference/company-ratings.csv) and recent layoffs
+// (reference/layoffs/). One rating shows (the most-reviewed current one,
+// with the site's full name); the others are in its tooltip.
+const compact = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(n);
+const siteName = s => ({"levels.fyi": "Levels.fyi"})[s.toLowerCase()] || s.charAt(0).toUpperCase() + s.slice(1);
+
+// One number per company for the rating filter: every saved rating, weighted by
+// its review count (a rating saved without a count weighs as 1 review).
+function overallRating(s) {
+  const rs = (s && s.ratings) || [];
+  if (!rs.length) return null;
+  const w = rs.reduce((t, r) => t + Math.max(1, r.reviews || 0), 0);
+  return rs.reduce((t, r) => t + r.rating * Math.max(1, r.reviews || 0), 0) / w;
+}
+
+function ratingBadge(s) {
+  if (!s) return null;
+  if (!s.ratings.length) return [" · ", h("span", {class: "norating", "aria-label": "No rating",
+    tip: "No rating saved yet.\nCompanies lists unrated ones and lets you add what you read."}, icon("nostar", 14))];
+  const rs = s.ratings.slice().sort((a, b) => (a.stale - b.stale) || ((b.reviews || 0) - (a.reviews || 0)));
+  const r = rs[0];
+  const tip = () => [h("div", {class: "t-head"}, "Employee ratings"), h("table", {}, h("tbody", {}, rs.map(x => h("tr", {},
+      h("td", {}, siteName(x.source)), h("td", {class: "pts " + (x.stale ? "" : x.low ? "m" : "p")}, x.rating.toFixed(1)),
+      h("td", {class: "t-muted"}, [x.reviews ? `${x.reviews.toLocaleString("en-US")} reviews` : "reviews not saved",
+        `checked ${x.checked || "(no date)"}`, x.stale ? "stale: not scored" : x.low ? "below the low mark" : ""].filter(Boolean).join(" · ")))))),
+    rs.length > 1 ? h("div", {}, `Overall ${overallRating(s).toFixed(1)} (weighted by reviews; the rating filter uses this)`) : null,
+    ...rs.filter(x => x.notes).map(x => h("div", {class: "t-muted"}, `${siteName(x.source)}: ${x.notes}`))];
+  const cls = "rating" + (r.stale ? " stale" : r.low ? " low" : "");
+  const label = `${siteName(r.source)} ${r.rating.toFixed(1)}` + (r.reviews ? ` (${compact(r.reviews)})` : "") + (rs.length > 1 ? ` +${rs.length - 1}` : "");
+  const url = httpsUrl(r.url);
+  return [" · ", url ? h("a", {class: cls, href: url, target: "_blank", rel: "noopener", tip}, label) : h("span", {class: cls, tip}, label)];
 }
 
 function layoffNote(s) {
   const L = s && s.layoffs;
   if (!L) return null;
-  const what = L.workers ? `${L.workers.toLocaleString("en-US")} workers in ${L.events} notice${L.events > 1 ? "s" : ""}`
-                         : `${L.events} notice${L.events > 1 ? "s" : ""}`;
-  return h("p", {class: "note flag", title: L.detail.join("\n")},
+  const what = L.workers ? `${L.workers.toLocaleString("en-US")} workers in ${plural(L.events, "notice")}` : plural(L.events, "notice");
+  return h("p", {class: "note flag", tip: () => [h("div", {class: "t-head"}, "Layoff notices"), h("ul", {}, L.detail.map(x => h("li", {}, x)))]},
     `📉 Layoffs in the last ${L.window_months} months: ${what}, latest ${L.latest} (${L.sources.join(", ")})`);
 }
 
-function researchLinks(links) {
-  if (!links || !links.length) return null;
-  return h("p", {class: "research"}, "Research: ",
-    links.map(([label, url]) => httpsUrl(url) && h("a", {href: url, target: "_blank", rel: "noopener"}, label)));
+function researchMenu(j) {
+  const links = (j.research || []).filter(([, url]) => httpsUrl(url));
+  const rated = ((j.signals && j.signals.ratings) || []).filter(r => httpsUrl(r.url))
+    .map(r => [`${siteName(r.source)} rating page`, r.url]);
+  const all = [...rated, ...links];
+  if (!all.length) return null;
+  return h("details", {class: "menu"}, h("summary", {class: "ib", "aria-label": "Research the company",
+      tip: "Research the company\nRatings and layoff searches"}, icon("search")),
+    h("div", {class: "pop"}, all.map(([label, url]) => h("a", {href: url, target: "_blank", rel: "noopener"}, label))));
 }
-const money = n => n >= 1000 ? "$" + Math.round(n / 1000) + "K" : "$" + n;
 
+// ---- data loading
 // The tag is removed once it has run, so live polling doesn't pile up tags.
 function loadScript(src) {
   return new Promise((ok, fail) => {
@@ -225,27 +654,37 @@ function loadScript(src) {
   });
 }
 
-let DATA = null, DAY = null;
+let DATA = null, DAY = null, JOBS = new Map();
 // Live run: while DATA.live.running, re-load this day's data file every few
 // seconds (local file only). KNOWN = job IDs on the page when it was opened;
 // ARRIVED = IDs that showed up since, highlighted on their cards.
 let POLL = null, KNOWN = new Set(), ARRIVED = new Set(), WATCHED = false;
+// UI state that survives live re-renders.
+const OPEN_DESC = new Set(), OPEN_SKILLS = new Set(), EXPANDED = new Set();
+let CURSOR = null;
 
 function workplaceChip(w) {
   if (!w) return null;
   if (/^remote$/i.test(w.trim())) return h("span", {class: "chip remote"}, "Fully remote");
   return h("span", {class: "chip partial"}, w.replace(/^In-Office/, "In-office").replace(/ or Hybrid$/, " or hybrid").replace(/ or Remote$/, " or remote"));
 }
+function locationChip(loc) {
+  if (!loc) return null;
+  if (/^\d+ Locations$/i.test(loc)) {
+    return h("span", {class: "chip multi", tip: "The listing only gives a count.\nThe places are on the posting."}, loc.replace("Locations", "locations"));
+  }
+  return h("span", {class: "chip"}, loc);
+}
 
-// Saved description: "## " lines are headings, "- " lines are bullets.
+// Saved description: "## " lines are headings, "- " / "• " lines are bullets.
 function description(text) {
-  const body = h("div", {class: "body"});
+  const body = h("div", {class: "desc-body"});
   let list = null;
   for (const raw of text.split("\n")) {
     const line = raw.trim();
-    if (!line) { list = null; continue; }
+    if (!line || line === "•") { list = null; continue; }
     if (line.startsWith("## ")) { list = null; body.append(h("h4", {}, line.slice(3))); }
-    else if (line.startsWith("- ")) { if (!list) body.append(list = h("ul")); list.append(h("li", {}, line.slice(2))); }
+    else if (/^[-•●] /.test(line)) { if (!list) body.append(list = h("ul")); list.append(h("li", {}, line.slice(2))); }
     else { list = null; body.append(h("p", {}, line)); }
   }
   return body;
@@ -257,47 +696,176 @@ function avgLine(j) {
   return h("span", {class: "avg"}, "avg " + money((j.salary_low + j.salary_high) / 2));
 }
 
+// Every reason behind the score, as a table: points, reason, detail.
+function scoreTip(j) {
+  const rows = (j.score_why || []).map(r => {
+    const m = /^([+\-−])\s*(\d+(?:\.\d+)?)\s+(.*)$/.exec(r);
+    if (!m) return h("tr", {}, h("td", {}), h("td", {}, r));
+    const [label, ...detail] = m[3].split(":");
+    const cls = +m[2] === 0 ? "" : m[1] === "+" ? "p" : "m";
+    return h("tr", {}, h("td", {class: "pts " + cls}, (m[1] === "+" ? "+" : "−") + m[2]),
+      h("td", {}, label, detail.length ? h("div", {class: "t-muted"}, detail.join(":").trim()) : null));
+  });
+  return [h("div", {class: "t-head"}, `Recommended score ${j.score ?? "–"} / 100`), h("table", {}, h("tbody", {}, rows))];
+}
+
+// The score's reasons, short: the biggest gains and every penalty.
+function whyLine(j) {
+  const parts = (j.score_why || []).map(r => {
+    const m = /^([+\-−])\s*(\d+(?:\.\d+)?)\s+(.*)$/.exec(r);
+    if (!m) return null;
+    const pts = (m[1] === "+" ? 1 : -1) * +m[2];
+    const label = m[3].split(":")[0].replace(/\s*\([^)]*\)/g, "").trim();
+    return pts ? {pts, label} : null;
+  }).filter(Boolean);
+  const minus = parts.filter(p => p.pts < 0).sort((a, b) => a.pts - b.pts);
+  const plus = parts.filter(p => p.pts > 0).sort((a, b) => b.pts - a.pts).slice(0, Math.max(2, 5 - minus.length));
+  parts.length = 0; parts.push(...plus, ...minus);
+  if (!parts.length) return null;
+  return h("div", {class: "why", tip: () => scoreTip(j)},
+    parts.map((p, i) => [i ? " · " : "", h("span", {class: p.pts > 0 ? "p" : "m"}, (p.pts > 0 ? "+" : "−") + Math.abs(p.pts)), " " + p.label]));
+}
+
+// Skills: yours first (blue), then ones you lack (red) and flagged ones (amber);
+// the rest fold behind "+N more".
+function mySkills(j) {
+  if (Array.isArray(j.my_skills)) return j.my_skills;
+  // data files written before my_skills: read them from the score reason
+  const r = (j.score_why || []).find(x => /your stack in top skills:/.test(x));
+  if (!r) return [];
+  const names = new Set(r.split(":").slice(1).join(":").split(",").map(x => x.trim().toLowerCase()));
+  return (j.skills || []).filter(s => names.has(s.toLowerCase()));
+}
+function skillChips(j) {
+  const skills = j.skills || [];
+  const lc = s => s.toLowerCase();
+  const mine = new Set(mySkills(j).map(lc)), lack = new Set((j.lacking_skills || []).map(lc));
+  const flags = (j.flags || []), flagSet = new Set(flags.map(lc));
+  const isFlag = s => flagSet.has(lc(s)) || [...flagSet].some(f => lc(s).includes(f));
+  const top = [], rest = [];
+  for (const s of skills) {
+    if (mine.has(lc(s))) top.push(h("span", {class: "chip mine", qtip: "One of your skills"}, s));
+    else if (lack.has(lc(s))) top.push(h("span", {class: "chip lack", qtip: "A stack you lack.\nA top skill here, but not in the required section, so the job stays in."}, s));
+    else if (isFlag(s)) top.push(h("span", {class: "chip flag", qtip: "Flagged in your config.\nMentioned in the posting; not a dealbreaker."}, "⚑ " + s));
+    else rest.push(s);
+  }
+  // flags the posting mentions that aren't among the top skills
+  for (const f of flags) if (!skills.some(s => lc(s).includes(lc(f)))) top.push(h("span", {class: "chip flag", qtip: "Flagged in your config.\nMentioned in the posting; not a dealbreaker."}, "⚑ " + f));
+  if (!top.length && !rest.length) return null;
+  const open = OPEN_SKILLS.has(j.id);
+  const box = h("div", {class: "chips skills"}, top);
+  if (rest.length) {
+    if (open) box.append(...rest.map(s => h("span", {class: "chip"}, s)));
+    box.append(h("button", {class: "chip more", type: "button", "aria-expanded": String(open),
+      onclick: () => { OPEN_SKILLS.has(j.id) ? OPEN_SKILLS.delete(j.id) : OPEN_SKILLS.add(j.id); box.replaceWith(skillChips(j)); }},
+      open ? "fewer" : `+${rest.length} ${top.length ? "more" : "skills"}`));
+  }
+  return box;
+}
+
+function markButtons(j) {
+  const m = markOf(j.id);
+  const btn = (mark, on, off) => h("button", {class: "mk " + mark, type: "button", "aria-pressed": String(m === mark),
+    onclick: () => doMark(j, mark)}, m === mark ? on : off);
+  const logged = j.applied && j.applied.this_job;  // in applications.csv already: the chip says so
+  return h("span", {class: "marks"},
+    btn("interested", "★ Interested", "☆ Interested"), btn("skip", "Skipped", "Skip"), logged ? null : btn("applied", "✓ Applied", "Applied"));
+}
+
+async function doMark(j, mark) {
+  const was = markOf(j.id), next = was === mark ? null : mark;
+  const undo = setMark(j, next);
+  refreshMarks(); apply(); updateLog();
+  if (next === "applied") {
+    const n = toLog().length;
+    toast(`Marked applied · ${plural(n, "application")} waiting in To save`, undo, ["Open", openLog]);
+  } else if (next === "skip") toast(`Skipped ${j.title}`, undo);
+  else if (next === "interested") toast("Marked interested. It's listed under “★ Marked” in the Day menu.", undo);
+  else toast("Mark cleared", undo);
+}
+
+function refreshMarks() {
+  document.querySelectorAll("#main .card.job").forEach(el => {
+    const j = JOBS.get(el.dataset.id); if (!j) return;
+    const m = markOf(j.id);
+    el.dataset.mark = m || "";
+    el.classList.toggle("mark-skip", m === "skip");
+    el.classList.toggle("mark-interested", m === "interested");
+    const old = el.querySelector(".marks"); if (old) old.replaceWith(markButtons(j));
+  });
+  updateDayMenu();
+}
+
+function toggleDesc(j, el) {
+  const btn = el.querySelector(".desc-toggle"); if (!btn) return;
+  const open = !OPEN_DESC.has(j.id);
+  open ? OPEN_DESC.add(j.id) : OPEN_DESC.delete(j.id);
+  btn.setAttribute("aria-expanded", String(open));
+  const body = el.querySelector(".desc-body");
+  if (body) body.classList.toggle("hidden", !open);
+  else if (open) el.querySelector(".actions").after(description(j.description));
+}
+
 function card(j) {
   const salary = j.salary ? h("span", {class: "salary"}, j.salary, avgLine(j)) : h("span", {class: "salary none"}, "Salary not listed");
-  const arrived = ARRIVED.has(j.id);
-  return h("article", {class: "card job" + (arrived ? " arrived" : ""), "data-id": j.id,
-      "data-text": [j.title, j.company, j.location, j.workplace, (j.skills || []).join(" ")].join(" ").toLowerCase(),
+  const arrived = ARRIVED.has(j.id), m = markOf(j.id);
+  const applied = j.applied && !j.applied.current;
+  const el = h("article", {class: "card job" + (arrived ? " arrived" : "") + (m === "skip" ? " mark-skip" : "") + (m === "interested" ? " mark-interested" : ""),
+      "data-id": j.id, "data-mark": m || "",
+      "data-text": [j.title, j.company, j.location, j.workplace, j.level, (j.skills || []).join(" ")].join(" ").toLowerCase(),
       "data-low": j.salary_low || 0, "data-high": j.salary_high || 0, "data-has-salary": j.salary ? 1 : 0,
       "data-remote": /^remote$/i.test((j.workplace || "").trim()) ? 1 : 0, "data-new": j.is_new ? 1 : 0,
-      "data-age": j.age_minutes, "data-company": (j.company || "").toLowerCase(), "data-score": j.score ?? 0,
-      "data-applied": j.applied ? 1 : 0},
+      "data-age": j.age_minutes, "data-company": (j.company || "").toLowerCase(), "data-company-name": j.company || "",
+      "data-score": j.score ?? 0, "data-applied": applied ? 1 : 0, "data-level": j.level || "",
+      "data-rating": overallRating(j.signals) ?? ""},
     salary,
-    h("h3", {}, h("a", {href: safeUrl(j.url), target: "_blank", rel: "noopener"}, j.title)),
+    h("h3", {}, h("a", {href: safeUrl(j.url), target: "_blank", rel: "noopener", class: "joblink"}, j.title)),
     h("div", {class: "company"}, j.company,
-      j.hq ? h("span", {class: "co-meta", title: "Company headquarters"}, " · HQ " + j.hq) : null,
-      j.employees ? h("span", {class: "co-meta", title: "Company size"}, " · " + j.employees.toLocaleString("en-US") + " employees") : null,
-      ratingsInline(j.signals)),
-    (j.less_preferred || []).map(r => h("p", {class: "note pref"}, "☕ " + r)),
+      j.hq ? h("span", {}, " · HQ " + j.hq) : null,
+      j.employees ? h("span", {}, " · " + j.employees.toLocaleString("en-US") + " employees") : null,
+      ratingBadge(j.signals)),
     h("div", {class: "chips"},
-      j.score != null && h("span", {class: "chip score" + (j.score >= 70 ? " hi" : ""),
-        title: "Recommended score\n" + (j.score_why || []).join("\n")}, "★ " + j.score),
-      j.is_new && h("span", {class: "chip new"}, "NEW"),
-      arrived && h("span", {class: "chip arrived", title: "Found since you opened this page"}, "Just in"),
+      j.score != null && h("span", {class: "chip score" + (j.score >= 70 ? " hi" : ""), tip: () => scoreTip(j)}, "★ " + j.score),
+      j.is_new && h("span", {class: "chip new", qtip: "Found by the latest run today"}, "NEW"),
+      arrived && h("span", {class: "chip arrived", qtip: "Found since you opened this page"}, "Just in"),
+      j._day && h("a", {class: "chip", href: "#" + j._day, tip: "Open the day this job was found"}, "Found " + j._day),
       j.applied && j.applied.current && h("span", {class: "chip partial"}, "Current employer"),
-      j.applied && !j.applied.current && h("span", {class: "chip applied",
-          title: `Your applications at ${j.applied.name}:\n` + ((j.applied.history || []).join("\n") || "(from your resume folders)")},
-        ["Applied", j.applied.when, j.applied.status, j.applied.count > 1 ? `${j.applied.count}×` : ""].filter(Boolean).join(" · ")),
+      applied && h("span", {class: "chip applied", tip: () => [h("div", {class: "t-head"}, `Your applications at ${j.applied.name}`),
+          (j.applied.history || []).length ? h("ul", {}, j.applied.history.map(x => h("li", {}, x))) : h("div", {class: "t-muted"}, "From your resume folders")]},
+        j.applied.this_job ? ["✓ Applied to this job", j.applied.status].filter(Boolean).join(" · ")
+          : ["Applied", j.applied.when, j.applied.status, j.applied.count > 1 ? `${j.applied.count}×` : ""].filter(Boolean).join(" · ")),
       workplaceChip(j.workplace),
-      (j.also_on || []).map(a => httpsUrl(a.url) && h("a", {class: "chip", href: a.url, target: "_blank", rel: "noopener",
-        title: "The same posting, found by another source"}, "Also on " + a.source)),
-      [j.location, j.level, j.posted].filter(Boolean).map(x => h("span", {class: "chip"}, x))),
-    (j.skills || []).length ? h("div", {class: "chips"}, j.skills.map(s => h("span", {class: "chip " + (j.lacking_skills.includes(s) ? "lack" : "skill")}, s))) : null,
+      (j.also_on || []).map(a => httpsUrl(a.url) && h("a", {class: "chip", href: a.url, target: "_blank", rel: "noopener", tip: "The same posting, found by another source"}, "Also on " + a.source)),
+      locationChip(j.location),
+      [j.level, j.posted].filter(Boolean).map(x => h("span", {class: "chip"}, x)),
+      j.has_required_section ? null : h("span", {class: "chip warnchip", tip: "No clear required section.\nThe whole posting was checked for your stack (−3)."}, "⚠ no required section")),
+    whyLine(j),
+    skillChips(j),
+    (j.less_preferred || []).map(r => h("p", {class: "note pref clip", tip: "Less preferred:\n" + r}, "☕ " + r)),
     layoffNote(j.signals),
-    j.lacking_skills.length ? h("p", {class: "note flag"}, "⚑ Top skills include " + j.lacking_skills.join(", ") + ", but not in the required section") : null,
-    j.flags.length ? h("p", {class: "note flag"}, "⚑ Mentions (not a dealbreaker): " + j.flags.join(", ")) : null,
-    j.has_required_section ? null : h("p", {class: "note warn"}, "⚠ No clear required section; checked the whole posting"),
-    j.warnings.map(w => h("p", {class: "note warn"}, `⚠ ${w.stacks.join("/")} ${w.reason}: “${w.line}”`)),
-    j.description ? h("details", {class: "desc", "data-key": "desc:" + j.id},
-        h("summary", {}, "Description"), description(j.description),
-        h("p", {class: "saved"}, h("a", {href: j.posting, target: "_blank"}, "Open saved file")))
-      : j.posting ? h("p", {class: "saved"}, h("a", {href: j.posting, target: "_blank"}, "Saved description")) : null,
-    researchLinks(j.research),
+    (j.warnings || []).map(w => {
+      const t = `⚠ ${w.stacks.join("/")} ${w.reason}: “${w.line}”`;
+      return h("p", {class: "note warn clip", tip: () => [h("div", {class: "t-head"}, `⚠ ${w.stacks.join("/")} ${w.reason}`), h("div", {}, `“${w.line}”`)]}, t);
+    }),
   );
+  const actions = h("div", {class: "actions"},
+    h("span", {class: "iconbar"},
+      j.description ? h("button", {class: "ib desc-toggle", type: "button", "aria-expanded": "false", "aria-label": "Description",
+        tip: "Show or hide the description (d)", onclick: () => toggleDesc(j, el)}, icon("text")) : null,
+      j.posting ? h("a", {class: "ib", href: j.posting, target: "_blank", "aria-label": "Saved posting",
+        tip: "Open the saved posting\n(the local copy, in case the listing goes away)"}, icon("file")) : null,
+      researchMenu(j),
+      h("button", {class: "ib", type: "button", "aria-label": "Copy tailoring request",
+        tip: "Copy a tailoring request (t)\nPaste it into Claude Code",
+        onclick: async () => toast(await copyText(tailorRequest(j)) ? "Tailoring request copied. Paste it into Claude Code." : "Couldn't reach the clipboard")}, icon("clipboard"))),
+    markButtons(j));
+  el.append(actions);
+  if (OPEN_DESC.has(j.id) && j.description) {
+    OPEN_DESC.delete(j.id);  // toggleDesc re-adds it
+    toggleDesc(j, el);
+  }
+  el.append(h("div", {class: "group hidden"}, h("button", {class: "linkbtn grouptoggle", type: "button"})));
+  return el;
 }
 
 function row(j, right) {
@@ -309,55 +877,104 @@ function row(j, right) {
     h("td", {}, right));
 }
 
-// keep = a live refresh: hold on to slider values, open sections, and scroll.
+const cardsOf = d => d.jobs.filter(j => j.status === "match" || j.status === "less");
+const dur = s => s == null ? "time not recorded" : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
+const win = n => n === 1 || n == null ? "last 24 hours" : `last ${n} days`;
+
+// ---- tiles: counts over this day's cards; each one toggles a filter
+function renderTiles() {
+  const box = $("tiles");
+  if (!DATA || DATA.saved) { box.replaceChildren(); return; }
+  const cards = cardsOf(DATA);
+  const tiles = [];
+  if (DATA.runs.length > 1) tiles.push([cards.filter(j => j.is_new).length, "new this run", F.newonly, () => { F.newonly = !F.newonly; }]);
+  tiles.push(
+    [cards.filter(j => (j.score ?? 0) >= 70).length, "scored 70+", F.score === 70, () => { F.score = F.score === 70 ? 0 : 70; }],
+    [cards.filter(j => /^remote$/i.test((j.workplace || "").trim())).length, "fully remote", F.remote, () => { F.remote = !F.remote; }],
+    [cards.filter(j => !(j.applied && !j.applied.current) && markOf(j.id) !== "applied").length, "not applied yet", F.hideapplied, () => { F.hideapplied = !F.hideapplied; }],
+    [cards.filter(j => markOf(j.id) === "interested").length, "marked interested", F.marks === "interested",
+      () => { F.marks = F.marks === "interested" ? "open" : "interested"; }]);
+  box.replaceChildren(...tiles.map(([n, label, on, toggle]) => h("button", {class: "tile", type: "button", "aria-pressed": String(!!on),
+    tip: on ? "Showing only these. Click to remove the filter." : "Click to show only these", onclick: () => { toggle(); syncDialog(); apply(); }},
+    h("span", {class: "n"}, n), h("span", {class: "l"}, label))));
+}
+
+function renderRunDetails(d) {
+  const box = $("rundetails");
+  box.classList.toggle("hidden", !!d.saved);
+  if (d.saved) return;
+  const by = s => d.jobs.filter(j => j.status === s).length;
+  $("runsummary").textContent = `Run details: ${by("match")} matches · ${by("less")} less preferred · ${by("rejected")} rejected on stack · ${by("non_us")} outside the US`;
+  const how = r => r.status === "running" ? "in progress" : r.status === "stopped" ? `stopped early after ${dur(r.seconds)}` : dur(r.seconds);
+  $("runbody").replaceChildren(h("ul", {}, d.runs.map(r => h("li", {},
+    `${r.at} (${win(r.days)}): ${r.pages ?? "?"} pages, ${r.listed ?? "?"} listings, ${how(r)}; ${r.new} new, ${r.seen_before} already shown on earlier days`))));
+}
+
+// ---- the page
 function render(keep = false) {
   const d = DATA, main = $("main");
   const open = keep ? new Set([...main.querySelectorAll("details[open][data-key]")].map(el => el.dataset.key)) : new Set();
   const anchor = keep ? scrollAnchor() : null;
   main.replaceChildren();
-  $("title").textContent = "Job matches · " + d.day;
-  document.title = "Job matches · " + d.day;
-  const multi = d.runs.length > 1;
-  $("newwrap").classList.toggle("hidden", !multi);
-  const by = s => d.jobs.filter(j => j.status === s);
-  const matches = by("match"), less = by("less"), rejected = by("rejected"), nonUs = by("non_us");
-
-  const dur = s => s == null ? "time not recorded" : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
-  const last = d.runs[d.runs.length - 1] || {};
-  const win = n => n === 1 || n == null ? "last 24 hours" : `last ${n} days`;
-  const windows = [...new Set(d.runs.map(r => win(r.days)))];
-  $("window").textContent = "Built In · remote dev & engineering · " + windows.join(" + ");
-  $("stats").replaceChildren(...[[matches.length, "matches"], [less.length, "less preferred"], [rejected.length, "rejected on stack"],
-    [nonUs.length, "outside the US"], [last.pages ?? "–", `pages parsed (last run, ${last.listed ?? "?"} listings)`],
-    [last.seconds == null ? "–" : dur(last.seconds), "last run time"]]
-    .map(([n, l]) => h("div", {class: "stat"}, h("div", {class: "n"}, n), h("div", {class: "l"}, l))));
-  const how = r => r.status === "running" ? "in progress" : r.status === "stopped" ? `stopped early after ${dur(r.seconds)}` : dur(r.seconds);
-  $("runs").textContent = (d.runs.length > 1 ? "Runs: " : "Run: ") + d.runs.map(r =>
-    `${r.at} (${win(r.days)}) — ${r.pages ?? "?"} pages, ${r.listed ?? "?"} listings, ${how(r)}; ${r.new} new, ${r.seen_before} already shown on earlier days`).join(" · ");
-
-  main.append(h("h2", {}, `Matches (${matches.length})`));
-  main.append(matches.length ? h("div", {class: "list"}, matches.map(card)) : h("p", {class: "empty"}, "No matches."));
-  if (less.length) {
-    main.append(h("h2", {}, `Less preferred (${less.length})`),
-      h("p", {class: "section-note"}, "Still a fit, but each names something you'd rather avoid (see the ☕ note)."),
-      h("div", {class: "list"}, less.map(card)));
+  JOBS = new Map(d.jobs.map(j => [j.id, j]));
+  autoLogged(d);
+  const title = d.saved ? "Marked jobs · all days" : "Job matches · " + d.day;
+  $("title").textContent = title;
+  document.title = title;
+  $("f-newwrap").classList.toggle("hidden", d.saved || d.runs.length <= 1);
+  buildLevels(d);
+  if (d.saved) {
+    $("window").textContent = "Jobs you marked on this browser, from every day";
+  } else {
+    const windows = [...new Set(d.runs.map(r => win(r.days)))];
+    $("window").textContent = "Built In · remote dev & engineering · " + windows.join(" + ");
   }
-  main.append(h("details", {"data-key": "rejected"}, h("summary", {}, `Rejected — required stack you lack (${rejected.length})`),
-    rejected.length ? h("table", {}, h("tbody", {}, rejected.map(j => row(j,
-      [h("span", {class: "why"}, j.blockers.join(", ")), h("br"), h("q", {}, j.blocker_line)])))) : h("p", {class: "empty"}, "None.")));
-  main.append(h("details", {"data-key": "nonus"}, h("summary", {}, `Outside the US — title match only (${nonUs.length})`),
-    nonUs.length ? h("table", {}, h("tbody", {}, nonUs.map(j => row(j, [j.location, h("br"), j.salary || "",
-      avgLine(j) ? [" (", avgLine(j).textContent, ")"] : null])))) : h("p", {class: "empty"}, "None.")));
-  if (d.errors.length) {
-    main.append(h("h2", {}, "Errors"), h("ul", {class: "errors"}, d.errors.map(e => h("li", {}, e))),
-      h("p", {class: "section-note"}, "Details with tracebacks: jobs/logs/errors.log"));
+  renderRunDetails(d);
+
+  const section = (key, label, jobs, note) => {
+    main.append(h("h2", {class: "section", "data-section": key, "data-label": label}, `${label} (${jobs.length})`));
+    if (note) main.append(h("p", {class: "section-note"}, note));
+    main.append(jobs.length ? h("div", {class: "list", "data-section": key}, jobs.map(card)) : h("p", {class: "empty"}, "None."));
+  };
+  if (d.saved) {
+    const of = m => d.jobs.filter(j => markOf(j.id) === m);
+    section("interested", "Interested", of("interested"));
+    section("applied", "Marked applied", of("applied"));
+    if (d.missing) main.append(h("p", {class: "section-note"}, `${plural(d.missing, "marked job")} couldn't be found (its day's data file is gone).`));
+  } else {
+    const by = s => d.jobs.filter(j => j.status === s);
+    const rejected = by("rejected"), nonUs = by("non_us"), less = by("less");
+    section("match", "Matches", by("match"));
+    if (less.length) section("less", "Less preferred", less, "Still a fit, but each names something you'd rather avoid (see the ☕ note).");
+    main.append(h("details", {class: "fold", "data-key": "rejected"}, h("summary", {}, `Rejected: required stack you lack (${rejected.length})`),
+      rejected.length ? h("table", {}, h("tbody", {}, rejected.map(j => row(j,
+        [h("span", {class: "whyno"}, (j.blockers || []).join(", ")), h("br"), h("q", {}, j.blocker_line)])))) : h("p", {class: "empty"}, "None.")));
+    main.append(h("details", {class: "fold", "data-key": "nonus"}, h("summary", {}, `Outside the US: title match only (${nonUs.length})`),
+      nonUs.length ? h("table", {}, h("tbody", {}, nonUs.map(j => row(j, [j.location, h("br"), j.salary || "",
+        avgLine(j) ? [" (", avgLine(j).textContent, ")"] : null])))) : h("p", {class: "empty"}, "None.")));
+    if (d.errors.length) {
+      main.append(h("h2", {class: "section"}, "Errors"), h("ul", {class: "errors"}, d.errors.map(e => h("li", {}, e))),
+        h("p", {class: "section-note"}, "Details with tracebacks: jobs/logs/errors.log"));
+    }
   }
   main.querySelectorAll("details[data-key]").forEach(el => { if (open.has(el.dataset.key)) el.open = true; });
-  setupSalary(keep);
   apply();
   if (anchor) restoreScroll(anchor);
   liveBanner();
 }
+
+// Level checkboxes for the levels present in this day's cards.
+function buildLevels(d) {
+  const levels = [...new Set(cardsOf(d).map(j => j.level || ""))].sort((a, b) => levelRank(a) - levelRank(b));
+  $("f-levels").replaceChildren(...levels.map(l => h("label", {},
+    h("input", {type: "checkbox", checked: !F.levelsoff.includes(l), "data-level": l, onchange: e => {
+      F.levelsoff = F.levelsoff.filter(x => x !== l);
+      if (!e.target.checked) F.levelsoff.push(l);
+      apply();
+    }}), l || "Not listed")));
+}
+const LEVEL_ORDER = ["junior", "entry", "mid", "senior", "expert"];
+const levelRank = l => { const i = LEVEL_ORDER.findIndex(k => l.toLowerCase().includes(k)); return i < 0 ? 99 : i; };
 
 // The job nearest the top of the screen, and where it sat, so new cards
 // arriving above it don't shove the page around.
@@ -374,19 +991,438 @@ function restoreScroll(a) {
   if (el && el.offsetParent !== null) window.scrollBy(0, el.getBoundingClientRect().top - a.top);
 }
 
-function setupSalary(keep = false) {
-  const highs = DATA.jobs.map(j => j.salary_high).filter(Boolean);
-  const top = Math.max(200000, Math.ceil(Math.max(0, ...highs) / 10000) * 10000);
-  const was = {lo: +$("smin").value, hi: +$("smax").value, top: +$("smax").max};
-  for (const el of [$("smin"), $("smax")]) { el.min = 0; el.max = top; }
-  if (keep && was.top) {
-    // A slider left at the top stays at the top ("and above") if the range grows.
-    $("smin").value = Math.min(was.lo, top);
-    $("smax").value = was.hi >= was.top ? top : Math.min(was.hi, top);
-  } else {
-    $("smin").value = 0; $("smax").value = top;
+// ---- filtering, sorting, grouping
+function passes(el, term) {
+  const d = el.dataset, has = d.hasSalary === "1";
+  if (term && !d.text.includes(term)) return false;
+  if (F.pay === "with" && !has) return false;
+  if (F.pay === "without" && has) return false;
+  if (F.minpay && has && +d.high < F.minpay) return false;
+  if (F.remote && d.remote !== "1") return false;
+  if (F.newonly && d.new !== "1") return false;
+  // "Yesterday" is stored as 24h; unknown ages (99999) only show under "Any time".
+  if (d.age != null && d.age !== "" && +d.age > F.within) return false;
+  if (!el.matches(".card")) return true;
+  const m = d.mark;
+  if (F.hideapplied && (d.applied === "1" || m === "applied")) return false;
+  if (F.score && +d.score < F.score) return false;
+  if (F.levelsoff.includes(d.level)) return false;
+  if (d.rating === "") { if (!F.unrated) return false; }
+  else if (F.minrating && +d.rating < F.minrating) return false;
+  if (!DATA.saved) {
+    if (F.marks === "open" && m === "skip") return false;
+    if (F.marks === "interested" && m !== "interested") return false;
+    if (F.marks === "skip" && m !== "skip") return false;
+  }
+  return true;
+}
+
+function compare(a, b) {
+  const key = F.sort;
+  return key === "score" ? (+b.dataset.score - +a.dataset.score) || (+b.dataset.high - +a.dataset.high)
+    : key === "salary" ? (+b.dataset.high - +a.dataset.high)
+    : key === "company" ? a.dataset.company.localeCompare(b.dataset.company) || (+b.dataset.score - +a.dataset.score)
+    : (+a.dataset.age - +b.dataset.age);
+}
+
+// Same-company roles sit under the best-placed one, folded behind "+N more".
+function arrange(list) {
+  const cards = [...list.children].sort(compare);
+  const shown = cards.filter(c => !c.classList.contains("hidden")), hidden = cards.filter(c => c.classList.contains("hidden"));
+  const leaders = new Map(), order = [];
+  for (const c of cards) {
+    c.classList.remove("folded", "follower");
+    c.querySelector(".group").classList.add("hidden");
+  }
+  if (!F.group || F.sort === "company") { list.append(...cards); return 0; }
+  for (const c of shown) {
+    const k = c.dataset.company;
+    if (k && leaders.has(k)) leaders.get(k).push(c);
+    else { if (k) leaders.set(k, []); order.push(c); }
+  }
+  let folded = 0;
+  const final = [];
+  for (const c of order) {
+    final.push(c);
+    const rest = leaders.get(c.dataset.company) || [];
+    if (!rest.length) continue;
+    const k = c.dataset.company, open = EXPANDED.has(k);
+    for (const f of rest) { f.classList.add("follower"); if (!open) { f.classList.add("folded"); folded++; } }
+    final.push(...rest);
+    const g = c.querySelector(".group"), b = g.querySelector("button");
+    g.classList.remove("hidden");
+    b.textContent = open ? `Hide the other ${plural(rest.length, "role")} ▴` : `+${rest.length} more ${rest.length === 1 ? "role" : "roles"} at ${c.dataset.companyName} ▾`;
+    b.onclick = () => { open ? EXPANDED.delete(k) : EXPANDED.add(k); apply(); };
+  }
+  list.append(...final, ...hidden);
+  return folded;
+}
+
+function apply() {
+  if (!DATA) return;
+  const term = $("q").value.trim().toLowerCase();
+  let shown = 0, total = 0;
+  const per = {};
+  document.querySelectorAll("#main .job").forEach(el => {
+    const ok = passes(el, term);
+    el.classList.toggle("hidden", !ok);
+    if (el.matches(".card")) {
+      total++; if (ok) shown++;
+      const s = el.parentElement.dataset.section;
+      per[s] = per[s] || [0, 0]; per[s][1]++; if (ok) per[s][0]++;
+    }
+  });
+  let folded = 0;
+  document.querySelectorAll("#main .list").forEach(list => { folded += arrange(list); });
+  document.querySelectorAll("#main h2[data-section]").forEach(h2 => {
+    const [s, t] = per[h2.dataset.section] || [0, 0];
+    h2.textContent = `${h2.dataset.label} (${s === t ? t : `${s} of ${t}`})`;
+  });
+  const msg = shown === total ? `Showing all ${plural(total, "job")}` : `Showing ${shown} of ${plural(total, "job")}`;
+  const sum = DATA.saved ? "" : (() => {
+    const n = s => DATA.jobs.filter(j => j.status === s).length;
+    return ` (${n("match")} matches + ${n("less")} less preferred)`;
+  })();
+  $("dlgshowing").textContent = msg;
+  renderActive(msg + (shown === total ? sum : "") + (folded ? ` · ${folded} folded under their company` : ""));
+  renderTiles();
+  saveFilters();
+  if (CURSOR) {
+    const c = document.querySelector(`#main .card[data-id="${CSS.escape(CURSOR)}"]`);
+    document.querySelectorAll("#main .card.cursor").forEach(x => x.classList.remove("cursor"));
+    if (c) c.classList.add("cursor");
   }
 }
+
+// Removable chips for every filter that isn't at its default.
+function activeFilters() {
+  const out = [];
+  const reset = (...keys) => () => { for (const k of keys) F[k] = Array.isArray(DEFAULTS[k]) ? [] : DEFAULTS[k]; };
+  if (F.score) out.push([`Score ${F.score}+`, reset("score")]);
+  if (F.minpay) out.push([`Salary ${money(F.minpay)}+`, reset("minpay")]);
+  if (F.minrating) out.push([`Rating ${F.minrating.toFixed(1)}+` + (F.unrated ? " or unrated" : ""), reset("minrating")]);
+  if (!F.unrated) out.push(["Rated companies only", reset("unrated")]);
+  if (F.pay === "with") out.push(["Salary listed", reset("pay")]);
+  if (F.pay === "without") out.push(["No salary listed", reset("pay")]);
+  if (F.remote) out.push(["Fully remote", reset("remote")]);
+  if (F.within !== DEFAULTS.within) out.push([`Posted ≤ ${({1440: "24 hours", 4320: "3 days", 10080: "7 days"})[F.within] || F.within + " min"}`, reset("within")]);
+  if (F.newonly && DATA && !DATA.saved && DATA.runs.length > 1) out.push(["New this run", reset("newonly")]);
+  if (F.levelsoff.length) out.push([`Hiding ${F.levelsoff.map(l => l || "no level").join(", ")}`, reset("levelsoff")]);
+  if (F.hideapplied) out.push(["Hiding applied", reset("hideapplied")]);
+  if (F.marks === "all") out.push(["Showing skipped", reset("marks")]);
+  if (F.marks === "interested") out.push(["Interested only", reset("marks")]);
+  if (F.marks === "skip") out.push(["Skipped only", reset("marks")]);
+  if (!F.group) out.push(["Not grouped", reset("group")]);
+  return out;
+}
+function renderActive(msg) {
+  const list = activeFilters();
+  const badge = $("fcount");
+  badge.textContent = list.length;
+  badge.classList.toggle("hidden", !list.length);
+  $("active").replaceChildren(
+    ...list.map(([label, clear]) => h("button", {class: "fchip", type: "button", "aria-label": `Remove filter: ${label}`,
+      onclick: () => { clear(); syncDialog(); apply(); }}, label, h("span", {"aria-hidden": "true"}, "×"))),
+    ...(list.length > 1 ? [h("button", {class: "linkbtn", type: "button", onclick: resetAll}, "Clear all")] : []),
+    h("span", {class: "showing"}, msg));
+}
+function resetAll() { F = {...DEFAULTS, levelsoff: []}; syncDialog(); apply(); }
+
+// Dialog inputs <-> F
+const BIND = [["f-score", "score", "n"], ["f-minpay", "minpay", "n"], ["f-pay", "pay", "s"], ["f-within", "within", "n"],
+              ["f-remote", "remote", "b"], ["f-new", "newonly", "b"], ["f-applied", "hideapplied", "b"], ["f-marks", "marks", "s"],
+              ["f-group", "group", "b"], ["f-rating", "minrating", "n"], ["f-unrated", "unrated", "b"]];
+function syncDialog() {
+  for (const [id, k, kind] of BIND) { if (kind === "b") $(id).checked = !!F[k]; else $(id).value = String(F[k]); }
+  $("sort").value = F.sort;
+  $("f-levels").querySelectorAll("input").forEach(i => { i.checked = !F.levelsoff.includes(i.dataset.level); });
+}
+for (const [id, k, kind] of BIND) {
+  $(id).addEventListener("input", () => { F[k] = kind === "b" ? $(id).checked : kind === "n" ? +$(id).value : $(id).value; apply(); });
+}
+$("sort").addEventListener("input", () => { F.sort = $("sort").value; apply(); });
+$("q").addEventListener("input", apply);
+$("openfilters").addEventListener("click", () => { syncDialog(); $("filters").showModal(); });
+$("resetfilters").addEventListener("click", resetAll);
+
+$("exportmarks").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(MARKS, null, 2)], {type: "application/json"});
+  const a = h("a", {href: URL.createObjectURL(blob), download: "jobwatch-marks.json"});
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$("importmarks").addEventListener("click", () => $("importfile").click());
+$("importfile").addEventListener("change", async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const got = JSON.parse(await file.text());
+    let n = 0;
+    for (const [id, v] of Object.entries(got)) {
+      if (v && typeof v === "object" && ["interested", "skip", "applied"].includes(v.mark)) { MARKS[id] = v; n++; }
+    }
+    lsSet("jobwatch.marks", MARKS);
+    refreshMarks(); apply();
+    toast(`Imported ${plural(n, "mark")}`);
+  } catch (err) { toast("That file isn't a marks export"); }
+  e.target.value = "";
+});
+
+// ---- "To save": rows for your own files, waiting to be copied. The page can't
+// write files, so it queues them: applications = jobs marked applied and not yet
+// saved; ratings and layoff notices = what you typed in the Companies dialog.
+// {kind: "rating" | "layoff", id, company, ..., saved}
+let PENDING = lsGet("jobwatch.pending", []);
+if (!Array.isArray(PENDING)) PENDING = [];
+const FILES = {
+  applications: {path: "user/reference/applications.csv", header: "company,role,salary,applied,updated,status,url"},
+  rating: {path: "user/reference/company-ratings.csv", header: "company,source,rating,reviews,checked,url,notes"},
+  layoff: {path: "user/reference/layoffs/manual.csv", header: "company,notice_date,workers,state,url,notes,entered"},
+};
+const ratingRow = p => csvLine([p.company, p.source, p.rating, p.reviews, p.checked, p.url, p.notes]);
+const layoffRow = p => csvLine([p.company, p.notice_date, p.workers, p.state, p.url, p.notes, p.entered]);
+const toLog = () => Object.entries(MARKS).filter(([, m]) => m.mark === "applied" && !m.logged);
+const loggedMarks = () => Object.entries(MARKS).filter(([, m]) => m.mark === "applied" && m.logged);
+const pend = (kind, saved = false) => PENDING.filter(p => p.kind === kind && !!p.saved === saved);
+const pendingFor = (company, kind) => PENDING.filter(p => p.kind === kind && !p.saved && p.company.toLowerCase() === company.toLowerCase());
+const waiting = () => toLog().length + pend("rating").length + pend("layoff").length;
+
+function updateLog() {
+  const n = waiting(), any = n || loggedMarks().length || PENDING.length;
+  $("openlog").classList.toggle("hidden", !any);
+  $("logcount").textContent = n;
+  $("logcount").classList.toggle("hidden", !n);
+  $("openlog").firstChild.textContent = n ? "To save" : "Saved";
+  if ($("logdlg").open) renderLog();
+}
+function saveMarks() { lsSet("jobwatch.marks", MARKS); updateLog(); refreshMarks(); }
+function savePending() { lsSet("jobwatch.pending", PENDING); updateLog(); if ($("codlg").open) renderCompanies(); }
+// A job the log already has (its posting URL is in applications.csv) needs no saving.
+function autoLogged(d) {
+  let n = 0;
+  for (const j of d.jobs) {
+    const m = MARKS[j.id];
+    if (m && m.mark === "applied" && !m.logged && j.applied && j.applied.this_job) { m.logged = true; n++; }
+  }
+  if (n) saveMarks();
+}
+
+function allLines() {
+  return {
+    applications: toLog().map(([, m]) => csvRow(m)),
+    rating: pend("rating").map(ratingRow),
+    layoff: pend("layoff").map(layoffRow),
+  };
+}
+function saveRequest() {
+  const L = allLines();
+  const part = (k, note) => L[k].length ? `\n${FILES[k].path} (${FILES[k].header})${note}:\n` + L[k].join("\n") + "\n" : "";
+  return "Please add these rows to my toolkit files. If a file doesn't exist yet, start it with the header shown; " +
+    "don't change rows that are already there.\n" +
+    part("applications", " — jobs I applied to") +
+    part("rating", " — ratings I read myself on these pages") +
+    part("layoff", " — layoff / WARN notices I found");
+}
+function markAllSaved() {
+  const apps = toLog(), rest = PENDING.filter(p => !p.saved);
+  for (const [, m] of apps) m.logged = true;
+  for (const p of rest) p.saved = true;
+  lsSet("jobwatch.pending", PENDING); saveMarks();
+  toast(`${plural(apps.length + rest.length, "row")} marked as saved`, () => {
+    for (const [, m] of apps) m.logged = false;
+    for (const p of rest) p.saved = false;
+    lsSet("jobwatch.pending", PENDING); saveMarks();
+  });
+}
+
+function dtable(headers, rows) {
+  return h("table", {class: "dtable"}, h("thead", {}, h("tr", {}, headers.map(x => h("th", {}, x)))), h("tbody", {}, rows));
+}
+const removeBtn = (label, fn) => h("button", {class: "linkbtn", type: "button", "aria-label": label, onclick: fn}, "Remove");
+function section(kind, title, table, lines) {
+  const f = FILES[kind];
+  const copy = async (text, what) => toast(await copyText(text) ? `${what} copied for ${f.path}` : "Couldn't reach the clipboard");
+  return h("section", {class: "savesec"},
+    h("h3", {}, title, h("span", {class: "t-muted"}, " → " + f.path)),
+    table,
+    h("textarea", {class: "preview", readOnly: true, value: lines.join("\n"), "aria-label": `CSV rows for ${f.path}`}),
+    h("div", {class: "fgrid"},
+      h("button", {class: "btn", type: "button", onclick: () => copy(lines.join("\n"), plural(lines.length, "row"))}, "Copy rows"),
+      h("button", {class: "btn", type: "button", tip: `For a new file. The header is:\n${f.header}`,
+        onclick: () => copy(f.header + "\n" + lines.join("\n"), "Header and rows")}, "Copy with header")));
+}
+function renderLog() {
+  const apps = toLog(), ratings = pend("rating"), layoffs = pend("layoff"), L = allLines();
+  const saved = loggedMarks().length + PENDING.filter(p => p.saved).length;
+  const body = [h("p", {class: "hint"}, "Rows for your own files, waiting to be copied (the page can't write files). " +
+    "Paste them into each file, or copy one request for Claude Code that covers them all, then mark them as saved. " +
+    "The next page rebuild picks them up.")];
+  if (apps.length) body.push(section("applications", "Applications",
+    dtable(["Company", "Role", "Salary", "Applied", ""], apps.map(([id, m]) => h("tr", {},
+      h("td", {}, m.company),
+      h("td", {class: "wrap"}, httpsUrl(m.url) ? h("a", {href: m.url, target: "_blank", rel: "noopener"}, m.title) : m.title),
+      h("td", {class: "num"}, payText(m) || "–"),
+      h("td", {}, h("input", {type: "date", value: m.at, "aria-label": `Date applied to ${m.company}`,
+        onchange: e => { m.at = e.target.value || m.at; saveMarks(); }})),
+      h("td", {}, removeBtn(`Remove ${m.company}: not applied after all`, () => { delete MARKS[id]; saveMarks(); apply(); }))))),
+    L.applications));
+  const dropPending = p => () => { PENDING = PENDING.filter(x => x !== p); savePending(); };
+  if (ratings.length) body.push(section("rating", "Ratings",
+    dtable(["Company", "Site", "Rating", "Reviews", "Checked", ""], ratings.map(p => h("tr", {},
+      h("td", {}, p.company), h("td", {}, p.source), h("td", {class: "num"}, p.rating), h("td", {class: "num"}, p.reviews || "–"),
+      h("td", {}, p.checked), h("td", {}, removeBtn(`Remove the ${p.source} rating for ${p.company}`, dropPending(p)))))),
+    L.rating));
+  if (layoffs.length) body.push(section("layoff", "Layoff / WARN notices",
+    dtable(["Company", "Notice date", "Workers", "State", ""], layoffs.map(p => h("tr", {},
+      h("td", {}, p.company), h("td", {}, p.notice_date), h("td", {class: "num"}, p.workers || "–"), h("td", {}, p.state || "–"),
+      h("td", {}, removeBtn(`Remove the notice for ${p.company}`, dropPending(p)))))),
+    L.layoff));
+  if (body.length === 1) body.push(h("p", {class: "empty"}, "Nothing waiting. Mark a job applied, or add a rating or a notice in Companies."));
+  if (saved) body.push(h("p", {class: "hint"}, `${plural(saved, "row")} saved earlier. `,
+    h("button", {class: "linkbtn", type: "button", onclick: () => {
+      PENDING = PENDING.filter(p => !p.saved); lsSet("jobwatch.pending", PENDING); updateLog();
+    }}, "Forget saved ratings and notices"), " (applied marks stay, so their cards keep the ✓)."));
+  $("logbody").replaceChildren(...body);
+  for (const id of ["logcopyreq", "logdone"]) $(id).disabled = !(apps.length || ratings.length || layoffs.length);
+}
+function openLog() { renderLog(); $("logdlg").showModal(); }
+$("openlog").addEventListener("click", openLog);
+$("logcopyreq").addEventListener("click", async () => {
+  toast(await copyText(saveRequest()) ? "Request copied. Paste it into Claude Code." : "Couldn't reach the clipboard");
+});
+$("logdone").addEventListener("click", markAllSaved);
+
+// ---- companies: ratings and layoff notices for the companies in view
+let CO_SCOPE = "shown";
+const OPEN_ADD = new Set();
+// Row order is fixed while the dialog is open (an added rating would otherwise
+// move its company down the list); it's worked out again on open or a new scope.
+let CO_ORDER = null, JUST_ADDED = null;
+function addedTo(c) {
+  const key = c.name.toLowerCase();
+  OPEN_ADD.delete(key);
+  JUST_ADDED = key;
+  savePending();  // re-renders the dialog
+}
+const SITES = ["Glassdoor", "Indeed", "Blind", "Comparably", "Levels.fyi"];
+function companies() {
+  const shown = new Set(visibleCards().map(el => el.dataset.id).concat(
+    [...document.querySelectorAll("#main .card.job.folded")].map(el => el.dataset.id)));
+  const pick = CO_SCOPE === "shown" ? j => shown.has(j.id) : CO_SCOPE === "interested" ? j => markOf(j.id) === "interested" : () => true;
+  const by = new Map();
+  for (const j of cardsOf(DATA)) {
+    if (!pick(j) || !j.company) continue;
+    const k = j.company.toLowerCase();
+    if (!by.has(k)) by.set(k, {name: j.company, jobs: [], signals: j.signals, research: j.research || [], best: -1});
+    const c = by.get(k);
+    c.jobs.push(j);
+    c.best = Math.max(c.best, j.score ?? 0);
+  }
+  const needs = c => !pendingFor(c.name, "rating").length && (!c.signals || !c.signals.ratings.length || c.signals.ratings.every(x => x.stale));
+  return [...by.values()].map(c => ({...c, needs: needs(c)})).sort((a, b) => (b.needs - a.needs) || (b.best - a.best));
+}
+
+// The add form under a company's row: a rating you read, or a layoff notice.
+function field(label, input) { return h("label", {class: "ff"}, h("span", {}, label), input); }
+function addForm(c) {
+  const v = {};
+  const inp = (key, attrs) => (v[key] = h("input", attrs));
+  const site = h("select", {"aria-label": "Site"}, [...SITES, "Other"].map(s => h("option", {value: s}, s)));
+  const other = h("input", {type: "text", placeholder: "Site name", class: "hidden", "aria-label": "Other site"});
+  site.addEventListener("change", () => other.classList.toggle("hidden", site.value !== "Other"));
+  const rating = h("div", {class: "addbox"}, h("h4", {}, "Rating you read"),
+    h("div", {class: "fgrid"},
+      field("Site", h("span", {}, site, other)),
+      field("Rating", inp("rating", {type: "number", min: "0", max: "5", step: "0.1", required: true, placeholder: "4.1"})),
+      field("Reviews", inp("reviews", {type: "number", min: "0", step: "1", placeholder: "optional"})),
+      field("Checked", inp("checked", {type: "date", value: today(), required: true})),
+      field("Page", inp("url", {type: "url", placeholder: "https://… (the review page)", value: ""})),
+      field("Notes", inp("notes", {type: "text", placeholder: "optional"}))),
+    h("button", {class: "btn", type: "button", onclick: () => {
+      for (const k of ["rating", "checked"]) if (!v[k].reportValidity()) return;
+      const source = site.value === "Other" ? other.value.trim() : site.value;
+      if (!source) { other.reportValidity(); other.focus(); return; }
+      PENDING.push({kind: "rating", id: crypto.randomUUID(), company: c.name, source, rating: (+v.rating.value).toFixed(1),
+        reviews: v.reviews.value, checked: v.checked.value, url: v.url.value.trim(), notes: v.notes.value.trim(), saved: false});
+      addedTo(c);
+      toast(`${source} ${(+v.rating.value).toFixed(1)} for ${c.name} is waiting in To save`, null, ["Open", () => { $("codlg").close(); openLog(); }]);
+    }}, "Add rating"));
+  const w = {};
+  const winp = (key, attrs) => (w[key] = h("input", attrs));
+  const layoff = h("div", {class: "addbox"}, h("h4", {}, "Layoff / WARN notice"),
+    h("div", {class: "fgrid"},
+      field("Notice date", winp("notice_date", {type: "date", value: today(), required: true})),
+      field("Workers", winp("workers", {type: "number", min: "0", step: "1", placeholder: "optional"})),
+      field("State", winp("state", {type: "text", maxLength: 20, placeholder: "e.g. CA", size: 6})),
+      field("Source", winp("url", {type: "url", placeholder: "https://… (the notice or article)"})),
+      field("Notes", winp("notes", {type: "text", placeholder: "optional"}))),
+    h("button", {class: "btn", type: "button", onclick: () => {
+      if (!w.notice_date.reportValidity()) return;
+      PENDING.push({kind: "layoff", id: crypto.randomUUID(), company: c.name, notice_date: w.notice_date.value, workers: w.workers.value,
+        state: w.state.value.trim(), url: w.url.value.trim(), notes: w.notes.value.trim(), entered: today(), saved: false});
+      addedTo(c);
+      toast(`Notice for ${c.name} is waiting in To save`, null, ["Open", () => { $("codlg").close(); openLog(); }]);
+    }}, "Add notice"));
+  return h("div", {class: "addrow"}, rating, layoff,
+    h("p", {class: "hint"}, "Dates default to today. Enter what the page shows; don't estimate."));
+}
+
+function renderCompanies() {
+  const list = companies(), todo = list.filter(c => c.needs);
+  const keyOf = c => c.name.toLowerCase();
+  if (!CO_ORDER) CO_ORDER = new Map(list.map((c, i) => [keyOf(c), i]));
+  else list.sort((a, b) => (CO_ORDER.get(keyOf(a)) ?? 1e9) - (CO_ORDER.get(keyOf(b)) ?? 1e9));
+  const scope = h("select", {"aria-label": "Which companies", onchange: e => { CO_SCOPE = e.target.value; CO_ORDER = null; renderCompanies(); }},
+    [["shown", "Shown on the page"], ["interested", "Marked interested"], ["all", DATA.saved ? "All marked" : "Everything this day"]]
+      .map(([val, l]) => h("option", {value: val, selected: val === CO_SCOPE}, l)));
+  const ratingCell = c => {
+    const rs = (c.signals && c.signals.ratings) || [];
+    const queued = pendingFor(c.name, "rating").map(p => h("div", {class: "queued", tip: "Waiting in To save; not in the ratings file yet"}, `＋ ${p.source} ${p.rating}`));
+    if (!rs.length) return [h("span", {class: "norating"}, "unrated"), queued];
+    return [h("span", {}, ratingBadge(c.signals).slice(1)), queued];
+  };
+  const layoffCell = c => {
+    const L = c.signals && c.signals.layoffs;
+    const queued = pendingFor(c.name, "layoff").map(p => h("div", {class: "queued", tip: "Waiting in To save; not in your layoff files yet"}, `＋ notice ${p.notice_date}`));
+    if (!L) return [h("span", {class: "t-muted", tip: "No notices for this company in user/reference/layoffs/.\nThat only covers the files you've downloaded or added."}, "none on file"), queued];
+    return [h("span", {class: "rating low", tip: () => [h("div", {class: "t-head"}, "Layoff notices"), h("ul", {}, L.detail.map(x => h("li", {}, x)))]},
+      `${plural(L.events, "notice")}, latest ${L.latest}`), queued];
+  };
+  const rows = [];
+  for (const c of list) {
+    const key = c.name.toLowerCase(), open = OPEN_ADD.has(key);
+    rows.push(h("tr", {class: (c.needs ? "unrated" : "") + (key === JUST_ADDED ? " justadded" : ""), "data-key": key},
+      h("td", {}, c.name), h("td", {class: "num"}, c.jobs.length), h("td", {class: "num"}, c.best),
+      h("td", {}, ratingCell(c)), h("td", {}, layoffCell(c)),
+      h("td", {class: "links"}, c.research.filter(([, u]) => httpsUrl(u)).map(([l, u]) => h("a", {href: u, target: "_blank", rel: "noopener"}, l))),
+      h("td", {}, h("button", {class: "linkbtn", type: "button", "aria-expanded": String(open),
+        onclick: () => { open ? OPEN_ADD.delete(key) : OPEN_ADD.add(key); renderCompanies(); }}, open ? "Close" : "Add…"))));
+    if (open) rows.push(h("tr", {class: "addtr"}, h("td", {colSpan: 7}, addForm(c))));
+  }
+  $("cobody").replaceChildren(
+    h("div", {class: "fgrid", style: "margin:8px 0"}, h("label", {}, "Companies ", scope),
+      h("span", {class: "t-muted"}, `${plural(list.length, "company")} · ${todo.length} unrated or stale`)),
+    h("p", {class: "hint"}, "Ratings come from user/reference/company-ratings.csv and layoff notices from the files in " +
+      "user/reference/layoffs/; nothing here is fetched. Open a research link, then use Add… to record what you saw " +
+      "(it waits in To save). Or copy a request and Claude looks the ratings up (a few companies at a time)."),
+    list.length ? dtable(["Company", "Roles", "Best", "Rating", "Layoffs", "Research", ""], rows)
+      : h("p", {class: "empty"}, "No companies in this view."));
+  $("cocopy").disabled = !todo.length;
+  if (JUST_ADDED) {
+    const tr = $("cobody").querySelector(`tr[data-key="${CSS.escape(JUST_ADDED)}"]`);
+    if (tr) tr.scrollIntoView({block: "nearest"});
+    JUST_ADDED = null;
+  }
+}
+$("opencompanies").addEventListener("click", () => { CO_ORDER = null; renderCompanies(); $("codlg").showModal(); });
+$("codlg").addEventListener("close", () => { OPEN_ADD.clear(); });
+$("cocopy").addEventListener("click", async () => {
+  const todo = companies().filter(c => c.needs), first = todo.slice(0, 10);
+  const text = `Rate these companies, following "Company ratings and layoffs" in CLAUDE.md, and append what you find ` +
+    `to user/reference/company-ratings.csv with sources:\n` + first.map(c => `- ${c.name}`).join("\n") +
+    (todo.length > first.length ? `\n(${todo.length - first.length} more unrated after these; run uv run company-signals --unrated)` : "");
+  toast(await copyText(text) ? `Request for ${plural(first.length, "company")} copied. Paste it into Claude Code.` : "Couldn't reach the clipboard");
+});
+for (const d of ["filters", "logdlg", "codlg"]) $(d).addEventListener("click", e => { if (e.target === $(d)) $(d).close(); });
 
 // ---- live run banner + polling
 const clock = ms => new Date(ms).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
@@ -452,58 +1488,49 @@ async function poll() {
   schedulePoll();
 }
 
-function apply() {
-  const term = $("q").value.trim().toLowerCase();
-  let lo = +$("smin").value, hi = +$("smax").value;
-  if (lo > hi) [lo, hi] = [hi, lo];
-  const top = +$("smax").max;
-  $("srange").textContent = `${money(lo)} – ${money(hi)}${hi >= top ? "+" : ""}`;
-  $("fill").style.left = (lo / top * 100) + "%";
-  $("fill").style.width = ((hi - lo) / top * 100) + "%";
-  const presence = $("spresence").value, remoteOnly = $("remoteonly").checked, newOnly = $("newonly").checked;
-  const within = +$("within").value;
-  const salaryActive = lo > 0 || hi < top;
-  let shown = 0, total = 0;
-  document.querySelectorAll(".job").forEach(el => {
-    const has = el.dataset.hasSalary === "1";
-    let ok = !term || el.dataset.text.includes(term);
-    if (presence === "with" && !has) ok = false;
-    if (presence === "without" && has) ok = false;
-    // A listed range shows if it overlaps the slider range; the top stop means "and above".
-    if (has && salaryActive && (+el.dataset.high < lo || (hi < top && +el.dataset.low > hi))) ok = false;
-    if (remoteOnly && el.dataset.remote !== "1") ok = false;
-    if ($("hideapplied").checked && el.dataset.applied === "1") ok = false;
-    if (newOnly && el.dataset.new !== "1") ok = false;
-    // "Yesterday" is stored as 24h; unknown ages (99999) only show under "Any time".
-    if (el.dataset.age != null && +el.dataset.age > within) ok = false;
-    el.classList.toggle("hidden", !ok);
-    if (el.matches(".card")) { total++; if (ok) shown++; }
-  });
-  $("showing").textContent = `Showing ${shown} of ${total} matches`;
-  const key = $("sort").value;
-  document.querySelectorAll(".list").forEach(list => {
-    const cards = [...list.children];
-    cards.sort((a, b) => key === "score" ? (+b.dataset.score - +a.dataset.score) || (+b.dataset.high - +a.dataset.high)
-      : key === "salary" ? (+b.dataset.high - +a.dataset.high)
-      : key === "company" ? a.dataset.company.localeCompare(b.dataset.company) : (+a.dataset.age - +b.dataset.age));
-    list.append(...cards);
-  });
+// ---- days, including the "Marked" view across all days
+const SAVED = "marked";
+function updateDayMenu() {
+  const sel = $("day"), n = Object.values(MARKS).filter(m => m.mark !== "skip").length;
+  let opt = sel.querySelector(`option[value="${SAVED}"]`);
+  if (!opt) { opt = h("option", {value: SAVED}); sel.prepend(opt); }
+  opt.textContent = `★ Marked, all days (${n})`;
+}
+
+async function loadSaved() {
+  const want = Object.entries(MARKS).filter(([, m]) => m.mark !== "skip");
+  const days = [...new Set(want.map(([, m]) => m.day).filter(Boolean))];
+  for (const day of days) {
+    if (!JOBWATCH[day]) { try { await loadScript(`data/${day}.js`); } catch (e) { /* that day is gone */ } }
+  }
+  const jobs = [];
+  let missing = 0;
+  for (const [id, m] of want) {
+    const j = JOBWATCH[m.day] && JOBWATCH[m.day].jobs.find(x => x.id === id);
+    if (j) jobs.push({...j, _day: m.day, is_new: false}); else missing++;
+  }
+  return {day: SAVED, saved: true, jobs, runs: [], errors: [], live: null, missing};
 }
 
 async function show(day) {
   stopPolling();
   try {
-    // A day with a run in progress is always re-read; others are cached.
-    const cached = JOBWATCH[day];
-    if (!cached || (cached.live && cached.live.running)) await loadScript(`data/${day}.js?t=${Date.now()}`);
-    DATA = JOBWATCH[day];
-    if (!DATA) throw new Error("no data for " + day);
+    if (day === SAVED) {
+      DATA = await loadSaved();
+    } else {
+      // A day with a run in progress is always re-read; others are cached.
+      const cached = JOBWATCH[day];
+      if (!cached || (cached.live && cached.live.running)) await loadScript(`data/${day}.js?t=${Date.now()}`);
+      DATA = JOBWATCH[day];
+      if (!DATA) throw new Error("no data for " + day);
+    }
     DAY = day;
     KNOWN = new Set(DATA.jobs.map(j => j.id));
     ARRIVED = new Set();
     WATCHED = false;
+    CURSOR = null;
     $("day").value = day;
-    if (location.hash !== "#" + day) history.replaceState(null, "", "#" + day);
+    syncDialog();
     render();
     schedulePoll();
   } catch (e) {
@@ -511,15 +1538,81 @@ async function show(day) {
   }
 }
 
-["q", "smin", "smax", "spresence", "remoteonly", "hideapplied", "newonly", "sort", "within"].forEach(id => $(id).addEventListener("input", apply));
 $("day").addEventListener("change", e => show(e.target.value));
-window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+window.addEventListener("hashchange", () => {
+  const {day, params} = parseHash();
+  if ([...params.keys()].length) F = filtersFrom(params);
+  if (day && day !== DAY) show(day); else { syncDialog(); apply(); }
+});
 
+// ---- keyboard, jump to top, menus
+function visibleCards() { return [...document.querySelectorAll("#main .card.job")].filter(el => el.offsetParent !== null); }
+function moveCursor(step) {
+  const cards = visibleCards();
+  if (!cards.length) return;
+  let i = cards.findIndex(c => c.dataset.id === CURSOR);
+  i = i < 0 ? (step > 0 ? 0 : cards.length - 1) : Math.max(0, Math.min(cards.length - 1, i + step));
+  document.querySelectorAll("#main .card.cursor").forEach(x => x.classList.remove("cursor"));
+  const c = cards[i];
+  CURSOR = c.dataset.id;
+  c.classList.add("cursor");
+  c.scrollIntoView({block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+}
+document.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (document.querySelector("dialog[open]")) return;
+  const t = e.target;
+  if (t.matches("input, select, textarea") || t.isContentEditable) {
+    if (e.key === "Escape" && t === $("q")) t.blur();
+    return;
+  }
+  const el = CURSOR && document.querySelector(`#main .card[data-id="${CSS.escape(CURSOR)}"]`);
+  const j = el && JOBS.get(CURSOR);
+  const keys = {
+    "/": () => $("q").focus(),
+    "f": () => $("openfilters").click(),
+    "c": () => $("opencompanies").click(),
+    "l": () => openLog(),
+    "?": () => $("openfilters").click(),
+    "j": () => moveCursor(1),
+    "k": () => moveCursor(-1),
+    "o": () => j && window.open(safeUrl(j.url), "_blank", "noopener"),
+    "d": () => j && j.description && toggleDesc(j, el),
+    "i": () => j && doMark(j, "interested"),
+    "x": () => j && doMark(j, "skip"),
+    "a": () => j && doMark(j, "applied"),
+    "t": async () => j && toast(await copyText(tailorRequest(j)) ? "Tailoring request copied" : "Couldn't reach the clipboard"),
+  };
+  if (keys[e.key]) { e.preventDefault(); keys[e.key](); }
+});
+
+const toTop = $("totop");
+let ticking = false;
+window.addEventListener("scroll", () => {
+  if (ticking) return;
+  ticking = true;
+  requestAnimationFrame(() => { toTop.classList.toggle("show", scrollY > innerHeight * 0.9); ticking = false; });
+}, {passive: true});
+toTop.addEventListener("click", () => {
+  scrollTo({top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+  $("q").focus({preventScroll: true});
+});
+// One research menu open at a time; a click elsewhere closes it.
+document.addEventListener("click", e => {
+  document.querySelectorAll("details.menu[open]").forEach(m => { if (!m.contains(e.target)) m.open = false; });
+});
+
+// ---- start
 loadScript("data/index.js").catch(() => {}).then(() => {
   const days = (JOBWATCH.days || []).slice().sort().reverse();
-  const want = location.hash.slice(1) || days[0];
-  if (want && !days.includes(want)) days.unshift(want);   // e.g. dry-run
+  const {day, params} = parseHash();
+  F = [...params.keys()].length ? filtersFrom(params) : {...DEFAULTS, ...lsGet("jobwatch.filters", {})};
+  if (!Array.isArray(F.levelsoff)) F.levelsoff = [];
+  const want = day || days[0];
+  if (want && want !== SAVED && !days.includes(want)) days.unshift(want);   // e.g. dry-run
   $("day").replaceChildren(...days.map(d => h("option", {value: d}, d)));
+  updateDayMenu();
+  updateLog();
   if (want) show(want); else $("main").replaceChildren(h("p", {class: "empty"}, "No results yet. Run scripts/jobwatch.sh."));
 });
 </script>
