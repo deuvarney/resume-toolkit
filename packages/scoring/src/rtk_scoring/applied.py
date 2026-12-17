@@ -1,0 +1,194 @@
+"""Past applications: an "Applied" chip on a job's card and points off.
+
+[plugins.applied]
+table = "reference/applications.csv"   # company,role,salary,applied,updated,status
+dirs = ["~/Documents/Applications"]     # folders of past applications (optional)
+file_prefix = ""                        # <prefix>Resume_<Company> files count too
+profile = "reference/applicant-profile.toml"  # [work] current_employer, if not set here
+applied_before_penalty = 10
+...                                     # staleness labels: see examples/user/toolkit.toml
+"""
+
+import contextlib
+import csv
+import datetime as dt
+import re
+import tomllib
+from pathlib import Path
+from typing import Any
+
+from rtk_core.api import Scorer
+
+
+def company_norm(name):
+    n = re.sub(r"\.(pdf|docx?|txt)$", "", name.lower())
+    n = re.sub(r"[^a-z0-9]+", " ", n)
+    n = re.sub(r"\b(the|inc|llc|ltd|corp|corporation|co|company)\b", " ", n)
+    return " ".join(n.split())
+
+
+class Applied(Scorer):
+    name = "applied"
+    description = '"Applied" chip from your application log and folders, and points off for a past application'
+    defaults = {
+        "table": "reference/applications.csv",
+        "dirs": [],
+        "file_prefix": "",
+        "ignore": [],
+        "profile": "reference/applicant-profile.toml",
+        "min_name_length": 5,
+        "stale_pending_days": 30,
+        "stale_pending_statuses": ["Pending"],
+        "stale_pending_label": "Not followed up",
+        "stale_interview_days": 28,
+        "stale_interview_label": "Interviews ended",
+        "applied_before_penalty": 10,
+    }
+
+    def setup(self):
+        s = self.settings
+        if "current_employer" not in s and self.ctx:  # the name is private: read it from the profile
+            prof = self.ctx.paths.resolve(s["profile"])
+            if prof.exists():
+                s["current_employer"] = tomllib.loads(prof.read_text()).get("work", {}).get("current_employer", "")
+        self._cache = None
+
+    # ------------------------------------------------------------- loading
+    def _resolve(self, p):
+        return self.ctx.paths.resolve(p) if self.ctx else Path(p).expanduser()
+
+    def files(self):
+        """Files/folders whose change means reloading (the live page refreshes often)."""
+        s = self.settings
+        out = [self._resolve(s["table"])] if s.get("table") else []
+        for d in s.get("dirs", []):
+            base = self._resolve(d)
+            out.append(base)
+            if base.is_dir():
+                out += [p for p in base.iterdir() if p.is_dir()]
+        return out
+
+    def load(self):
+        """{normalized company: {"name", "when": date, "apps": [{role, date, status}]}}."""
+        s = self.settings
+        found: dict[str, dict[str, Any]] = {}
+        ignore = {company_norm(x) for x in s.get("ignore", [])}
+
+        def entry(name):
+            key = company_norm(name)
+            if not key or key in ignore:
+                return None
+            return found.setdefault(key, {"name": name.strip(), "when": None, "apps": []})
+
+        def seen_on(e, when):
+            if when and (e["when"] is None or when > e["when"]):
+                e["when"] = when
+
+        tpath = self._resolve(s["table"]) if s.get("table") else None
+        if tpath and tpath.exists():
+            with tpath.open(newline="") as f:
+                for row in csv.DictReader(f):
+                    for part in re.split(r"\s*[|/]\s*", row.get("company", "")):
+                        e = entry(part)
+                        if not e:
+                            continue
+                        when = None
+                        with contextlib.suppress(ValueError):  # undated or malformed: stays None
+                            when = dt.date.fromisoformat(row.get("applied") or "")
+                        seen_on(e, when)
+                        e["apps"].append({"role": row.get("role", ""), "date": when, "status": row.get("status", "")})
+
+        def add_folder(name, path):
+            files = [
+                q for q in ([path] if path.is_file() else path.rglob("*")) if q.is_file() and not q.name.startswith(".")
+            ]
+            if not files:
+                return
+            when = dt.date.fromtimestamp(max(q.stat().st_mtime for q in files))
+            for part in re.split(r"\s*\|\s*", name):
+                e = entry(part)
+                if e:
+                    seen_on(e, when)
+
+        prefix_rx = re.escape(s.get("file_prefix", "")) + r"Resume\s*[-_]\s*(.+?)\.\w+$"
+        for d in s.get("dirs", []):
+            base = self._resolve(d)
+            if not base.is_dir():
+                continue
+            for item in base.iterdir():
+                if item.name.startswith("."):
+                    continue
+                if item.is_dir() and re.fullmatch(r"20\d\d", item.name):
+                    for sub in item.iterdir():  # e.g. Resumes/2026/<Company>
+                        if sub.is_dir():
+                            add_folder(sub.name, sub)
+                elif item.is_dir():
+                    add_folder(item.name, item)
+                else:
+                    m = re.match(prefix_rx, item.name)
+                    if m:
+                        add_folder(m.group(1), item)
+        return found
+
+    def applied(self):
+        sig = tuple((str(p), p.stat().st_mtime_ns if p.exists() else None) for p in self.files())
+        if self._cache is None or self._cache[0] != sig:
+            self._cache = (sig, self.load())
+        return self._cache[1]
+
+    # ------------------------------------------------------------- matching
+    def match(self, company, applied=None):
+        s = self.settings
+        applied = self.applied() if applied is None else applied
+        c = company_norm(company)
+        if not c:
+            return None
+        minlen = s.get("min_name_length", 5)
+        for key, e in applied.items():
+            if key == c or (
+                len(key) >= minlen
+                and len(c) >= minlen
+                and (re.search(rf"\b{re.escape(key)}\b", c) or re.search(rf"\b{re.escape(c)}\b", key))
+            ):
+
+                def shown(a):  # statuses that mean nothing more is coming, after a while
+                    age = (dt.date.today() - a["date"]).days if a["date"] else None
+                    if a["status"] in s.get("stale_pending_statuses", ["Pending"]) and (
+                        age is None or age > s.get("stale_pending_days", 30)
+                    ):
+                        return s.get("stale_pending_label", "Not followed up")
+                    if a["status"] in ("Interviewing", "Interview request") and (
+                        age is None or age > s.get("stale_interview_days", 28)
+                    ):
+                        return s.get("stale_interview_label", "Interviews ended")
+                    return a["status"]
+
+                apps = [dict(a, status=shown(a)) for a in e["apps"]]
+                apps.sort(key=lambda a: a["date"] or dt.date.min, reverse=True)
+                latest = apps[0] if apps else {}
+                current = company_norm(s.get("current_employer", "")) == key
+                return {
+                    "current": current,
+                    "name": e["name"],
+                    "when": e["when"].strftime("%b %Y") if e["when"] else "",
+                    "status": latest.get("status", ""),
+                    "role": latest.get("role", ""),
+                    "count": len(apps),
+                    "history": [
+                        f"{a['date'].strftime('%b %Y') if a['date'] else 'undated'} · {a['role']} · "
+                        f"{a['status'] or 'no status'}"
+                        for a in apps
+                    ],
+                }
+        return None
+
+    # -------------------------------------------------------------- plugin
+    def annotate(self, view, job):
+        view["applied"] = self.match(job.get("company", ""))
+
+    def score(self, view, job):
+        a = view.get("applied")
+        if a and not a.get("current"):
+            p = self.settings["applied_before_penalty"]
+            return -p, [f"−{p} applied before ({a['when']}{', ' + a['status'] if a['status'] else ''})"]
+        return 0, []

@@ -1,0 +1,15 @@
+[project]
+name = "rtk-core"
+version = "0.0.1"
+description = "Shared contracts for resume-toolkit: plugin API, registry, config, paths, helpers."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["rich-argparse"]
+
+[project.scripts]
+toolkit = "rtk_core.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

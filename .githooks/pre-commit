@@ -1,0 +1,17 @@
+#!/bin/bash
+# Runs before every commit (turn on with: make hooks). Stops the commit when:
+#   - something about you is in a file git would track (privacy guard),
+#   - the code doesn't lint, isn't formatted, or doesn't type-check,
+#   - a package README's generated part is stale,
+#   - a fast test fails.
+# Skip once, if you really must: git commit --no-verify
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+run() { echo "pre-commit: $1"; shift; "$@" || { echo "pre-commit: FAILED ($*). Fix it, or see 'make help'." >&2; exit 1; }; }
+run "privacy guard" uv run --quiet pytest tests/test_privacy.py -q
+run "lint" uv run --quiet ruff check packages tests
+run "format" uv run --quiet ruff format --check packages tests
+run "types" uv run --quiet mypy
+run "READMEs" uv run --quiet pytest tests/test_readmes.py -q
+run "fast tests" uv run --quiet pytest -m "not baseline and not slow" -q -x
+echo "pre-commit: all good"

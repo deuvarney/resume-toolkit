@@ -1,0 +1,28 @@
+[project]
+name = "rtk-documents"
+version = "0.0.1"
+description = "Document engine: parse resumes/letters, render with a format, lint against its rules."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["rtk-core"]
+
+[project.entry-points."rtk.plugins"]
+"renderer.html" = "rtk_documents.renderers:Html"
+"renderer.markdown" = "rtk_documents.renderers:Markdown"
+"linter.structure" = "rtk_documents.linters:Structure"
+"linter.length" = "rtk_documents.linters:Length"
+"linter.wording" = "rtk_documents.linters:Wording"
+"linter.opening_verbs" = "rtk_documents.linters:OpeningVerbs"
+"linter.tails" = "rtk_documents.linters:Tails"
+
+[project.scripts]
+resume-render = "rtk_documents.cli:render_main"
+resume-lint = "rtk_documents.cli:lint_main"
+
+[tool.uv.sources]
+rtk-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

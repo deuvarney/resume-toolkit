@@ -1,0 +1,21 @@
+[project]
+name = "rtk-signals"
+version = "0.0.1"
+description = "Company signals: employee ratings, layoff notices, research links (local files only)."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["rtk-core"]
+
+[project.entry-points."rtk.plugins"]
+"scorer.company_signals" = "rtk_signals:CompanySignals"
+
+[project.scripts]
+company-signals = "rtk_signals.cli:main"
+
+[tool.uv.sources]
+rtk-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

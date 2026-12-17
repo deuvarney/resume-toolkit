@@ -1,0 +1,21 @@
+[project]
+name = "rtk-apply"
+version = "0.0.1"
+description = "Application helper: read a job's posting and form from its hiring platform; answer-bank mapping."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["rtk-core", "rtk-ats", "rtk-eligibility", "rtk-checks"]
+
+[project.scripts]
+ats = "rtk_apply.cli:main"
+
+[tool.uv.sources]
+rtk-core = { workspace = true }
+rtk-ats = { workspace = true }
+rtk-eligibility = { workspace = true }
+rtk-checks = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

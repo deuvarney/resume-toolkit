@@ -1,0 +1,18 @@
+[project]
+name = "rtk-render-docx"
+version = "0.0.1"
+description = "Renderer: Word (.docx) via python-docx."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["rtk-core", "python-docx"]
+
+[project.entry-points."rtk.plugins"]
+"renderer.docx" = "rtk_render_docx:Docx"
+
+[tool.uv.sources]
+rtk-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

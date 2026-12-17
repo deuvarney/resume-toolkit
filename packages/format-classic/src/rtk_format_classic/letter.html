@@ -1,0 +1,72 @@
+<!doctype html>
+<!-- Cover letter page template (US Letter). A Google Docs-style cover
+     letters: blue top rule, bold blue name, Hiring Manager block, ● bullets.
+     Rendered by the classic format (packages/format-classic), which fills {{CONTENT}}. Open the .html
+     in Chrome to view/edit; Cmd+P → Save as PDF gives the same PDF. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{TITLE}}</title>
+<style>
+@page { size: Letter; margin: 0; }
+:root {
+  --blue: #4a7fe0; --ink: #2b2f36;
+  --font: "Proxima Nova", "Avenir Next", "Helvetica Neue", Arial, sans-serif;
+  --body: 10.5pt; --track: 0;
+}
+html.fallback { --body: 10pt; --track: -0.2px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #e9ebef; }
+body { font-family: var(--font); letter-spacing: var(--track); color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page {
+  width: 8.5in; height: 11in; margin: 24px auto; background: #fff; position: relative;
+  padding: 0.95in 0.42in 0.6in 1in; overflow: hidden; box-shadow: 0 2px 14px rgba(0,0,0,.18);
+}
+.page::before { content: ""; position: absolute; top: 0.7in; left: 1in; right: 0.92in; height: 4px;
+  background: var(--blue); box-shadow: 0 2px 0 #9dbbf2; }
+.name { color: var(--blue); font-weight: 700; font-size: 14pt; margin: 0; line-height: 1.3; }
+.contact { font-size: var(--body); margin: 2px 0 0; color: #1f2328; }
+p, li { font-size: var(--body); line-height: 1.55; }
+p { margin: 0 0 11px; }
+.date { margin-top: 20px; }
+.to { margin-top: 18px; line-height: 1.5; }
+.to b { font-weight: 700; }
+ul { margin: 0 0 11px; padding-left: 0.5in; }
+li { margin: 0; padding-left: 0.08in; }
+li::marker { content: "●  "; font-size: 9pt; }
+.signoff { margin-top: 2px; }
+.signname { color: var(--blue); font-weight: 700; font-size: 14pt; margin-top: 14px; }
+[contenteditable]:focus { outline: 1px dashed #c8d3f5; }
+.fit { position: fixed; top: 10px; right: 14px; font: 600 13px/1.2 -apple-system, sans-serif; padding: 6px 10px;
+  border-radius: 8px; background: #e3f5ea; color: #1a7f45; box-shadow: 0 1px 6px rgba(0,0,0,.15); }
+.fit.over { background: #fde8e7; color: #b42318; }
+@media print {
+  html, body { background: #fff; }
+  .page { margin: 0; box-shadow: none; height: auto; min-height: 11in; overflow: visible; }
+  .fit { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="fit" id="fit">Fits on one page</div>
+<div class="page" id="page"><div id="content" contenteditable="true" spellcheck="true">
+{{CONTENT}}
+</div></div>
+<script>
+const ctx = document.createElement("canvas").getContext("2d"), probe = "Hamburgefonstiv 0123456789 wmWM";
+ctx.font = '40px monospace'; const mono = ctx.measureText(probe).width;
+ctx.font = '40px "Proxima Nova", monospace';
+if (Math.abs(ctx.measureText(probe).width - mono) < 0.5) document.documentElement.classList.add("fallback");
+const page = document.getElementById("page"), content = document.getElementById("content"), fit = document.getElementById("fit");
+function check() {
+  const room = page.clientHeight - parseFloat(getComputedStyle(page).paddingBottom) - content.offsetTop;
+  const over = content.scrollHeight - room;
+  fit.classList.toggle("over", over > 0);
+  fit.textContent = over > 0 ? `Over one page by ~${Math.ceil(over / 96 * 72)}pt — trim something`
+                             : `Fits on one page (${Math.floor(-over / 96 * 72)}pt to spare)`;
+}
+new MutationObserver(check).observe(content, {subtree: true, characterData: true, childList: true});
+document.fonts.ready.then(check);
+</script>
+</body>
+</html>

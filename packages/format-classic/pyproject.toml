@@ -1,0 +1,20 @@
+[project]
+name = "rtk-format-classic"
+version = "0.0.1"
+description = "Document format: the classic one-page resume and cover letter (Google Docs style)."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["rtk-core", "rtk-documents"]
+
+[project.entry-points."rtk.plugins"]
+"format.classic" = "rtk_format_classic:ClassicResume"
+"format.classic_letter" = "rtk_format_classic:ClassicLetter"
+
+[tool.uv.sources]
+rtk-core = { workspace = true }
+rtk-documents = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

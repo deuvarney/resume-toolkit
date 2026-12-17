@@ -1,0 +1,100 @@
+<!doctype html>
+<!-- Resume page template (US Letter). A Google Docs-style layout: blue top
+     rule, name | title, blue small-caps section heads, ➢ bullets. Rendered by
+     the classic format (packages/format-classic), which fills {{CONTENT}}. Open the .html in Chrome to
+     view or edit (text is editable); Cmd+P → Save as PDF gives the same PDF. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{TITLE}}</title>
+<style>
+@page { size: Letter; margin: 0; }
+:root {
+  --blue: #4a7fe0; --ink: #1f2328; --gray: #6b6f76;
+  --font: "Proxima Nova", "Avenir Next", "Helvetica Neue", Arial, sans-serif;
+  /* Body text size/tracking. Proxima Nova at 10pt is the reference; the Avenir
+     Next fallback is wider, so it gets slightly tighter settings (see .fallback). */
+  --body: 10pt; --track: 0;
+}
+html.fallback { --body: 9.5pt; --track: -0.24px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #e9ebef; }
+body { font-family: var(--font); letter-spacing: var(--track); color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page {
+  width: 8.5in; height: 11in; margin: 24px auto; background: #fff; position: relative;
+  padding: 0.62in 0.6in 0.5in 0.95in; overflow: hidden;
+  box-shadow: 0 2px 14px rgba(0,0,0,.18);
+}
+.page::before { content: ""; position: absolute; top: 0.62in; left: 0.95in; right: 1.05in; height: 5px; background: var(--blue); }
+header { padding-top: 0.17in; }
+/* The header must stay on one line (CLAUDE.md: titles ≤ 23 chars, the length of
+   "Staff Software Engineer"). Avenir Next runs wider than Proxima Nova, so the
+   fallback sizes are smaller; the script below also shrinks it if it still overflows. */
+h1 { font-weight: 400; font-size: 31pt; margin: 0; line-height: 1.15; letter-spacing: 0.2px; white-space: nowrap; }
+h1 .sep { color: var(--blue); font-weight: 300; margin: 0 4px; }
+h1 .role { color: var(--blue); font-size: 17.5pt; }
+html.fallback h1 { font-size: 28.5pt; letter-spacing: 0; }
+html.fallback h1 .role { font-size: 16.5pt; }
+.contact { color: var(--gray); font-size: 11pt; margin: 4px 0 0; }
+.contact .sep { color: var(--blue); font-weight: 600; margin: 0 4px; }
+h2 { color: var(--blue); font-variant: small-caps; font-weight: 700; font-size: 13.5pt; letter-spacing: .3px; margin: 14px 0 5px; line-height: 1; }
+p.summary { font-size: var(--body); line-height: 1.17; margin: 0; }
+.role-head { margin: 9px 0 0; font-size: 12pt; line-height: 1.25; }
+.role-head b { font-weight: 700; }
+.role-head i { color: var(--gray); font-weight: 400; }
+.dates { color: var(--gray); font-size: 10.5pt; margin: 1px 0 5px; letter-spacing: .2px; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { position: relative; padding-left: 0.31in; font-size: var(--body); line-height: 1.17; margin: 0; }
+li::before { content: "➢"; position: absolute; left: 0.02in; top: 0; font-size: 10pt; }
+.skills li b { font-weight: 700; }
+.edu .role-head { margin-top: 8px; }
+[contenteditable]:focus { outline: 1px dashed #c8d3f5; }
+
+/* Screen-only: page-fit indicator (hidden in the PDF). */
+.fit { position: fixed; top: 10px; right: 14px; font: 600 13px/1.2 -apple-system, sans-serif; padding: 6px 10px;
+  border-radius: 8px; background: #e3f5ea; color: #1a7f45; box-shadow: 0 1px 6px rgba(0,0,0,.15); }
+.fit.over { background: #fde8e7; color: #b42318; }
+@media print {
+  html, body { background: #fff; }
+  /* Let overflow spill onto page 2 so the page-count check catches it. */
+  .page { margin: 0; box-shadow: none; height: auto; min-height: 11in; overflow: visible; }
+  .fit { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="fit" id="fit">Fits on one page</div>
+<div class="page" id="page"><div id="content" contenteditable="true" spellcheck="true">
+{{CONTENT}}
+</div></div>
+<script>
+// Use the tighter fallback settings when Proxima Nova isn't installed.
+// (Compare text widths: a missing font falls back to monospace and measures the same.)
+const ctx = document.createElement("canvas").getContext("2d"), probe = "Hamburgefonstiv 0123456789 wmWM";
+ctx.font = '40px monospace'; const mono = ctx.measureText(probe).width;
+ctx.font = '40px "Proxima Nova", monospace';
+if (Math.abs(ctx.measureText(probe).width - mono) < 0.5) document.documentElement.classList.add("fallback");
+// Keep the name | title header on one line: shrink it in small steps if it overflows.
+function fitHeader() {
+  const h1 = document.querySelector("h1");
+  if (!h1) return;
+  let size = parseFloat(getComputedStyle(h1).fontSize);
+  while (h1.scrollWidth > h1.clientWidth && size > 18) { size -= 0.5; h1.style.fontSize = size + "px"; }
+}
+document.fonts.ready.then(fitHeader);
+// Live check: warn when the content runs past the bottom margin.
+const page = document.getElementById("page"), content = document.getElementById("content"), fit = document.getElementById("fit");
+function check() {
+  const bottomPad = parseFloat(getComputedStyle(page).paddingBottom);
+  const room = page.clientHeight - bottomPad - content.offsetTop;
+  const over = content.scrollHeight - room;
+  fit.classList.toggle("over", over > 0);
+  fit.textContent = over > 0 ? `Over one page by ~${Math.ceil(over / 96 * 72)}pt — trim something`
+                             : `Fits on one page (${Math.floor(-over / 96 * 72)}pt to spare)`;
+  document.body.dataset.overflowPt = Math.max(0, Math.ceil(over / 96 * 72));
+}
+new MutationObserver(check).observe(content, {subtree: true, characterData: true, childList: true});
+document.fonts.ready.then(check);
+</script>
+</body>
+</html>

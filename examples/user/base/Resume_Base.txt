@@ -1,0 +1,40 @@
+Jane Doe | Senior Software Engineer
+(555) 010-0199 | jane.doe@example.com | https://www.linkedin.com/in/example
+
+SUMMARY
+Senior software engineer with 9+ years building web products end to end, from React front ends to the Node.js and Python services behind them. Led a reporting rebuild used by 400 retail customers, moved batch jobs to event-driven AWS pipelines, and set up the testing habits two teams still use. Comfortable owning a service from design doc to on-call, and at my best turning vague product goals into something shipped.
+
+EXPERIENCE
+Acme Analytics | Remote - Senior Software Engineer
+MARCH 2022 - CURRENT
+
+➢ Led the rebuild of the customer reporting app in React and TypeScript, cutting page load time from 6 seconds to under 2 for 400 retail customers.
+➢ Designed an event-driven import pipeline on AWS Lambda and SQS that replaced nightly batch jobs, so customer data now lands within minutes.
+➢ Owned the report export service end to end, from design doc through launch and on-call, bringing failed exports from 3% to under 0.5%.
+➢ Introduced contract tests between the front end and four backend services, catching breaking API changes before release instead of after.
+➢ Mentored three engineers through their first production launches and wrote the team's onboarding guide.
+
+Globex Software | Remote - Software Engineer
+JUNE 2018 - FEBRUARY 2022
+
+➢ Built a shared React component library adopted by three product teams, removing duplicate UI code.
+➢ Moved billing from a monolith into a Node.js service with its own PostgreSQL database, with no customer downtime.
+➢ Added end-to-end tests with Playwright to the release pipeline, cutting regressions found in production by about half over two quarters.
+➢ Partnered with design and support to rework the account settings flow, reducing related support tickets by 30%.
+
+Initech | Junior Developer
+JULY 2016 - MAY 2018
+
+➢ Maintained internal Python tools for operations and automated a weekly report that took a day to compile.
+➢ Fixed and shipped front-end bugs across the customer portal in JavaScript and jQuery.
+
+SKILLS
+➢ Frontend: React | TypeScript | JavaScript | HTML | CSS | Storybook | Playwright | Jest
+➢ Backend: Node.js | Express | Python | Django | REST | GraphQL
+➢ Data: PostgreSQL | Redis | SQL
+➢ Cloud & Infrastructure: AWS (Lambda, SQS, S3, ECS) | Docker | GitHub Actions | CI/CD
+➢ AI & Agentic Development: Copilot | LLM Integration | OpenAI
+➢ Testing & Quality: Contract Testing | End-to-End Testing | Code Review
+
+EDUCATION
+Example State University - BS Computer Science

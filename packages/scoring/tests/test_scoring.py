@@ -1,0 +1,120 @@
+"""rtk-scoring with the SAMPLE settings. Each scorer alone, then the applied chip."""
+
+import datetime as dt
+
+import pytest
+
+from rtk_core.testing import sandbox, settings
+from rtk_scoring import (
+    Applied,
+    Freshness,
+    Industry,
+    Level,
+    Remote,
+    RequiredSection,
+    Salary,
+    Skills,
+    TitleBonus,
+    Warnings,
+)
+
+
+def view(**over):
+    v = {
+        "title": "Senior Software Engineer",
+        "salary_high": 200000,
+        "skills": ["React", "Go"],
+        "industries": [],
+        "workplace": "Remote",
+        "age_minutes": 2880,
+        "warnings": [],
+        "lacking_skills": [],
+        "applied": None,
+        "has_required_section": True,
+        "status": "match",
+    }
+    v.update(over)
+    return v
+
+
+def pts(cls, tmp_path, v, name=None):
+    return cls(sandbox(tmp_path), settings(name or cls.name)).score(v, {})
+
+
+def test_salary(tmp_path):
+    assert pts(Salary, tmp_path, view(salary_high=150000)) == (15.0, ["+15 salary (up to 150K)"])
+    assert pts(Salary, tmp_path, view(salary_high=900000))[0] == 30  # capped
+    assert pts(Salary, tmp_path, view(salary_high=0)) == (12, ["+12 salary not listed (neutral)"])
+
+
+def test_skills(tmp_path):
+    assert pts(Skills, tmp_path, view(skills=["React", "Typescript", "Go"]))[0] == 12
+    assert pts(Skills, tmp_path, view(skills=["Go"])) == (0, ["+0 none of your stack in top skills"])
+
+
+@pytest.mark.parametrize("title, points", [("Staff Engineer", 15), ("Senior Engineer", 10), ("Engineer", 3)])
+def test_level(tmp_path, title, points):
+    assert pts(Level, tmp_path, view(title=title))[0] == points
+
+
+def test_title_bonus_and_industry(tmp_path):
+    assert pts(TitleBonus, tmp_path, view(title="Full Stack Engineer"))[0] == 5
+    assert pts(Industry, tmp_path, view(industries=["Fintech", "Retail"])) == (5, ["+5 industry (Fintech)"])
+    assert pts(Industry, tmp_path, view(industries=["Retail"])) == (0, [])
+
+
+@pytest.mark.parametrize("workplace, points", [("Remote", 10), ("Remote or Hybrid", 4), ("", 0)])
+def test_remote(tmp_path, workplace, points):
+    assert pts(Remote, tmp_path, view(workplace=workplace))[0] == points
+
+
+def test_freshness(tmp_path):
+    assert pts(Freshness, tmp_path, view(age_minutes=120))[0] == 5
+    assert pts(Freshness, tmp_path, view(age_minutes=600))[0] == 0
+
+
+def test_warnings_and_required_section(tmp_path):
+    v = view(warnings=[{}, {}], lacking_skills=["Go"])
+    assert pts(Warnings, tmp_path, v) == (-12, ["−8 2 warnings", "−4 1 stack you lack in top skills"])
+    assert pts(RequiredSection, tmp_path, view(has_required_section=False))[0] == -3
+
+
+# ------------------------------------------------------------------- applied
+@pytest.fixture
+def applied(tmp_path):
+    ctx = sandbox(tmp_path)
+    ref = ctx.paths.home / "reference"
+    ref.mkdir()
+    today = dt.date.today()
+    (ref / "applications.csv").write_text(
+        "company,role,salary,applied,updated,status\n"
+        f"Acme Corp,Senior Engineer,,{(today - dt.timedelta(days=5)).isoformat()},,Pending\n"
+        f"Globex,Staff Engineer,,{(today - dt.timedelta(days=90)).isoformat()},,Pending\n"
+    )
+    (ref / "applicant-profile.toml").write_text('[work]\ncurrent_employer = "Initech"\n')
+    folders = tmp_path / "apps"
+    (folders / "Hooli").mkdir(parents=True)
+    (folders / "Hooli" / "resume.pdf").write_text("x")
+    (folders / "JDResume_Umbrella.pdf").write_text("x")
+    return Applied(ctx, {**settings("applied"), "dirs": [str(folders)], "file_prefix": "JD"})
+
+
+def test_applied_sources_and_staleness(applied):
+    acme = applied.match("Acme, Inc.")
+    assert acme["status"] == "Pending" and acme["count"] == 1
+    assert applied.match("Globex")["status"] == "Not followed up"  # older than 30 days
+    assert applied.match("Hooli") and applied.match("Umbrella")  # folder, prefixed file
+    assert applied.match("Initrode") is None
+
+
+def test_applied_scoring_spares_current_employer(applied, tmp_path):
+    applied.settings["current_employer"] = "Acme Corp"
+    v = view()
+    applied.annotate(v, {"company": "Acme Corp"})
+    assert v["applied"]["current"] is True and applied.score(v, {}) == (0, [])
+    applied.annotate(v, {"company": "Globex"})
+    assert applied.score(v, {})[0] == -10
+
+
+def test_current_employer_comes_from_profile(applied):
+    assert applied.settings["current_employer"] == "Initech"

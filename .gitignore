@@ -1,0 +1,26 @@
+# Git tracks code, templates, tests and fictional samples only. Everything about
+# the user lives in user/ (or wherever RESUME_TOOLKIT_HOME points) and never here.
+
+# --- Private: everything about the user --------------------------------------
+# Config, resumes, cover letters, facts, application log, ratings, job results.
+/user/
+# Bio, contact block, employers, known issues (CLAUDE.md is the shareable part).
+CLAUDE.local.md
+# Test baselines: built from private job data (see tests/test_baseline.py).
+/tests/baselines/
+
+# --- Python / tooling -------------------------------------------------------
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.claude/settings.local.json
+
+# --- macOS ------------------------------------------------------------------
+.DS_Store
+htmlcov/
+.coverage
+.coverage.*
+.audit-requirements.txt
+.mypy_cache/
+.ruff_cache/

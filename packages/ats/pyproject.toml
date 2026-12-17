@@ -1,0 +1,15 @@
+[project]
+name = "rtk-ats"
+version = "0.0.1"
+description = "Clients for public job-board feeds: Greenhouse, Ashby, Lever."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["rtk-core"]
+
+[tool.uv.sources]
+rtk-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

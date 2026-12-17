@@ -1,0 +1,112 @@
+# Workspace root: a monorepo of small packages under packages/ (see README.md).
+# Each package has its own pyproject.toml, code (src/) and tests (tests/), and
+# depends only on rtk-core plus what it needs. Plugins register themselves with
+# an entry point in the "rtk.plugins" group; which ones a run uses is set in the
+# private config, user/toolkit.toml.
+[project]
+name = "resume-toolkit"
+version = "0.0.1"
+description = "Resume tailoring, document rendering, and a pluggable job watcher."
+requires-python = ">=3.11"  # tomllib
+license = "MIT"
+dependencies = [
+    "rtk-core", "rtk-jobwatch", "rtk-source-boards", "rtk-ats",
+    "rtk-checks", "rtk-eligibility", "rtk-scoring", "rtk-signals", "rtk-outputs",
+    "rtk-documents", "rtk-format-classic", "rtk-render-chrome", "rtk-render-docx", "rtk-apply",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+]
+
+[tool.uv]
+package = false
+# Ignore package releases from the last two weeks: a bad or hijacked release
+# is usually caught and pulled within days. Bump the date to take updates.
+exclude-newer = "2026-12-02T00:00:00Z"
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+rtk-core = { workspace = true }
+rtk-jobwatch = { workspace = true }
+rtk-source-boards = { workspace = true }
+rtk-ats = { workspace = true }
+rtk-checks = { workspace = true }
+rtk-eligibility = { workspace = true }
+rtk-scoring = { workspace = true }
+rtk-signals = { workspace = true }
+rtk-outputs = { workspace = true }
+rtk-documents = { workspace = true }
+rtk-format-classic = { workspace = true }
+rtk-render-chrome = { workspace = true }
+rtk-render-docx = { workspace = true }
+rtk-apply = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["packages", "tests"]
+# Test files in different packages share names; importlib mode keeps them apart.
+addopts = "-q --import-mode=importlib"
+markers = [
+    "baseline: compares real local data against tests/baselines/ (git-ignored)",
+    "slow: drives Chrome or a subprocess (skipped by the pre-commit hook)",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["user", "examples"]
+
+[tool.ruff.lint]
+# pyflakes, pycodestyle, import order, bugbear, pyupgrade, simplify
+select = ["F", "E", "W", "I", "B", "UP", "SIM"]
+ignore = [
+    "E501",    # long lines: the formatter handles code; long regexes/strings stay readable on one line
+    "SIM108",  # ternaries aren't always clearer
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["rtk_core", "rtk_jobwatch", "rtk_source_boards", "rtk_ats", "rtk_checks",
+                     "rtk_eligibility", "rtk_scoring", "rtk_signals", "rtk_outputs", "rtk_documents", "rtk_format_classic",
+                     "rtk_render_chrome", "rtk_render_docx", "rtk_apply"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.11"
+# Type-check function bodies even where the code has no annotations yet, and
+# require full annotations on the plugin contracts (rtk_core.api) below.
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+packages = ["rtk_core", "rtk_jobwatch", "rtk_source_boards", "rtk_ats", "rtk_checks",
+            "rtk_eligibility", "rtk_scoring", "rtk_signals", "rtk_outputs", "rtk_documents", "rtk_format_classic",
+            "rtk_render_chrome", "rtk_render_docx", "rtk_apply"]
+
+# The plugin contracts must be fully annotated: they're what plugins are checked against.
+[[tool.mypy.overrides]]
+module = ["rtk_core.api"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+
+[[tool.mypy.overrides]]
+module = ["docx", "docx.*"]
+ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["rtk_core", "rtk_jobwatch", "rtk_source_boards", "rtk_ats", "rtk_checks",
+          "rtk_eligibility", "rtk_scoring", "rtk_signals", "rtk_outputs", "rtk_documents", "rtk_format_classic",
+          "rtk_render_chrome", "rtk_render_docx", "rtk_apply"]
+branch = true
+
+[tool.coverage.report]
+skip_empty = true
+show_missing = false
+precision = 0

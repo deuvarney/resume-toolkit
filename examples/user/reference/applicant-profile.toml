@@ -1,0 +1,37 @@
+# Application facts: SAMPLE for a fictional user. Copy to
+# user/reference/applicant-profile.toml (git-ignored) and replace every value.
+# Read by the eligibility check (location) and the applied scorer
+# (current employer), and used for factual answers in reference/answers/.
+# Never put these in a resume or cover letter (CLAUDE.md: never mention where
+# the user lives).
+
+[location]
+# States you can work from (two-letter codes). A posting that only hires
+# elsewhere is rejected; one that rules some out is marked "limited".
+home_states = ["OR", "NM"]
+# For application form "Location" fields only. Never in free text.
+form_location = "Portland, OR"
+# false: a required home or office elsewhere disqualifies the job.
+willing_to_relocate = false
+# Places you can commute to for hybrid/on-site days. A required office day
+# anywhere else disqualifies the job. Add ", ST" to names that exist in other
+# states ("Portland, OR", not "Portland").
+commute_area = ["Portland, OR", "Beaverton", "Hillsboro, OR", "Salem, OR"]
+
+[work]
+# Gets a "Current employer" chip instead of an "Applied" one.
+current_employer = "Acme Analytics"
+
+[pay]
+# How to answer pay questions (see answers/facts.md).
+target = "middle of the posted range"
+floor_base = 150000
+
+[work_authorization]
+us_citizen = true
+authorized_to_work_in_us = true
+requires_sponsorship = false
+
+[open]
+# Not decided yet: Claude asks before answering these on an application.
+# willing_to_travel_pct, clearance, on_call, reason_for_looking

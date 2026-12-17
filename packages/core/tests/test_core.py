@@ -1,0 +1,172 @@
+"""rtk-core: config profiles and versions, the plugin registry, shared helpers."""
+
+import pytest
+
+from rtk_core import CONFIG_VERSION, PLUGIN_API
+from rtk_core.api import Check, Scorer
+from rtk_core.config import Config, ConfigError
+from rtk_core.plugins import PluginError, create, plugin_class, register, unregister
+from rtk_core.testing import sample_config, sandbox
+from rtk_core.util import age_minutes, posted_text, salary_range, salary_top
+
+
+# --------------------------------------------------------------------- config
+def cfg(**profiles):
+    return Config({"config_version": CONFIG_VERSION, "profiles": profiles}, "test.toml")
+
+
+def test_profile_extends_and_overrides():
+    c = cfg(
+        default={"sources": ["a"], "checks": ["x"], "description": "base"},
+        other={"extends": "default", "sources": ["b"]},
+    )
+    p = c.profile("other")
+    assert (p["sources"], p["checks"], p["description"], p["name"]) == (["b"], ["x"], "base", "other")
+
+
+def test_profile_errors():
+    with pytest.raises(ConfigError, match="no profile 'nope'"):
+        cfg(default={}).profile("nope")
+    with pytest.raises(ConfigError, match="extends itself"):
+        cfg(a={"extends": "b"}, b={"extends": "a"}).profile("a")
+
+
+@pytest.mark.parametrize("version, msg", [(None, "missing config_version"), (CONFIG_VERSION + 1, "VERSIONING.md")])
+def test_config_version_is_checked(version, msg):
+    data = {} if version is None else {"config_version": version}
+    with pytest.raises(ConfigError, match=msg):
+        Config(data, "x.toml")
+
+
+def test_missing_config_points_at_init(tmp_path):
+    with pytest.raises(ConfigError, match="toolkit init"):
+        Config.load(tmp_path / "toolkit.toml", "examples/user/toolkit.toml")
+
+
+def test_sample_config_loads_every_profile():
+    c = sample_config()
+    for name in c.profiles:
+        assert c.profile(name)["sources"]
+
+
+# ------------------------------------------------------------------- registry
+def test_installed_plugin_loads_with_settings(tmp_path):
+    ctx = sandbox(tmp_path)
+    title = create("check", "title", ctx)
+    assert title.ok("Senior Software Engineer")
+
+
+def test_unknown_plugin_lists_installed():
+    with pytest.raises(PluginError, match="installed: .*title"):
+        plugin_class("check", "no_such_check")
+
+
+def test_registered_plugin_and_api_check():
+    class Good(Scorer):
+        name = "test_good"
+
+    class Old(Check):
+        name = "test_old"
+        api = PLUGIN_API + 99
+
+    register(Good)
+    register(Old)
+    try:
+        assert plugin_class("scorer", "test_good") is Good
+        with pytest.raises(PluginError, match="targets plugin API"):
+            plugin_class("check", "test_old")
+    finally:
+        unregister(Good)
+        unregister(Old)
+
+
+def test_settings_override_defaults():
+    class WithDefaults(Scorer):
+        name = "test_defaults"
+        defaults = {"a": 1, "b": [1]}
+
+    s = WithDefaults(None, {"a": 2})
+    assert s.settings == {"a": 2, "b": [1]}
+    s.settings["b"].append(2)
+    assert WithDefaults.defaults["b"] == [1]  # defaults are copied, never shared
+
+
+# --------------------------------------------------------------------- helpers
+@pytest.mark.parametrize(
+    "salary, expected",
+    [
+        ("110K-160K Annually", (110000, 160000)),
+        ("$180,000 - $220,000", (180000, 220000)),
+        ("$50-$70 Hourly", (104000, 145600)),
+        ("150K Annually", (150000, 150000)),
+        ("", (0, 0)),
+        (None, (0, 0)),
+    ],
+)
+def test_salary_range(salary, expected):
+    assert salary_range(salary) == expected
+
+
+def test_salary_top():
+    assert salary_top("110K-160K Annually") == 160000 and salary_top("") == 0
+
+
+@pytest.mark.parametrize(
+    "posted, minutes",
+    [
+        ("30 Minutes Ago", 30),
+        ("An Hour Ago", 60),
+        ("2 Hours Ago", 120),
+        ("Yesterday", 1440),
+        ("3 Days Ago", 4320),
+        ("Reposted", 99999),
+        ("", 99999),
+    ],
+)
+def test_age_minutes(posted, minutes):
+    assert age_minutes(posted) == minutes
+
+
+def test_posted_text_round_trips_through_age():
+    import datetime as dt
+
+    now = dt.datetime(2026, 12, 16, 12, tzinfo=dt.UTC)
+    for delta, minutes in ((dt.timedelta(minutes=5), 5), (dt.timedelta(hours=3), 180), (dt.timedelta(days=2), 2880)):
+        assert age_minutes(posted_text(now - delta, now)) == minutes
+
+
+# ---------------------------------------------------------------- local plugin folders
+def test_local_plugin_folder(tmp_path, monkeypatch):
+    from rtk_core import plugins
+
+    folder = tmp_path / "my-plugin"
+    (folder / "src" / "my_local_plugin").mkdir(parents=True)
+    (folder / "pyproject.toml").write_text(
+        '[project]\nname = "my-local-plugin"\nversion = "9.9.9"\n'
+        '[project.entry-points."rtk.plugins"]\n"scorer.local_demo" = "my_local_plugin:Demo"\n'
+    )
+    (folder / "src" / "my_local_plugin" / "__init__.py").write_text(
+        "from rtk_core.api import Scorer\n\nclass Demo(Scorer):\n    name = 'local_demo'\n    description = 'demo'\n"
+    )
+    monkeypatch.setenv(plugins.LOCAL_ENV, str(folder))
+    plugins.reset()
+    try:
+        assert plugin_class("scorer", "local_demo").description == "demo"
+        row = next(r for r in plugins.describe() if r[1] == "local_demo")
+        assert row[3] == "9.9.9" and "local:" in row[2]
+    finally:
+        monkeypatch.delenv(plugins.LOCAL_ENV)
+        plugins.reset()
+
+
+def test_local_plugin_folder_without_pyproject(tmp_path, monkeypatch):
+    from rtk_core import plugins
+
+    monkeypatch.setenv(plugins.LOCAL_ENV, str(tmp_path))
+    plugins.reset()
+    try:
+        with pytest.raises(PluginError, match="no pyproject.toml"):
+            plugins.available()
+    finally:
+        monkeypatch.delenv(plugins.LOCAL_ENV)
+        plugins.reset()

@@ -1,0 +1,4 @@
+company,source,rating,reviews,checked,url,notes
+Umbrella Health,Glassdoor,3.9,420,2026-12-01,https://www.glassdoor.com/Reviews/example.htm,SAMPLE ROW: numbers are made up
+Stark Payments,Indeed,4.1,85,2026-11-20,,SAMPLE ROW
+Wayne Logistics,Glassdoor,not found,,2026-12-01,,looked; no page for this company

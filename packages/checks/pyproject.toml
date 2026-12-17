@@ -1,0 +1,20 @@
+[project]
+name = "rtk-checks"
+version = "0.0.1"
+description = "Job checks: title filter, US location, required stack."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["rtk-core"]
+
+[project.entry-points."rtk.plugins"]
+"check.title" = "rtk_checks:Title"
+"check.us_location" = "rtk_checks:USLocation"
+"check.stack" = "rtk_checks:Stack"
+
+[tool.uv.sources]
+rtk-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

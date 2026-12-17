@@ -1,0 +1,19 @@
+[project]
+name = "rtk-outputs"
+version = "0.0.1"
+description = "Job watcher outputs: the live results page and the Markdown report."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["rtk-core"]
+
+[project.entry-points."rtk.plugins"]
+"output.viewer" = "rtk_outputs.viewer:Viewer"
+"output.report" = "rtk_outputs.report:Report"
+
+[tool.uv.sources]
+rtk-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

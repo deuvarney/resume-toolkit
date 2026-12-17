@@ -1,0 +1,19 @@
+[project]
+name = "rtk-render-chrome"
+version = "0.0.1"
+description = "Renderers: PDF and PNG preview via headless Google Chrome (macOS)."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["rtk-core"]
+
+[project.entry-points."rtk.plugins"]
+"renderer.pdf" = "rtk_render_chrome:Pdf"
+"renderer.png" = "rtk_render_chrome:Png"
+
+[tool.uv.sources]
+rtk-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

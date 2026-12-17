@@ -1,0 +1,527 @@
+<!doctype html>
+<!-- Job watcher viewer. TEMPLATE: edit this file in packages/outputs/src/rtk_outputs/; the viewer output copies
+     it to jobs/index.html. Data comes from <home>/jobs/data/<day>.js (one per day) and
+     <home>/jobs/data/index.js (list of days), loaded with <script> tags so the page
+     works straight from disk. All job text is inserted with textContent. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Job matches</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--muted:#5d6678;--line:#e3e6ec;--accent:#2952cc;
+--accent-soft:#e8eefc;--warn:#9a5b00;--warn-soft:#fff3dc;--bad:#b42318;--bad-soft:#fde8e7;--good:#1a7f45;--good-soft:#e3f5ea;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b1f27;--ink:#e6e9ef;--muted:#9aa3b5;--line:#2c323d;--accent:#8aa8ff;
+--accent-soft:#232c45;--warn:#f0b75a;--warn-soft:#3a2e17;--bad:#ff8a80;--bad-soft:#3d1f1d;--good:#6fd59a;--good-soft:#173325;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:28px 16px 64px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+header h1{margin:0 0 2px;font-size:26px}
+.sub{color:var(--muted);margin:0}
+select,input[type=search]{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:20px 0 10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.stat .n{font-size:24px;font-weight:650}
+.stat .l{color:var(--muted);font-size:13px}
+.runs{color:var(--muted);font-size:13px;margin:0 0 12px}
+.controls{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0 12px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:6px 0}
+.row input[type=search]{flex:1 1 260px}
+.row label{font-size:14px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.salary-filter{display:flex;align-items:center;gap:10px;flex:1 1 360px}
+.salary-filter output{font-variant-numeric:tabular-nums;font-weight:600;min-width:120px;color:var(--ink)}
+.dual{position:relative;flex:1;height:28px;min-width:160px}
+.dual input[type=range]{position:absolute;inset:0;width:100%;margin:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}
+.dual input[type=range]::-webkit-slider-thumb{pointer-events:auto;-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--accent);border:2px solid var(--card);cursor:pointer;margin-top:-7px}
+.dual input[type=range]::-moz-range-thumb{pointer-events:auto;width:16px;height:16px;border-radius:50%;background:var(--accent);border:2px solid var(--card);cursor:pointer}
+.dual input[type=range]::-webkit-slider-runnable-track{height:4px;background:transparent}
+.dual .track{position:absolute;left:0;right:0;top:12px;height:4px;border-radius:2px;background:var(--line)}
+.dual .fill{position:absolute;top:12px;height:4px;border-radius:2px;background:var(--accent)}
+.showing{font-size:13px;color:var(--muted)}
+h2{font-size:18px;margin:26px 0 6px}
+.section-note{color:var(--muted);font-size:13px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:0 0 12px}
+.card h3{margin:0;font-size:17px;line-height:1.35}
+.card h3 a{color:var(--ink);text-decoration:none}
+.card h3 a:hover{color:var(--accent);text-decoration:underline}
+.company{color:var(--muted);margin:2px 0 10px}
+.co-meta{font-size:13.5px}
+.salary{float:right;font-weight:650;color:var(--good);margin-left:12px;white-space:nowrap}
+.salary.none{color:var(--muted);font-weight:400;font-style:italic}
+.salary{text-align:right}
+.salary .avg{display:block;font-size:12.5px;font-weight:500;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{font-size:12.5px;padding:2px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line);color:var(--muted)}
+.chip.new{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.chip.score{background:var(--card);border-color:var(--accent);color:var(--accent);font-weight:650;cursor:help;font-variant-numeric:tabular-nums}
+.chip.score.hi{background:var(--accent);color:#fff}
+.chip.applied{background:var(--bad-soft);border-color:transparent;color:var(--bad);font-weight:600}
+details.desc{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 14px;margin:10px 0 0}
+details.desc summary{font-size:14px;padding:8px 0}
+details.desc .body{font-size:14px;line-height:1.55;max-height:480px;overflow:auto;padding:0 0 10px}
+details.desc h4{margin:12px 0 4px;font-size:14px}
+details.desc ul{margin:4px 0;padding-left:20px}
+details.desc p{margin:6px 0}
+.chip.remote{background:var(--good-soft);border-color:transparent;color:var(--good);font-weight:600}
+.chip.partial{background:var(--warn-soft);border-color:transparent;color:var(--warn);font-weight:600}
+.chip.skill{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+.chip.lack{background:var(--bad-soft);border-color:transparent;color:var(--bad)}
+.note{font-size:13.5px;margin:6px 0 0;padding:6px 10px;border-radius:8px}
+.note.flag,.note.warn{background:var(--warn-soft);color:var(--warn)}
+.note.pref{background:var(--bg);color:var(--muted);border:1px dashed var(--line)}
+.saved{margin:8px 0 0;font-size:13.5px}
+.saved a,td a{color:var(--accent)}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 18px;margin:12px 0}
+summary{cursor:pointer;font-weight:600;padding:10px 0}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:0 0 12px}
+td{padding:8px 6px;border-top:1px solid var(--line);vertical-align:top}
+td .why{color:var(--bad);font-weight:600}
+td q{color:var(--muted)}
+.empty{color:var(--muted);font-style:italic}
+.errors{color:var(--bad)}
+.live{display:flex;gap:10px;align-items:center;margin:16px 0 0;padding:10px 14px;border-radius:10px;font-size:14px;border:1px solid var(--line);background:var(--card)}
+.live.running{border-color:var(--accent);background:var(--accent-soft)}
+.live.stopped{border-color:transparent;background:var(--warn-soft);color:var(--warn)}
+.live.done{border-color:transparent;background:var(--good-soft);color:var(--good)}
+.live .dot{flex:none;width:9px;height:9px;border-radius:50%;background:currentColor}
+.live.running .dot{background:var(--accent);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+.card.arrived{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+tr.arrived td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.chip.arrived{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.rating{color:var(--good);font-weight:600;font-size:13.5px;text-decoration:none;cursor:help;font-variant-numeric:tabular-nums}
+a.rating{cursor:pointer}
+a.rating:hover{text-decoration:underline}
+.rating.low{color:var(--warn)}
+.rating.stale{color:var(--muted);font-weight:500}
+.norating{font-size:13px;font-style:italic;opacity:.75}
+.research{margin:8px 0 0;font-size:13px;color:var(--muted)}
+.research a{color:var(--accent);margin-right:10px;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.live.running .dot{animation:none}}
+.hidden{display:none!important}
+@media (max-width:560px){.salary{float:none;display:block;margin:4px 0 0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 id="title">Job matches</h1>
+      <p class="sub" id="window">Built In · remote dev &amp; engineering</p>
+    </div>
+    <label class="sub">Day <select id="day"></select></label>
+  </header>
+  <div class="live hidden" id="live" role="status" aria-live="polite"><span class="dot"></span><span id="livetext"></span></div>
+  <div class="stats" id="stats"></div>
+  <p class="runs" id="runs"></p>
+
+  <div class="controls">
+    <div class="row">
+      <input id="q" type="search" placeholder="Filter by title, company, skill, location…">
+      <label>Sort <select id="sort">
+        <option value="score">Recommended</option><option value="salary">Salary</option>
+        <option value="age">Newest</option><option value="company">Company</option>
+      </select></label>
+      <label>Posted within <select id="within">
+        <option value="99999999">Any time</option><option value="1440">24 hours</option>
+        <option value="4320">3 days</option><option value="10080">7 days</option>
+      </select></label>
+    </div>
+    <div class="row">
+      <div class="salary-filter">
+        <span class="sub">Salary</span>
+        <div class="dual">
+          <div class="track"></div><div class="fill" id="fill"></div>
+          <input id="smin" type="range" step="10000" aria-label="Minimum salary">
+          <input id="smax" type="range" step="10000" aria-label="Maximum salary">
+        </div>
+        <output id="srange"></output>
+      </div>
+      <label><select id="spresence">
+        <option value="all">With or without salary</option>
+        <option value="with">Only with a salary</option>
+        <option value="without">Only without a salary</option>
+      </select></label>
+      <label><input id="remoteonly" type="checkbox"> Fully remote only</label>
+      <label><input id="hideapplied" type="checkbox"> Hide companies I've applied to</label>
+      <label id="newwrap" class="hidden"><input id="newonly" type="checkbox"> New this run only</label>
+    </div>
+    <div class="showing" id="showing"></div>
+  </div>
+
+  <main id="main"></main>
+</div>
+
+<script>
+"use strict";
+window.JOBWATCH = window.JOBWATCH || {};
+const $ = id => document.getElementById(id);
+
+// Build DOM safely: strings become text nodes, never HTML.
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v; else if (k.startsWith("data-")) el.setAttribute(k, v); else el[k] = v;
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
+  return el;
+}
+// Job links: any https URL (sources other than Built In link to company boards).
+const safeUrl = u => (typeof u === "string" && u.startsWith("https://")) ? u : "#";
+const httpsUrl = u => (typeof u === "string" && u.startsWith("https://")) ? u : null;
+
+// Employee ratings (saved by hand in reference/company-ratings.csv) and recent
+// layoffs (from CSVs in reference/layoffs/). Null for rows without signals.
+// One letter per source on the company line ("G 4.2 (1.2k)"); the tooltip has
+// the full name, review count and date. Unknown sources use their first letter.
+const SOURCE_LETTER = {glassdoor: "G", indeed: "I", blind: "B", comparably: "C", "levels.fyi": "L"};
+const compact = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(n);
+
+function ratingsInline(s) {
+  if (!s) return null;
+  if (!s.ratings.length) {
+    return [" · ", h("span", {class: "norating", title: "No rating saved yet (reference/company-ratings.csv)"}, "no rating")];
+  }
+  return s.ratings.flatMap(r => {
+    const letter = SOURCE_LETTER[r.source.toLowerCase()] || r.source.charAt(0).toUpperCase();
+    const label = `${letter} ${r.rating.toFixed(1)}` + (r.reviews ? ` (${compact(r.reviews)})` : "");
+    const tip = [`${r.source} ${r.rating.toFixed(1)}` + (r.reviews ? ` from ${r.reviews.toLocaleString("en-US")} reviews` : ""),
+                 `Checked ${r.checked || "(no date)"}`,
+                 r.stale ? "Older than the stale limit, so not scored" : r.low ? "Below the low-rating mark" : "",
+                 r.notes].filter(Boolean).join("\n");
+    const cls = "rating" + (r.stale ? " stale" : r.low ? " low" : "");
+    const url = httpsUrl(r.url);
+    return [" · ", url ? h("a", {class: cls, href: url, target: "_blank", rel: "noopener", title: tip}, label)
+                       : h("span", {class: cls, title: tip}, label)];
+  });
+}
+
+function layoffNote(s) {
+  const L = s && s.layoffs;
+  if (!L) return null;
+  const what = L.workers ? `${L.workers.toLocaleString("en-US")} workers in ${L.events} notice${L.events > 1 ? "s" : ""}`
+                         : `${L.events} notice${L.events > 1 ? "s" : ""}`;
+  return h("p", {class: "note flag", title: L.detail.join("\n")},
+    `📉 Layoffs in the last ${L.window_months} months: ${what}, latest ${L.latest} (${L.sources.join(", ")})`);
+}
+
+function researchLinks(links) {
+  if (!links || !links.length) return null;
+  return h("p", {class: "research"}, "Research: ",
+    links.map(([label, url]) => httpsUrl(url) && h("a", {href: url, target: "_blank", rel: "noopener"}, label)));
+}
+const money = n => n >= 1000 ? "$" + Math.round(n / 1000) + "K" : "$" + n;
+
+// The tag is removed once it has run, so live polling doesn't pile up tags.
+function loadScript(src) {
+  return new Promise((ok, fail) => {
+    const s = document.createElement("script");
+    s.src = src;
+    s.onload = () => { s.remove(); ok(); };
+    s.onerror = () => { s.remove(); fail(new Error("could not load " + src)); };
+    document.head.append(s);
+  });
+}
+
+let DATA = null, DAY = null;
+// Live run: while DATA.live.running, re-load this day's data file every few
+// seconds (local file only). KNOWN = job IDs on the page when it was opened;
+// ARRIVED = IDs that showed up since, highlighted on their cards.
+let POLL = null, KNOWN = new Set(), ARRIVED = new Set(), WATCHED = false;
+
+function workplaceChip(w) {
+  if (!w) return null;
+  if (/^remote$/i.test(w.trim())) return h("span", {class: "chip remote"}, "Fully remote");
+  return h("span", {class: "chip partial"}, w.replace(/^In-Office/, "In-office").replace(/ or Hybrid$/, " or hybrid").replace(/ or Remote$/, " or remote"));
+}
+
+// Saved description: "## " lines are headings, "- " lines are bullets.
+function description(text) {
+  const body = h("div", {class: "body"});
+  let list = null;
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line) { list = null; continue; }
+    if (line.startsWith("## ")) { list = null; body.append(h("h4", {}, line.slice(3))); }
+    else if (line.startsWith("- ")) { if (!list) body.append(list = h("ul")); list.append(h("li", {}, line.slice(2))); }
+    else { list = null; body.append(h("p", {}, line)); }
+  }
+  return body;
+}
+
+// Mean of the listed range, shown under it (only for a real range).
+function avgLine(j) {
+  if (!j.salary_low || !j.salary_high || j.salary_low === j.salary_high) return null;
+  return h("span", {class: "avg"}, "avg " + money((j.salary_low + j.salary_high) / 2));
+}
+
+function card(j) {
+  const salary = j.salary ? h("span", {class: "salary"}, j.salary, avgLine(j)) : h("span", {class: "salary none"}, "Salary not listed");
+  const arrived = ARRIVED.has(j.id);
+  return h("article", {class: "card job" + (arrived ? " arrived" : ""), "data-id": j.id,
+      "data-text": [j.title, j.company, j.location, j.workplace, (j.skills || []).join(" ")].join(" ").toLowerCase(),
+      "data-low": j.salary_low || 0, "data-high": j.salary_high || 0, "data-has-salary": j.salary ? 1 : 0,
+      "data-remote": /^remote$/i.test((j.workplace || "").trim()) ? 1 : 0, "data-new": j.is_new ? 1 : 0,
+      "data-age": j.age_minutes, "data-company": (j.company || "").toLowerCase(), "data-score": j.score ?? 0,
+      "data-applied": j.applied ? 1 : 0},
+    salary,
+    h("h3", {}, h("a", {href: safeUrl(j.url), target: "_blank", rel: "noopener"}, j.title)),
+    h("div", {class: "company"}, j.company,
+      j.hq ? h("span", {class: "co-meta", title: "Company headquarters"}, " · HQ " + j.hq) : null,
+      j.employees ? h("span", {class: "co-meta", title: "Company size"}, " · " + j.employees.toLocaleString("en-US") + " employees") : null,
+      ratingsInline(j.signals)),
+    (j.less_preferred || []).map(r => h("p", {class: "note pref"}, "☕ " + r)),
+    h("div", {class: "chips"},
+      j.score != null && h("span", {class: "chip score" + (j.score >= 70 ? " hi" : ""),
+        title: "Recommended score\n" + (j.score_why || []).join("\n")}, "★ " + j.score),
+      j.is_new && h("span", {class: "chip new"}, "NEW"),
+      arrived && h("span", {class: "chip arrived", title: "Found since you opened this page"}, "Just in"),
+      j.applied && j.applied.current && h("span", {class: "chip partial"}, "Current employer"),
+      j.applied && !j.applied.current && h("span", {class: "chip applied",
+          title: `Your applications at ${j.applied.name}:\n` + ((j.applied.history || []).join("\n") || "(from your resume folders)")},
+        ["Applied", j.applied.when, j.applied.status, j.applied.count > 1 ? `${j.applied.count}×` : ""].filter(Boolean).join(" · ")),
+      workplaceChip(j.workplace),
+      (j.also_on || []).map(a => httpsUrl(a.url) && h("a", {class: "chip", href: a.url, target: "_blank", rel: "noopener",
+        title: "The same posting, found by another source"}, "Also on " + a.source)),
+      [j.location, j.level, j.posted].filter(Boolean).map(x => h("span", {class: "chip"}, x))),
+    (j.skills || []).length ? h("div", {class: "chips"}, j.skills.map(s => h("span", {class: "chip " + (j.lacking_skills.includes(s) ? "lack" : "skill")}, s))) : null,
+    layoffNote(j.signals),
+    j.lacking_skills.length ? h("p", {class: "note flag"}, "⚑ Top skills include " + j.lacking_skills.join(", ") + ", but not in the required section") : null,
+    j.flags.length ? h("p", {class: "note flag"}, "⚑ Mentions (not a dealbreaker): " + j.flags.join(", ")) : null,
+    j.has_required_section ? null : h("p", {class: "note warn"}, "⚠ No clear required section; checked the whole posting"),
+    j.warnings.map(w => h("p", {class: "note warn"}, `⚠ ${w.stacks.join("/")} ${w.reason}: “${w.line}”`)),
+    j.description ? h("details", {class: "desc", "data-key": "desc:" + j.id},
+        h("summary", {}, "Description"), description(j.description),
+        h("p", {class: "saved"}, h("a", {href: j.posting, target: "_blank"}, "Open saved file")))
+      : j.posting ? h("p", {class: "saved"}, h("a", {href: j.posting, target: "_blank"}, "Saved description")) : null,
+    researchLinks(j.research),
+  );
+}
+
+function row(j, right) {
+  return h("tr", {class: "job" + (ARRIVED.has(j.id) ? " arrived" : ""), "data-id": j.id, "data-text": [j.title, j.company, j.location].join(" ").toLowerCase(),
+      "data-low": j.salary_low || 0, "data-high": j.salary_high || 0, "data-has-salary": j.salary ? 1 : 0,
+      "data-remote": /^remote$/i.test((j.workplace || "").trim()) ? 1 : 0, "data-new": j.is_new ? 1 : 0,
+      "data-age": j.age_minutes},
+    h("td", {}, h("a", {href: safeUrl(j.url), target: "_blank", rel: "noopener"}, j.title), h("br"), j.company),
+    h("td", {}, right));
+}
+
+// keep = a live refresh: hold on to slider values, open sections, and scroll.
+function render(keep = false) {
+  const d = DATA, main = $("main");
+  const open = keep ? new Set([...main.querySelectorAll("details[open][data-key]")].map(el => el.dataset.key)) : new Set();
+  const anchor = keep ? scrollAnchor() : null;
+  main.replaceChildren();
+  $("title").textContent = "Job matches · " + d.day;
+  document.title = "Job matches · " + d.day;
+  const multi = d.runs.length > 1;
+  $("newwrap").classList.toggle("hidden", !multi);
+  const by = s => d.jobs.filter(j => j.status === s);
+  const matches = by("match"), less = by("less"), rejected = by("rejected"), nonUs = by("non_us");
+
+  const dur = s => s == null ? "time not recorded" : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
+  const last = d.runs[d.runs.length - 1] || {};
+  const win = n => n === 1 || n == null ? "last 24 hours" : `last ${n} days`;
+  const windows = [...new Set(d.runs.map(r => win(r.days)))];
+  $("window").textContent = "Built In · remote dev & engineering · " + windows.join(" + ");
+  $("stats").replaceChildren(...[[matches.length, "matches"], [less.length, "less preferred"], [rejected.length, "rejected on stack"],
+    [nonUs.length, "outside the US"], [last.pages ?? "–", `pages parsed (last run, ${last.listed ?? "?"} listings)`],
+    [last.seconds == null ? "–" : dur(last.seconds), "last run time"]]
+    .map(([n, l]) => h("div", {class: "stat"}, h("div", {class: "n"}, n), h("div", {class: "l"}, l))));
+  const how = r => r.status === "running" ? "in progress" : r.status === "stopped" ? `stopped early after ${dur(r.seconds)}` : dur(r.seconds);
+  $("runs").textContent = (d.runs.length > 1 ? "Runs: " : "Run: ") + d.runs.map(r =>
+    `${r.at} (${win(r.days)}) — ${r.pages ?? "?"} pages, ${r.listed ?? "?"} listings, ${how(r)}; ${r.new} new, ${r.seen_before} already shown on earlier days`).join(" · ");
+
+  main.append(h("h2", {}, `Matches (${matches.length})`));
+  main.append(matches.length ? h("div", {class: "list"}, matches.map(card)) : h("p", {class: "empty"}, "No matches."));
+  if (less.length) {
+    main.append(h("h2", {}, `Less preferred (${less.length})`),
+      h("p", {class: "section-note"}, "Still a fit, but each names something you'd rather avoid (see the ☕ note)."),
+      h("div", {class: "list"}, less.map(card)));
+  }
+  main.append(h("details", {"data-key": "rejected"}, h("summary", {}, `Rejected — required stack you lack (${rejected.length})`),
+    rejected.length ? h("table", {}, h("tbody", {}, rejected.map(j => row(j,
+      [h("span", {class: "why"}, j.blockers.join(", ")), h("br"), h("q", {}, j.blocker_line)])))) : h("p", {class: "empty"}, "None.")));
+  main.append(h("details", {"data-key": "nonus"}, h("summary", {}, `Outside the US — title match only (${nonUs.length})`),
+    nonUs.length ? h("table", {}, h("tbody", {}, nonUs.map(j => row(j, [j.location, h("br"), j.salary || "",
+      avgLine(j) ? [" (", avgLine(j).textContent, ")"] : null])))) : h("p", {class: "empty"}, "None.")));
+  if (d.errors.length) {
+    main.append(h("h2", {}, "Errors"), h("ul", {class: "errors"}, d.errors.map(e => h("li", {}, e))),
+      h("p", {class: "section-note"}, "Details with tracebacks: jobs/logs/errors.log"));
+  }
+  main.querySelectorAll("details[data-key]").forEach(el => { if (open.has(el.dataset.key)) el.open = true; });
+  setupSalary(keep);
+  apply();
+  if (anchor) restoreScroll(anchor);
+  liveBanner();
+}
+
+// The job nearest the top of the screen, and where it sat, so new cards
+// arriving above it don't shove the page around.
+function scrollAnchor() {
+  for (const el of document.querySelectorAll("#main [data-id]")) {
+    if (el.offsetParent === null) continue;  // filtered out or in a closed section
+    const top = el.getBoundingClientRect().top;
+    if (top >= 0) return {id: el.dataset.id, top};
+  }
+  return null;
+}
+function restoreScroll(a) {
+  const el = document.querySelector(`#main [data-id="${CSS.escape(a.id)}"]`);
+  if (el && el.offsetParent !== null) window.scrollBy(0, el.getBoundingClientRect().top - a.top);
+}
+
+function setupSalary(keep = false) {
+  const highs = DATA.jobs.map(j => j.salary_high).filter(Boolean);
+  const top = Math.max(200000, Math.ceil(Math.max(0, ...highs) / 10000) * 10000);
+  const was = {lo: +$("smin").value, hi: +$("smax").value, top: +$("smax").max};
+  for (const el of [$("smin"), $("smax")]) { el.min = 0; el.max = top; }
+  if (keep && was.top) {
+    // A slider left at the top stays at the top ("and above") if the range grows.
+    $("smin").value = Math.min(was.lo, top);
+    $("smax").value = was.hi >= was.top ? top : Math.min(was.hi, top);
+  } else {
+    $("smin").value = 0; $("smax").value = top;
+  }
+}
+
+// ---- live run banner + polling
+const clock = ms => new Date(ms).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
+// No word from the run past the time it promised one: it was killed or crashed.
+const silent = L => L.running && Date.now() > (L.next_update_by || L.updated + 90000) + 30000;
+
+function liveBanner() {
+  const L = DATA && DATA.live, box = $("live");
+  const since = ARRIVED.size ? ` · ${ARRIVED.size} new since you opened this page` : "";
+  let cls = null, msg = "";
+  if (!L) {
+    // older data files have no live block
+  } else if (silent(L)) {
+    cls = "stopped";
+    msg = `The run started at ${L.started} stopped responding (last update ${clock(L.updated)}). ` +
+          `Results so far are shown; the next run checks the rest.`;
+  } else if (L.running) {
+    cls = "running";
+    const step = L.phase === "waiting"
+      ? `Built In asked for a slower pace; waiting ${Math.max(1, Math.round((L.wait_seconds || 60) / 60))} min before retrying`
+      : L.phase === "checking" ? `Checking job pages: ${L.done} of ${L.total}`
+      : `Reading listing pages: ${L.done} of ${L.total} · ${L.title_matches} title matches so far ` +
+        `(cards appear as their pages are checked)`;
+    msg = `Run in progress (started ${L.started}) · ${step}${since} · updated ${clock(L.updated)}`;
+  } else if (L.phase === "stopped") {
+    cls = "stopped";
+    msg = `The last run stopped early at ${clock(L.updated)}. Results so far are shown; the next run checks the rest.`;
+  } else if (WATCHED) {
+    cls = "done";
+    msg = `Run finished at ${clock(L.updated)}${since}`;
+  }
+  box.className = "live " + (cls || "hidden");
+  $("livetext").textContent = msg;
+}
+
+function stopPolling() { clearTimeout(POLL); POLL = null; }
+
+function schedulePoll() {
+  stopPolling();
+  const L = DATA && DATA.live;
+  if (!L || !L.running) return;
+  WATCHED = true;
+  // Keep checking slowly after the run goes quiet, in case it was just slow.
+  POLL = setTimeout(poll, silent(L) ? 30000 : 6000);
+}
+
+async function poll() {
+  const day = DAY;
+  try {
+    await loadScript(`data/${day}.js?t=${Date.now()}`);
+  } catch (e) {
+    // mid-write or briefly missing; try again on the next tick
+  }
+  if (day !== DAY) return;  // the user switched days meanwhile
+  const next = JOBWATCH[day];
+  if (next && next.live && DATA.live && next.live.updated !== DATA.live.updated) {
+    for (const j of next.jobs) if (!KNOWN.has(j.id)) ARRIVED.add(j.id);
+    DATA = next;
+    render(true);
+  } else {
+    liveBanner();  // re-check "stopped responding"
+  }
+  schedulePoll();
+}
+
+function apply() {
+  const term = $("q").value.trim().toLowerCase();
+  let lo = +$("smin").value, hi = +$("smax").value;
+  if (lo > hi) [lo, hi] = [hi, lo];
+  const top = +$("smax").max;
+  $("srange").textContent = `${money(lo)} – ${money(hi)}${hi >= top ? "+" : ""}`;
+  $("fill").style.left = (lo / top * 100) + "%";
+  $("fill").style.width = ((hi - lo) / top * 100) + "%";
+  const presence = $("spresence").value, remoteOnly = $("remoteonly").checked, newOnly = $("newonly").checked;
+  const within = +$("within").value;
+  const salaryActive = lo > 0 || hi < top;
+  let shown = 0, total = 0;
+  document.querySelectorAll(".job").forEach(el => {
+    const has = el.dataset.hasSalary === "1";
+    let ok = !term || el.dataset.text.includes(term);
+    if (presence === "with" && !has) ok = false;
+    if (presence === "without" && has) ok = false;
+    // A listed range shows if it overlaps the slider range; the top stop means "and above".
+    if (has && salaryActive && (+el.dataset.high < lo || (hi < top && +el.dataset.low > hi))) ok = false;
+    if (remoteOnly && el.dataset.remote !== "1") ok = false;
+    if ($("hideapplied").checked && el.dataset.applied === "1") ok = false;
+    if (newOnly && el.dataset.new !== "1") ok = false;
+    // "Yesterday" is stored as 24h; unknown ages (99999) only show under "Any time".
+    if (el.dataset.age != null && +el.dataset.age > within) ok = false;
+    el.classList.toggle("hidden", !ok);
+    if (el.matches(".card")) { total++; if (ok) shown++; }
+  });
+  $("showing").textContent = `Showing ${shown} of ${total} matches`;
+  const key = $("sort").value;
+  document.querySelectorAll(".list").forEach(list => {
+    const cards = [...list.children];
+    cards.sort((a, b) => key === "score" ? (+b.dataset.score - +a.dataset.score) || (+b.dataset.high - +a.dataset.high)
+      : key === "salary" ? (+b.dataset.high - +a.dataset.high)
+      : key === "company" ? a.dataset.company.localeCompare(b.dataset.company) : (+a.dataset.age - +b.dataset.age));
+    list.append(...cards);
+  });
+}
+
+async function show(day) {
+  stopPolling();
+  try {
+    // A day with a run in progress is always re-read; others are cached.
+    const cached = JOBWATCH[day];
+    if (!cached || (cached.live && cached.live.running)) await loadScript(`data/${day}.js?t=${Date.now()}`);
+    DATA = JOBWATCH[day];
+    if (!DATA) throw new Error("no data for " + day);
+    DAY = day;
+    KNOWN = new Set(DATA.jobs.map(j => j.id));
+    ARRIVED = new Set();
+    WATCHED = false;
+    $("day").value = day;
+    if (location.hash !== "#" + day) history.replaceState(null, "", "#" + day);
+    render();
+    schedulePoll();
+  } catch (e) {
+    $("main").replaceChildren(h("p", {class: "errors"}, String(e)));
+  }
+}
+
+["q", "smin", "smax", "spresence", "remoteonly", "hideapplied", "newonly", "sort", "within"].forEach(id => $(id).addEventListener("input", apply));
+$("day").addEventListener("change", e => show(e.target.value));
+window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+
+loadScript("data/index.js").catch(() => {}).then(() => {
+  const days = (JOBWATCH.days || []).slice().sort().reverse();
+  const want = location.hash.slice(1) || days[0];
+  if (want && !days.includes(want)) days.unshift(want);   // e.g. dry-run
+  $("day").replaceChildren(...days.map(d => h("option", {value: d}, d)));
+  if (want) show(want); else $("main").replaceChildren(h("p", {class: "empty"}, "No results yet. Run scripts/jobwatch.sh."));
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+[project]
+name = "rtk-eligibility"
+version = "0.0.1"
+description = "Job check: can you be hired from one of your home states?"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["rtk-core"]
+
+[project.entry-points."rtk.plugins"]
+"check.eligibility" = "rtk_eligibility:Eligibility"
+
+[project.scripts]
+eligibility = "rtk_eligibility.cli:main"
+
+[tool.uv.sources]
+rtk-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

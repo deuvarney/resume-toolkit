@@ -1,0 +1,27 @@
+[project]
+name = "rtk-scoring"
+version = "0.0.1"
+description = "Fit-score components: salary, skills, level, remote, freshness, warnings, past applications."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["rtk-core"]
+
+[project.entry-points."rtk.plugins"]
+"scorer.salary" = "rtk_scoring:Salary"
+"scorer.skills" = "rtk_scoring:Skills"
+"scorer.level" = "rtk_scoring:Level"
+"scorer.title_bonus" = "rtk_scoring:TitleBonus"
+"scorer.industry" = "rtk_scoring:Industry"
+"scorer.remote" = "rtk_scoring:Remote"
+"scorer.freshness" = "rtk_scoring:Freshness"
+"scorer.warnings" = "rtk_scoring:Warnings"
+"scorer.applied" = "rtk_scoring:Applied"
+"scorer.required_section" = "rtk_scoring:RequiredSection"
+
+[tool.uv.sources]
+rtk-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

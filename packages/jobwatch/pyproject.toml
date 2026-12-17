@@ -1,0 +1,18 @@
+[project]
+name = "rtk-jobwatch"
+version = "0.0.1"
+description = "The job watcher engine: runs a profile's sources, checks, scorers and outputs."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["rtk-core"]
+
+[project.scripts]
+jobwatch = "rtk_jobwatch.cli:main"
+
+[tool.uv.sources]
+rtk-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

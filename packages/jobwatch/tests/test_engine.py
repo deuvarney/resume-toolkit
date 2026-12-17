@@ -1,0 +1,255 @@
+"""The engine with a fake source and the standard checks/scorers/outputs (sample
+settings), in a sandboxed home folder: saving, dedupe, Ctrl-C and crash
+recovery, live page data, --rebuild, the startup line, cross-source links."""
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from rtk_core.api import Output, Page, RateLimited, Source
+from rtk_core.plugins import create
+from rtk_core.testing import sandbox
+from rtk_jobwatch import cli
+from rtk_jobwatch.engine import Pipeline, run
+
+GOOD = ["## Requirements", "• 5+ years of TypeScript and React", "• Python"]
+GO = ["## Requirements", "• 5+ years of Go"]
+
+
+def fake_jobs(base=1000):
+    def job(n, title, location="Remote, USA", company=None):
+        return {
+            "id": str(base + n),
+            "title": title,
+            "company": company or f"Co{n}",
+            "url": f"https://example.com/job/{base + n}",
+            "location": location,
+            "workplace": "Remote",
+            "level": "Senior level",
+            "salary": "150K-190K Annually",
+            "posted": "2 Hours Ago",
+            "top_skills": "TypeScript, React",
+            "industries": [],
+        }
+
+    return [
+        job(0, "Senior Software Engineer"),
+        job(1, "Staff Software Engineer"),
+        job(2, "Senior Backend Engineer"),  # its description requires Go
+        job(3, "Senior Go Software Engineer"),  # rejected on the title, never fetched
+        job(4, "Senior Software Engineer", "Toronto, ON, CAN"),  # outside the US, never fetched
+        job(5, "Senior Data Engineer"),
+    ]  # fails the title filter
+
+
+class FakeSource(Source):
+    name = "fake"
+    max_pages = 5
+    description = "fake"
+
+    def __init__(self, ctx, jobs, raise_on=None, exc=KeyboardInterrupt, wait_on=None, list_error_on=None, name="fake"):
+        self.jobs, self.raise_on, self.exc, self.wait_on, self.list_error_on = (
+            jobs,
+            raise_on,
+            exc,
+            wait_on,
+            list_error_on,
+        )
+        self.fetched = []
+        self.name = name
+        super().__init__(ctx, {})
+
+    def pages(self, days, max_pages):
+        half = len(self.jobs) // 2
+        for n, chunk in ((1, self.jobs[:half]), (2, self.jobs[half:])):
+            if self.list_error_on == n:
+                raise RuntimeError("listing layout changed")
+            yield Page(n, 2, [dict(j) for j in chunk])
+
+    def details(self, job):
+        self.fetched.append(job["url"])
+        if self.raise_on and len(self.fetched) == self.raise_on:
+            raise self.exc("stop") if self.exc is not KeyboardInterrupt else KeyboardInterrupt()
+        if self.wait_on and len(self.fetched) == self.wait_on:
+            self.ctx.wait(120)
+        return (GO if job["id"].endswith("2") else GOOD), {"hq": "Somewhere, CA", "employees": 50}
+
+
+class Spy(Output):
+    name = "spy"
+
+    def __init__(self, ctx):
+        self.live = []
+        super().__init__(ctx, {})
+
+    def publish(self, label, day, state, views, live):
+        self.live.append(json.loads(json.dumps(live)) if live else None)
+
+
+def pipeline(ctx, *sources, spy=None):
+    prof = ctx.config.profile("default")
+    make = lambda kind, key: [create(kind, n, ctx) for n in prof[key]]  # noqa: E731
+    outputs = make("output", "outputs") + ([spy] if spy else [])
+    return Pipeline(sources, make("check", "checks"), make("scorer", "scorers"), outputs, "default", ctx.paths.jobs)
+
+
+@pytest.fixture
+def ctx(tmp_path):
+    yield sandbox(tmp_path)
+    from rtk_jobwatch.engine import log
+
+    for h in log.handlers[:]:
+        log.removeHandler(h)
+        h.close()
+
+
+def state_of(ctx):
+    return json.loads((ctx.paths.jobs / f"{ctx.today.isoformat()}.json").read_text())
+
+
+def page_data(ctx, label):
+    line = (ctx.paths.jobs / "data" / f"{label}.js").read_text().splitlines()[1]
+    return json.loads(line.split(" = ", 1)[1].rstrip(";"))
+
+
+def go(ctx, src, spy=None, **kw):
+    return run(ctx, pipeline(ctx, src, spy=spy), 1, 5, no_open=True, **kw)
+
+
+def test_normal_run(ctx, capsys):
+    src = FakeSource(ctx, fake_jobs())
+    url = go(ctx, src)
+    s = state_of(ctx)
+    assert sorted(s["matches"]) == ["1000", "1001"]
+    assert sorted(s["rejected"]) == ["1002", "1003"]  # Go in requirements; Go in title
+    assert sorted(s["non_us"]) == ["1004"]
+    assert len(src.fetched) == 3  # title-rejected and non-US jobs aren't fetched
+    r = s["runs"][-1]
+    assert (r["status"], r["new"], r["listed"], r["pages"], r["profile"]) == ("done", 5, 6, 2, "default")
+    jobs = ctx.paths.jobs
+    assert sorted(json.loads((jobs / "seen.json").read_text())["ids"]) == [str(1000 + i) for i in range(5)]
+    assert (jobs / f"{ctx.today}.md").exists() and (jobs / "postings" / "1000.md").exists()
+    assert not list(jobs.rglob("*.tmp"))
+    data = page_data(ctx, ctx.today.isoformat())
+    assert data["live"]["phase"] == "done" and {v["source"] for v in data["jobs"]} == {"fake"}
+    assert capsys.readouterr().out.strip() == f"Results: {url}"
+
+
+def test_live_updates_during_run(ctx):
+    spy = Spy(ctx)
+    go(ctx, FakeSource(ctx, fake_jobs(), wait_on=2), spy=spy)
+    phases = [p["phase"] for p in spy.live if p]
+    assert phases[0] == "listing" and phases[-1] == "done" and "waiting" in phases and "checking" in phases
+    checking = [p["done"] for p in spy.live if p and p["phase"] == "checking"]
+    assert checking == sorted(checking) and checking[-1] == 3
+    waiting = next(p for p in spy.live if p and p["phase"] == "waiting")
+    assert waiting["wait_seconds"] == 120 and waiting["next_update_by"] > waiting["updated"] + 120_000
+    assert "wait_seconds" not in spy.live[spy.live.index(waiting) + 1]
+
+
+def test_second_run_skips_jobs_seen_today(ctx):
+    go(ctx, FakeSource(ctx, fake_jobs()))
+    src = FakeSource(ctx, fake_jobs())
+    go(ctx, src)
+    s = state_of(ctx)
+    assert src.fetched == [] and [r["new"] for r in s["runs"]] == [5, 0] and s["runs"][1]["earlier_today"] == 5
+
+
+def test_ctrl_c_keeps_checked_jobs(ctx, capsys):
+    with pytest.raises(SystemExit) as e:
+        go(ctx, FakeSource(ctx, fake_jobs(), raise_on=2))
+    assert e.value.code == 130
+    s, seen = state_of(ctx), json.loads((ctx.paths.jobs / "seen.json").read_text())["ids"]
+    assert s["runs"][-1]["status"] == "stopped" and "1000" in s["matches"] and "1000" in seen
+    assert "1001" not in seen and "1002" not in seen
+    assert page_data(ctx, ctx.today.isoformat())["live"]["phase"] == "stopped"
+    assert "stopped after" in capsys.readouterr().err
+
+
+def test_rate_limit_while_checking_stops_politely(ctx):
+    go(ctx, FakeSource(ctx, fake_jobs(), raise_on=2, exc=RateLimited))
+    r = state_of(ctx)["runs"][-1]
+    assert r["status"] == "done" and any("2 jobs left unchecked" in e for e in r["errors"])
+
+
+def test_listing_error_is_recorded_and_run_continues(ctx):
+    src = FakeSource(ctx, fake_jobs(), list_error_on=2)
+    go(ctx, src)
+    r = state_of(ctx)["runs"][-1]
+    assert r["status"] == "done" and any("listing page 2: listing layout changed" in e for e in r["errors"])
+    assert r["listed"] == 3
+
+
+def test_crash_is_recorded_and_reraised(ctx, monkeypatch):
+    pipe = pipeline(ctx, FakeSource(ctx, fake_jobs()))
+    stack = next(c for c in pipe.checks if c.name == "stack")
+    monkeypatch.setattr(stack, "check", lambda job, lines: (_ for _ in ()).throw(RuntimeError("check broke")))
+    with pytest.raises(RuntimeError):
+        run(ctx, pipe, 1, 5, no_open=True)
+    r = state_of(ctx)["runs"][-1]
+    assert r["status"] == "stopped" and any("check broke" in e for e in r["errors"])
+
+
+def test_dry_run_saves_no_state(tmp_path):
+    ctx = sandbox(tmp_path, dry_run=True)
+    go(ctx, FakeSource(ctx, fake_jobs()))
+    jobs = ctx.paths.jobs
+    assert not (jobs / "seen.json").exists() and not (jobs / f"{ctx.today}.json").exists()
+    assert (jobs / "dry-run.md").exists() and (jobs / "data" / "dry-run.js").exists()
+
+
+def test_cross_source_link(ctx):
+    a = FakeSource(ctx, fake_jobs()[:2], name="fake")
+    b = FakeSource(ctx, [dict(fake_jobs()[0], id="b:1", url="https://boards.example/1")], name="other")
+    go(ctx, a)
+    run(ctx, pipeline(ctx, a, b), 1, 5, no_open=True)
+    views = {v["id"]: v for v in page_data(ctx, ctx.today.isoformat())["jobs"]}
+    assert views["b:1"]["also_on"] == [{"source": "fake", "url": "https://example.com/job/1000"}]
+    assert views["1000"]["also_on"][0]["source"] == "other"
+    assert "also_on" not in views["1001"]
+
+
+def test_cli_startup_line_and_rebuild(ctx, capsys):
+    pipe = pipeline(ctx, FakeSource(ctx, fake_jobs()))
+    (ctx.paths.home / "toolkit.toml").write_text(ctx.config.path.read_text())
+    cli.main(["--days", "3", "--max-pages", "9999", "--no-open"], paths=ctx.paths, pipeline=pipe)
+    err = capsys.readouterr().err
+    assert "profile default | last 3 days (set) | up to 5 listing pages (set, capped from 9999)" in err
+    assert "sources: fake" in err
+    (ctx.paths.jobs / "data" / f"{ctx.today}.js").unlink()
+    cli.main(["--rebuild", "--no-open"], paths=ctx.paths, pipeline=pipe)
+    assert page_data(ctx, ctx.today.isoformat())["jobs"] and "rebuilt" in capsys.readouterr().err
+    with pytest.raises(SystemExit, match="no saved results"):
+        cli.main(["--rebuild", "2001-01-01"], paths=ctx.paths, pipeline=pipe)
+    with pytest.raises(SystemExit, match="wants a day"):
+        cli.main(["--rebuild", "yesterday"], paths=ctx.paths, pipeline=pipe)
+
+
+CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(not Path(CHROME).exists(), reason="needs Google Chrome")
+def test_page_renders_in_chrome(ctx):
+    url = go(ctx, FakeSource(ctx, fake_jobs()))
+    dom = subprocess.run(
+        [CHROME, "--headless=new", "--disable-gpu", "--virtual-time-budget=5000", "--dump-dom", url],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    ).stdout
+    assert dom.count('class="card job') == 2 and "Showing 2 of 2 matches" in dom
+    assert "Research:" in dom and "no rating" in dom
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(not shutil.which("uv"), reason="the wrapper runs through uv")
+def test_wrapper_help_and_bad_args():
+    root = Path(__file__).resolve().parents[3]
+    r = subprocess.run([str(root / "scripts" / "jobwatch.sh"), "--help"], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and "--profile" in r.stdout and "--rebuild" in r.stdout
+    r = subprocess.run([str(root / "scripts" / "jobwatch.sh"), "--bogus"], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 2 and "unrecognized arguments: --bogus" in r.stderr

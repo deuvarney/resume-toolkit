@@ -1,0 +1,195 @@
+"""`toolkit`: see what's installed, check the config, set up a new user.
+
+uv run toolkit plugins            installed plugins, by kind, with versions
+uv run toolkit check              validate user/toolkit.toml and every profile
+uv run toolkit init               copy the samples into user/ (never overwrites)
+uv run toolkit version            package, plugin API and config versions
+uv run toolkit migrate <old.toml> upgrade an older config into user/toolkit.toml
+uv run toolkit readmes            regenerate the reference part of every package README
+"""
+
+import argparse
+import shutil
+import sys
+from pathlib import Path
+
+from . import CONFIG_VERSION, PLUGIN_API, SUPPORTED_PLUGIN_APIS, __version__
+from .api import Context
+from .config import PIPELINE_KEYS, Config, ConfigError
+from .paths import Paths
+from .plugins import KINDS, PluginError, create, describe
+from .util import help_formatter
+
+KIND_OF = {"sources": "source", "checks": "check", "scorers": "scorer", "outputs": "output"}
+
+
+def cmd_plugins(paths):
+    rows = describe()
+    for kind in KINDS:
+        mine = [r for r in rows if r[0] == kind]
+        if not mine:
+            continue
+        print(f"{kind}s:")
+        for _, name, dist, version, api, desc in mine:
+            print(f"  {name:<18} {desc}  [{dist} {version}, api {api}]")
+    return 0
+
+
+def check_config(paths):
+    """Problems with user/toolkit.toml, as a list of strings (empty: fine)."""
+    problems = []
+    try:
+        cfg = Config.load(paths.config, paths.shown(paths.examples / "user" / "toolkit.toml"))
+    except ConfigError as e:
+        return [str(e)]
+    ctx = Context(paths, cfg)
+    names: dict[str, list[str]] = {}
+    for kind, name, *_ in describe():
+        names.setdefault(name, []).append(kind)
+    for name, kinds in names.items():
+        if len(kinds) > 1:
+            problems.append(
+                f"plugin name {name!r} is used by several kinds ({', '.join(kinds)}); "
+                f"[plugins.{name}] would be ambiguous"
+            )
+    for pname in cfg.profiles:
+        try:
+            prof = cfg.profile(pname)
+        except ConfigError as e:
+            problems.append(str(e))
+            continue
+        for key in PIPELINE_KEYS:
+            for name in prof.get(key, []):
+                try:
+                    create(KIND_OF[key], name, ctx)
+                except (PluginError, ConfigError) as e:
+                    problems.append(f"profile {pname!r}: {e}")
+                except Exception as e:  # a plugin's own setting check
+                    problems.append(f"profile {pname!r}, plugin {name!r}: {e}")
+    docs = cfg.section("documents")
+    for key, kind in (("resume_format", "format"), ("letter_format", "format")):
+        if docs.get(key):
+            try:
+                create(kind, docs[key], ctx)
+            except Exception as e:
+                problems.append(f"[documents] {key}: {e}")
+    for key, kind in (("renderers", "renderer"), ("linters", "linter")):
+        for name in docs.get(key, []):
+            try:
+                create(kind, name, ctx)
+            except Exception as e:
+                problems.append(f"[documents] {key}: {e}")
+    return problems
+
+
+def cmd_check(paths):
+    problems = check_config(paths)
+    if problems:
+        print(f"{paths.shown(paths.config)}: {len(problems)} problem(s)")
+        for p in problems:
+            print("  - " + p)
+        return 1
+    cfg = Config.load(paths.config)
+    print(f"{paths.shown(paths.config)}: OK (config_version {cfg.data['config_version']})")
+    for pname in cfg.profiles:
+        prof = cfg.profile(pname)
+        mark = " (default)" if pname == cfg.default_profile() else ""
+        print(f"  profile {pname}{mark}: {prof.get('description', '')}")
+        for key in PIPELINE_KEYS:
+            print(f"    {key:<8} {', '.join(prof.get(key, [])) or '-'}")
+    return 0
+
+
+def cmd_init(paths):
+    """Copy examples/user/* into the home folder and examples/CLAUDE.local.md to
+    the repo root, skipping anything that already exists."""
+    src = paths.examples / "user"
+    copied: list[Path] = []
+    kept: list[Path] = []
+    for f in sorted(p for p in src.rglob("*") if p.is_file()):
+        dest = paths.home / f.relative_to(src)
+        (kept if dest.exists() else copied).append(dest)
+        if not dest.exists():
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, dest)
+    local = paths.repo / "CLAUDE.local.md"
+    if not local.exists():
+        shutil.copy2(paths.examples / "CLAUDE.local.md", local)
+        copied.append(local)
+    else:
+        kept.append(local)
+    print(f"copied {len(copied)} sample file(s), kept {len(kept)} existing one(s).")
+    for c in copied:
+        print(f"  + {paths.shown(c)}")
+    print("Next: edit them (they describe a fictional user), then: uv run toolkit check")
+    return 0
+
+
+def cmd_migrate(paths, old_path):
+    """Version 0 (the pre-plugin jobwatch_rules.toml) -> user/toolkit.toml."""
+    import tomllib
+    from pathlib import Path
+
+    from . import migrate
+
+    old_path = Path(old_path)
+    if paths.config.exists():
+        print(f"{paths.shown(paths.config)} already exists; not overwriting. Move it aside first.")
+        return 1
+    text = old_path.read_text()
+    new = migrate.from_v0(tomllib.loads(text))
+    log = migrate.changelog(text)
+    header = (
+        f"# Toolkit config (private). Migrated from {old_path.name} by `toolkit migrate`.\n"
+        "# What each setting does: examples/user/toolkit.toml. Check it: uv run toolkit check\n#\n"
+        "# ------------------------------------------------------------------- CHANGELOG\n"
+        + log
+        + "# YYYY-MM-DD  Migrated to toolkit.toml (config_version 1): one section per plugin.\n"
+        "# ------------------------------------------------------------------------------\n"
+    )
+    paths.config.parent.mkdir(parents=True, exist_ok=True)
+    paths.config.write_text(
+        migrate.dump(new, header).replace("YYYY-MM-DD", __import__("datetime").date.today().isoformat())
+    )
+    Config.load(paths.config)  # round-trip check
+    print(f"wrote {paths.shown(paths.config)} from {old_path}. Next: uv run toolkit check")
+    return 0
+
+
+def cmd_version(paths):
+    print(
+        f"resume-toolkit {__version__}: plugin API {PLUGIN_API} (supports {sorted(SUPPORTED_PLUGIN_APIS)}), "
+        f"config_version {CONFIG_VERSION}, Python {sys.version.split()[0]}"
+    )
+    return 0
+
+
+def main(argv=None):
+    """See installed plugins, check the config, set up a new user, migrate configs, regenerate READMEs."""
+    ap = argparse.ArgumentParser(prog="toolkit", formatter_class=help_formatter(), description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name, helptext in (
+        ("plugins", "list installed plugins"),
+        ("check", "validate user/toolkit.toml"),
+        ("init", "copy the samples into place (never overwrites)"),
+        ("version", "show versions"),
+        ("readmes", "regenerate the reference part of every package README"),
+    ):
+        sub.add_parser(name, help=helptext)
+    m = sub.add_parser("migrate", help="upgrade an older config into user/toolkit.toml")
+    m.add_argument("old", help="the old file, e.g. the pre-plugin jobwatch_rules.toml")
+    args = ap.parse_args(argv)
+    paths = Paths()
+    if args.cmd == "migrate":
+        return cmd_migrate(paths, args.old)
+    if args.cmd == "readmes":
+        from .readme import update_all
+
+        changed = update_all(paths.repo)
+        print(f"{len(changed)} README(s) updated" + "".join(f"\n  {paths.shown(c)}" for c in changed))
+        return 0
+    return {"plugins": cmd_plugins, "check": cmd_check, "init": cmd_init, "version": cmd_version}[args.cmd](paths)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

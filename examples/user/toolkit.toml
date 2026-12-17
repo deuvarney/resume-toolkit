@@ -1,0 +1,251 @@
+# Toolkit config: SAMPLE for a fictional user (a TypeScript/Python web engineer).
+# `uv run toolkit init` copies it to user/toolkit.toml (git-ignored); edit that copy.
+# Check it any time: uv run toolkit check
+#
+# The config is the whole workflow in one place:
+#   [profiles.*]   which plugins a job watcher run uses (sources, checks, scorers, outputs)
+#   [documents]    which format, renderers and linters resume rendering uses
+#   [plugins.*]    each plugin's settings, by plugin name
+# `uv run toolkit plugins` lists what's installed. A plugin that isn't listed in
+# a profile doesn't run; its settings here are simply unused.
+#
+# Patterns are Python regular expressions in single-quoted (literal) strings, so
+# backslashes need no escaping. They are CASE-SENSITIVE unless they start with (?i).
+#
+# After any edit: uv run pytest (baselines list what moved), then
+# scripts/jobwatch.sh --dry-run --max-pages 3, then add a changelog line.
+#
+# ------------------------------------------------------------------- CHANGELOG
+# YYYY-MM-DD  Started from examples/user/toolkit.toml.
+# ------------------------------------------------------------------------------
+
+config_version = 1          # the layout of this file; see VERSIONING.md
+
+[toolkit]
+# Plugins kept outside this repo (e.g. a private package in its own repo): each
+# folder needs a pyproject.toml with [project.entry-points."rtk.plugins"].
+# plugin_dirs = ["~/Projects/my-private-plugin"]
+plugin_dirs = []
+
+[jobwatch]
+profile = "default"         # used when a run doesn't pass --profile
+forget_after_days = 120     # seen job IDs are forgotten after this (keeps seen.json small)
+
+# ================================================================== profiles
+# One combination of plugins per profile. `extends` starts from another profile;
+# keys you set replace that profile's. Run one with: jobwatch.sh --profile <name>
+
+[profiles.default]
+description = "Company job boards; every check and scorer; results page + report"
+sources = ["boards"]
+checks = ["title", "us_location", "stack", "eligibility"]
+scorers = ["salary", "skills", "level", "title_bonus", "industry", "remote", "freshness",
+           "warnings", "applied", "required_section", "company_signals"]
+outputs = ["viewer", "report"]
+
+[profiles.plain]
+extends = "default"
+description = "Like default, without company ratings or past applications in the score"
+scorers = ["salary", "skills", "level", "title_bonus", "industry", "remote", "freshness",
+           "warnings", "required_section"]
+
+# ================================================================= documents
+[documents]
+resume_format = "classic"           # format plugin for resumes
+letter_format = "classic_letter"    # format plugin for cover letters
+renderers = ["html", "pdf", "png", "markdown"]   # add "docx" for a Word copy
+linters = ["structure", "length", "wording", "opening_verbs", "tails"]
+file_prefix = ""                    # your prefix: <prefix>Resume_<Company>.txt
+
+# =================================================================== sources
+[plugins.boards]
+# Company job boards through their public feeds (what the boards' own pages use).
+# List boards as "<platform>:<board name>", the name in the board's URL:
+# boards.greenhouse.io/<name>, jobs.ashbyhq.com/<name>, jobs.lever.co/<name>.
+boards = ["greenhouse:examplecorp", "lever:examplestartup"]
+# Company name to show for a board (defaults to the board name, capitalized).
+names = { "greenhouse:examplecorp" = "Example Corp", "lever:examplestartup" = "Example Startup" }
+max_requests = 120                  # per run (one per board + one per new job)
+delay_seconds = [1.5, 3.0]          # pause between requests; floor 1 s
+cache_days = 1                      # reuse board responses this long (job lists change daily)
+
+# ==================================================================== checks
+[plugins.title]
+# A title passes with at least one AREA word and one ROLE word, and no EXCLUDE
+# word. Case-insensitive; "-" and spaces are interchangeable.
+area_words = ["software", "full stack", "fullstack", "front end", "frontend",
+              "back end", "backend", "web", "product", "swe"]
+role_words = ["engineer", "developer", "swe"]
+exclude_words = [
+  "intern", "internship", "junior", "jr", "new grad", "graduate", "entry", "associate", "apprentice",
+  "manager", "director", "head of", "vp",
+  "qa", "quality", "test", "sdet", "support", "sales", "solution", "solutions",
+  "ios", "android", "mobile", "embedded", "firmware",
+  "salesforce", "servicenow", "sap", "mainframe",
+  "research", "researcher", "scientist", "machine learning", "ml", "deep learning",
+  "imitation learning", "reinforcement learning", "embodied", "computer vision", "perception",
+]
+exclude_patterns = ['(?i)\bengineer\s+(i|1)$']   # "Software Engineer I"; II+ pass
+
+[plugins.us_location]
+# Jobs matching none of these go to "Outside the US" (listed, not checked).
+# Empty locations count as US, and so do "N Locations". Job-board sources say
+# directly whether a job is in the US, so this matters for sources that don't.
+us_patterns = ['\b(USA|US|United States)\b', '\bU\.S\.(A\.?)?', '(?i)\d+ Locations']
+
+[plugins.stack]
+# Checked against the posting's REQUIRED section. A required line naming a
+# dealbreaker rejects the job, unless the same line names one of my_languages
+# ("Python, Java, or Go"): then it's a warning. List only stacks you really lack.
+my_languages = '(?i)\bPython\b|\bJavaScript\b|\bTypeScript\b|\bNode(\.?js)?\b|\bJS\b|\bTS\b|\bJava\b(?!\s*Script)|\bRuby\b|\bRails\b'
+# A required line with one of these is optional: a dealbreaker on it only warns...
+optional_markers = '(?i)\bprefer(red|ably)?\b|\b(is|are|a) (big |huge )?plus\b|\bnice[- ]to[- ]have\b|\bbonus\b|willing(ness)? to learn|not (a )?require(d|ment)|\bideally\b'
+# ...unless it also says it's required ("PHP 8.x preferred. PHP is required.").
+required_markers = '(?i)(?<!not )\b(is|are) required\b|\bmust\b'
+# Reject without opening the posting when the TITLE names one of these (skipped
+# when the title also names one of my_languages). Names from [dealbreakers].
+reject_on_title = ["Go", "C#/.NET", "PHP", "Rust", "Scala", "C++", "Kotlin", "Swift"]
+
+[plugins.stack.dealbreakers]
+"Go" = '\bGolang\b|\bGo\b(?![- ](to|live|above|beyond|getter)\b)'
+"C#/.NET" = 'C#|\.NET\b'
+"PHP" = '\bPHP\b'
+"Rust" = '\bRust\b'
+"Scala" = '\bScala\b'
+"C++" = 'C\+\+'
+"Kotlin" = '\bKotlin\b'
+"Swift" = '\bSwift(UI)?\b'
+
+[plugins.stack.less_preferred]
+# You can do these but would rather not: matches that ask for one (title, or
+# required section, not optional) go to a separate "Less preferred" section.
+"Java" = '(?i)\bJava\b(?!\s*Script)'
+"Ruby" = '\bRuby\b|\bRails\b'
+
+[plugins.stack.flags]
+# Shown as "Mentions", never a rejection. GCP/Azure are skipped on a line that
+# also names AWS ("AWS, Azure, or GCP" is satisfied by AWS).
+"GCP" = '(?i)\bGCP\b|Google Cloud'
+"Azure" = '\bAzure\b'
+"Kafka" = '\bKafka\b'
+
+[plugins.stack.headings]
+# How the REQUIRED section is found. A heading matching `other` ends it ("Preferred
+# Qualifications" is other); headings starting Required/Minimum/Basic stay required.
+required = '(?i)requir|qualif|must[- ]have|what you.?(ll|will)? (bring|need|have)|you (have|bring|are)|about you|skills|experience|who you are|minimum|basic|ideal|looking for'
+other = '(?i)prefer|nice|bonus|plus|desired|benefit|perk|why |about (us|the (company|team|role))|eligib|compensation|pay|salary|equal|what we offer|responsib|what you.ll do|day[- ]to[- ]day|the role|location|travel|our (team|values)'
+
+[plugins.eligibility]
+# Reads where a posting can hire against your home states. Without the profile
+# file the check is skipped. reject_excluded = false shows excluded jobs as
+# matches with a warning instead.
+profile = "reference/applicant-profile.toml"
+reject_excluded = true
+
+# =================================================================== scorers
+# The "Recommended" sort: every scorer in the profile adds its points, then the
+# total is clamped to 0-100. Hover a card's score to see the breakdown.
+[plugins.salary]
+salary_points = 30          # scaled by the top of the range, up to salary_cap
+salary_cap = 300000
+no_salary_points = 12       # neutral when no salary is listed
+
+[plugins.skills]
+# Your skills, matched as whole words in each job's Built In "top skills".
+my_skills = ["React", "TypeScript", "JavaScript", "Node.js", "Node", "Python", "Django",
+             "REST", "APIs", "GraphQL", "HTML", "CSS", "AWS", "Docker", "PostgreSQL",
+             "Postgres", "SQL", "Redis", "Jest", "Git", "CI/CD"]
+skill_points_each = 6
+skill_points_max = 30
+
+[plugins.level]
+level_points = [['(?i)\b(staff|principal|distinguished)\b', 15], ['(?i)\b(lead|senior|sr\.?)\b', 10], ['.*', 3]]
+
+[plugins.title_bonus]
+patterns = [['(?i)full[- ]?stack|platform', 5]]
+
+[plugins.industry]
+pattern = '(?i)fintech|payments|education'
+points = 5
+
+[plugins.remote]
+fully_remote_points = 10
+other_remote_points = 4     # "Remote or Hybrid", "In-Office or Remote"
+
+[plugins.freshness]
+fresh_hours = 6
+fresh_points = 5
+
+[plugins.warnings]
+penalty_per_warning = 4     # each warning (a stack you lack offered as an option, etc.)
+penalty_per_lacking_skill = 4   # each top skill that's a dealbreaker stack
+
+[plugins.required_section]
+penalty_no_required_section = 3
+
+[plugins.applied]
+# Past applications: an "Applied" chip and points off. Names are compared
+# lowercase without punctuation or Inc/LLC; shorter than min_name_length must match exactly.
+table = "reference/applications.csv"     # company,role,salary,applied,updated,status
+dirs = []                                # folders of past applications (optional)
+file_prefix = ""                         # <prefix>Resume_<Company> files in those folders count
+profile = "reference/applicant-profile.toml"   # [work] current_employer gets a "Current employer" chip
+applied_before_penalty = 10
+stale_pending_days = 30                  # "Pending" older than this shows as stale_pending_label
+stale_pending_statuses = ["Pending", "Recruiter contact"]
+stale_pending_label = "Not followed up"
+stale_interview_days = 28
+stale_interview_label = "Interviews ended"
+min_name_length = 5
+ignore = ["2026", "2025", "2024"]        # folder names that aren't companies
+
+[plugins.company_signals]
+# Employee ratings and layoff notices from local files. Review sites forbid
+# automated access: ratings are saved by hand, layoff data comes from CSV exports
+# you download. Check what loads: uv run company-signals
+ratings_file = "reference/company-ratings.csv"   # company,source,rating,reviews,checked,url,notes
+layoffs_dir = "reference/layoffs"                 # every *.csv in it is read
+stale_after_days = 90       # ratings (and 'not found' checks) expire: shown grey, not scored
+low_rating = 3.5            # below this the rating turns amber
+min_reviews = 25            # fewer reviews: shown, not scored
+neutral_rating = 3.5        # scores 0; each star above/below moves points_per_star...
+points_per_star = 4
+points_max = 8              # ...capped at +/- this
+layoff_window_days = 365    # layoffs this recent are flagged
+layoff_penalty = 0          # points off for a flagged layoff (0 = flag only)
+# Lookup links on each match card; {q} is the company name, URL-encoded.
+research_links = [
+  ["Glassdoor", "https://www.glassdoor.com/Search/results.htm?keyword={q}"],
+  ["Indeed", "https://www.indeed.com/companies/search?q={q}"],
+  ["Blind", "https://www.google.com/search?q={q}+site%3Ateamblind.com"],
+  ["Levels.fyi", "https://www.google.com/search?q={q}+site%3Alevels.fyi"],
+  ["Layoff news", "https://www.google.com/search?q=%22{q}%22+layoffs&tbm=nws"],
+]
+
+# A layoff CSV whose columns aren't detected automatically, keyed by file name:
+# [plugins.company_signals.layoff_files."warn-2026.csv"]
+# source = "WARN"
+# company = "Company Name"
+# date = "Received Date"
+# count = "Number of Workers"
+
+# =================================================================== outputs
+[plugins.viewer]
+template = ""               # your own page template (default: the packaged one)
+
+# ============================================================ document plugins
+[plugins.classic]
+# Budgets for the classic one-page resume at 10pt (one printed line holds about
+# 115 characters, bullet included). The linters check them.
+bullets_per_role = [5, 4, 2]          # current, previous, oldest role
+bullet_chars = [220, 200, 170]        # per bullet, same order
+one_line_chars = 115
+summary_chars = 550
+skills_lines = 6
+skill_line_chars = 113
+total_chars = 3650
+
+[plugins.wording]
+banned = ["significantly", "sophisticated", "rigorously", "seamlessly", "elegant", "comprehensive",
+          "mission-critical", "cutting-edge", "robust", "diverse", "numerous", "essential"]
+shared_credit = ["co-designed", "co-wrote", "helped with", "contributed to"]

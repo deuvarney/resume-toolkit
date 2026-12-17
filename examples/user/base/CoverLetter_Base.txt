@@ -1,0 +1,22 @@
+Jane Doe
+(555) 010-0199 | jane.doe@example.com | https://www.linkedin.com/in/example
+
+12th November 2026
+
+Hiring Manager
+<Company>
+
+I am excited to apply for the <Role> role at <Company>. I'm a senior software engineer with nine years of building web products end to end, and <one public fact about the company, in its own words> is the kind of problem I like working on.
+
+Your team is looking for someone who can <the posting's core need>. That's close to what I do at Acme Analytics, where I own customer-facing features from the React front end down to the services and data behind them:
+
+* Led the rebuild of our customer reporting app, cutting page load time from 6 seconds to under 2 for 400 retail customers.
+* Replaced nightly batch imports with an event-driven pipeline on AWS, so customer data now lands within minutes.
+* Owned our report export service from design doc through on-call, bringing failed exports from 3% to under 0.5%.
+
+What excites me most about <Company> is <the posting's core challenge, restated>. I'd bring the same care for reliability and for the people using the product.
+
+Thank you for your time. I'd welcome the chance to talk about the role.
+
+Sincerely,
+Jane Doe
