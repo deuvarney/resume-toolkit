@@ -52,6 +52,12 @@ def test_skills(tmp_path):
     assert pts(Skills, tmp_path, view(skills=["Go"])) == (0, ["+0 none of your stack in top skills"])
 
 
+def test_skills_marks_yours_on_the_card(tmp_path):
+    v = view(skills=["React", "Go", "Typescript"])
+    Skills(sandbox(tmp_path), settings("skills")).annotate(v, {})
+    assert v["my_skills"] == ["React", "Typescript"]
+
+
 @pytest.mark.parametrize("title, points", [("Staff Engineer", 15), ("Senior Engineer", 10), ("Engineer", 3)])
 def test_level(tmp_path, title, points):
     assert pts(Level, tmp_path, view(title=title))[0] == points
