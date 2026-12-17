@@ -87,9 +87,9 @@ def applied(tmp_path):
     ref.mkdir()
     today = dt.date.today()
     (ref / "applications.csv").write_text(
-        "company,role,salary,applied,updated,status\n"
-        f"Acme Corp,Senior Engineer,,{(today - dt.timedelta(days=5)).isoformat()},,Pending\n"
-        f"Globex,Staff Engineer,,{(today - dt.timedelta(days=90)).isoformat()},,Pending\n"
+        "company,role,salary,applied,updated,status,url\n"
+        f"Acme Corp,Senior Engineer,,{(today - dt.timedelta(days=5)).isoformat()},,Pending,https://example.com/job/1\n"
+        f"Globex,Staff Engineer,,{(today - dt.timedelta(days=90)).isoformat()},,Pending,\n"
     )
     (ref / "applicant-profile.toml").write_text('[work]\ncurrent_employer = "Initech"\n')
     folders = tmp_path / "apps"
@@ -105,6 +105,27 @@ def test_applied_sources_and_staleness(applied):
     assert applied.match("Globex")["status"] == "Not followed up"  # older than 30 days
     assert applied.match("Hooli") and applied.match("Umbrella")  # folder, prefixed file
     assert applied.match("Initrode") is None
+
+
+def test_applied_reads_a_link_past_an_old_header(tmp_path):
+    ctx = sandbox(tmp_path)
+    ref = ctx.paths.home / "reference"
+    ref.mkdir()
+    (ref / "applications.csv").write_text(
+        "company,role,salary,applied,updated,status\nAcme Corp,Engineer,,2026-12-01,,Pending,https://example.com/job/9\n"
+    )
+    a = Applied(ctx, {**settings("applied"), "dirs": []})
+    v = view()
+    a.annotate(v, {"company": "Acme Corp", "url": "https://example.com/job/9"})
+    assert v["applied"]["this_job"] is True
+
+
+def test_applied_knows_the_exact_posting_by_url(applied):
+    v = view()
+    applied.annotate(v, {"company": "Acme Corp", "url": "https://example.com/job/1"})
+    assert v["applied"]["this_job"] is True
+    applied.annotate(v, {"company": "Acme Corp", "url": "https://example.com/job/2"})
+    assert v["applied"]["this_job"] is False
 
 
 def test_applied_scoring_spares_current_employer(applied, tmp_path):

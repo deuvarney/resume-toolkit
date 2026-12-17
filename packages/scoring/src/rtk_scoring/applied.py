@@ -1,7 +1,7 @@
 """Past applications: an "Applied" chip on a job's card and points off.
 
 [plugins.applied]
-table = "reference/applications.csv"   # company,role,salary,applied,updated,status
+table = "reference/applications.csv"   # company,role,salary,applied,updated,status[,url]
 dirs = ["~/Documents/Applications"]     # folders of past applications (optional)
 file_prefix = ""                        # <prefix>Resume_<Company> files count too
 profile = "reference/applicant-profile.toml"  # [work] current_employer, if not set here
@@ -18,6 +18,16 @@ from pathlib import Path
 from typing import Any
 
 from rtk_core.api import Scorer
+
+
+def row_url(row):
+    """A row's posting URL: the `url` column, or (in a file whose header predates
+    that column) an extra trailing value that is a link."""
+    url = (row.get("url") or "").strip()
+    if not url:
+        extra = [x.strip() for x in (row.get(None) or []) if x and x.strip().startswith(("https://", "http://"))]
+        url = extra[0] if extra else ""
+    return url
 
 
 def company_norm(name):
@@ -52,6 +62,7 @@ class Applied(Scorer):
             if prof.exists():
                 s["current_employer"] = tomllib.loads(prof.read_text()).get("work", {}).get("current_employer", "")
         self._cache = None
+        self._urls: set[str] = set()
 
     # ------------------------------------------------------------- loading
     def _resolve(self, p):
@@ -69,7 +80,8 @@ class Applied(Scorer):
         return out
 
     def load(self):
-        """{normalized company: {"name", "when": date, "apps": [{role, date, status}]}}."""
+        """{normalized company: {"name", "when": date, "apps": [{role, date, status}]}}.
+        Also sets self._urls: the posting URLs in the table's optional `url` column."""
         s = self.settings
         found: dict[str, dict[str, Any]] = {}
         ignore = {company_norm(x) for x in s.get("ignore", [])}
@@ -84,10 +96,13 @@ class Applied(Scorer):
             if when and (e["when"] is None or when > e["when"]):
                 e["when"] = when
 
+        self._urls = set()
         tpath = self._resolve(s["table"]) if s.get("table") else None
         if tpath and tpath.exists():
             with tpath.open(newline="") as f:
                 for row in csv.DictReader(f):
+                    if row_url(row):
+                        self._urls.add(row_url(row))
                     for part in re.split(r"\s*[|/]\s*", row.get("company", "")):
                         e = entry(part)
                         if not e:
@@ -185,6 +200,9 @@ class Applied(Scorer):
     # -------------------------------------------------------------- plugin
     def annotate(self, view, job):
         view["applied"] = self.match(job.get("company", ""))
+        if view["applied"] is not None:
+            # this very posting is in the log (by its URL), not just the company
+            view["applied"]["this_job"] = bool(job.get("url")) and job.get("url") in self._urls
 
     def score(self, view, job):
         a = view.get("applied")

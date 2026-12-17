@@ -6,7 +6,14 @@ the engine adds them in the profile's order and clamps the total.
 
 `applied` also puts the "Applied" chip on a card, from your application log and
 any folders of past applications. Your current employer gets a "Current
-employer" chip instead, read from your applicant profile.
+employer" chip instead, read from your applicant profile. A row's optional `url`
+column (the posting's link) marks that exact posting as applied to.
+
+`uv run applications` checks the application log: extra spaces, dates in other
+formats, one spelling per status, exact and likely duplicate rows, and cells that
+look garbled. It writes nothing unless you pass `--write` (which saves a backup
+first); likely duplicates are merged only with `--write --merge`, and garbled
+cells are only reported.
 
 <!-- generated: uv run toolkit readmes (edit above this line, not below) -->
 
@@ -139,5 +146,9 @@ Settings, with their defaults, in `user/toolkit.toml`:
 [plugins.required_section]
 penalty_no_required_section = 3
 ```
+
+### Commands
+
+- `uv run applications`: Check the application log for duplicates, odd dates and spellings; tidy it with --write.
 
 <!-- end generated -->

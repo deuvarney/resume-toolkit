@@ -2,6 +2,18 @@
 
 All packages share one version (see VERSIONING.md).
 
+## Unreleased
+
+- **`url` column in `applications.csv`** (optional, the posting's link). The
+  `applied` scorer reads it and marks that exact posting (`applied.this_job`), so
+  "applied to this job" is told apart from "applied to this company before". A link
+  past the last column of an older six-column header is read too (#9).
+- **`uv run applications`** checks the application log: extra spaces, dates in
+  other formats, one spelling per status, exact and likely duplicate rows, cells
+  that look garbled, values past the last column. It writes nothing without
+  `--write` (which saves a backup first); likely duplicates merge only with
+  `--merge`; garbled cells are only reported.
+
 ## 0.0.1
 
 First versioned release: the toolkit as packages.
