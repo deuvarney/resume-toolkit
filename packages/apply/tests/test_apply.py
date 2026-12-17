@@ -12,6 +12,13 @@ from rtk_apply.cli import categorize, norm
         ("Are you legally authorized to work in the United States?", "Work authorization", "facts.md"),
         ("Why do you want to work at Acme?", "Why this company", "why-company.md"),
         ("What is your gender?", "Demographic / EEO (you answer)", None),
+        # an empty regex alternative once filed everything here as a contact field
+        ("Total years building and shipping production software", "Experience / skills check", "open-questions.md"),
+        ("Years of hands-on TypeScript and React in production", "Experience / skills check", "open-questions.md"),
+        ("Which retail data experience do you have?", "Experience / skills check", "open-questions.md"),
+        ("Describe the largest system you have architected.", "Experience story (role-specific)", "proudest-work.md"),
+        ("What is your favorite color?", "Uncategorized (new bank category?)", None),
+        ("LinkedIn Profile", "Contact / profile fields", "facts.md"),
     ],
 )
 def test_categorize(label, cat, file):
