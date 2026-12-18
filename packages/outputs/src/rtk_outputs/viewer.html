@@ -156,6 +156,7 @@ td{padding:8px 6px;border-top:1px solid var(--line);vertical-align:top}
 td .whyno{color:var(--bad);font-weight:600}
 td q{color:var(--muted)}
 .empty{color:var(--muted);font-style:italic}
+.allhidden{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:16px 0;padding:12px 14px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-size:14px}
 .errors{color:var(--bad)}
 
 /* live run banner */
@@ -915,7 +916,7 @@ function render(keep = false) {
   const d = DATA, main = $("main");
   const open = keep ? new Set([...main.querySelectorAll("details[open][data-key]")].map(el => el.dataset.key)) : new Set();
   const anchor = keep ? scrollAnchor() : null;
-  main.replaceChildren();
+  main.replaceChildren(h("div", {class: "allhidden hidden", id: "allhidden", role: "status"}));
   JOBS = new Map(d.jobs.map(j => [j.id, j]));
   autoLogged(d);
   const title = d.saved ? "Marked jobs · all days" : "Job matches · " + d.day;
@@ -992,6 +993,10 @@ function restoreScroll(a) {
 }
 
 // ---- filtering, sorting, grouping
+// "New this run" only applies on a day with more than one run: on a one-run day
+// nothing is "new", and the filter would hide every job without showing a chip.
+const multiRun = () => !!(DATA && !DATA.saved && DATA.runs.length > 1);
+
 function passes(el, term) {
   const d = el.dataset, has = d.hasSalary === "1";
   if (term && !d.text.includes(term)) return false;
@@ -999,7 +1004,7 @@ function passes(el, term) {
   if (F.pay === "without" && has) return false;
   if (F.minpay && has && +d.high < F.minpay) return false;
   if (F.remote && d.remote !== "1") return false;
-  if (F.newonly && d.new !== "1") return false;
+  if (F.newonly && multiRun() && d.new !== "1") return false;
   // "Yesterday" is stored as 24h; unknown ages (99999) only show under "Any time".
   if (d.age != null && d.age !== "" && +d.age > F.within) return false;
   if (!el.matches(".card")) return true;
@@ -1084,6 +1089,11 @@ function apply() {
     return ` (${n("match")} matches + ${n("less")} less preferred)`;
   })();
   $("dlgshowing").textContent = msg;
+  const none = total > 0 && shown === 0, box = $("allhidden");
+  box.classList.toggle("hidden", !none);
+  if (none) box.replaceChildren(`Your filters hide all ${plural(total, "job")} on this day. `,
+    h("button", {class: "btn", type: "button", onclick: () => { $("q").value = ""; resetAll(); }}, "Clear filters"),
+    term ? h("span", {class: "t-muted"}, ` (the search box counts too: “${$("q").value.trim()}”)`) : null);
   renderActive(msg + (shown === total ? sum : "") + (folded ? ` · ${folded} folded under their company` : ""));
   renderTiles();
   saveFilters();
@@ -1106,7 +1116,7 @@ function activeFilters() {
   if (F.pay === "without") out.push(["No salary listed", reset("pay")]);
   if (F.remote) out.push(["Fully remote", reset("remote")]);
   if (F.within !== DEFAULTS.within) out.push([`Posted ≤ ${({1440: "24 hours", 4320: "3 days", 10080: "7 days"})[F.within] || F.within + " min"}`, reset("within")]);
-  if (F.newonly && DATA && !DATA.saved && DATA.runs.length > 1) out.push(["New this run", reset("newonly")]);
+  if (F.newonly && multiRun()) out.push(["New this run", reset("newonly")]);
   if (F.levelsoff.length) out.push([`Hiding ${F.levelsoff.map(l => l || "no level").join(", ")}`, reset("levelsoff")]);
   if (F.hideapplied) out.push(["Hiding applied", reset("hideapplied")]);
   if (F.marks === "all") out.push(["Showing skipped", reset("marks")]);
