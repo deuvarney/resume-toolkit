@@ -253,6 +253,10 @@ def test_page_renders_in_chrome(ctx):
     # filters ride in the URL: nothing scores above 100
     page = dom(url + "&score=101")
     assert "Showing 0 of 2 jobs" in page and "Score 101+" in page
+    assert "Your filters hide all 2 jobs on this day." in page  # said, not just empty sections
+    # one run today: "new this run" means nothing and must not hide every job
+    page = dom(url + "&new=1")
+    assert "Showing all 2 jobs" in page and "Your filters hide" not in page.split("<script", 1)[0]
 
 
 @pytest.mark.slow
