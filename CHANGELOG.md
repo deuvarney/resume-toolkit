@@ -17,6 +17,10 @@ All packages share one version (see VERSIONING.md).
   `rtk-source-remoteok`, `rtk-source-himalayas`, public remote-job APIs used within
   their terms (attribution links, pacing floors, Himalayas' Apply link unchanged).
   A `feeds` profile in the sample config.
+- **`rtk-source-jobicy`**: Jobicy's public API (no key, last 7 days), crediting
+  and linking Jobicy as its terms ask.
+- **`max_jobs` shared across a source's boards** (job field `group`), and repost
+  fingerprints backfilled once from saved postings.
 - **`rtk-source-kit`**: what sources share (polite HTTP, the description format,
   US / workplace / salary readers, a `FeedSource` base). `boards` and the template
   use it; `rtk_source_boards.description_lines` / `is_us` still import.
