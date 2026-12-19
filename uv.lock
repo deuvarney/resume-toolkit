@@ -27,6 +27,7 @@ members = [
     "rtk-signals",
     "rtk-source-boards",
     "rtk-source-himalayas",
+    "rtk-source-jobicy",
     "rtk-source-kit",
     "rtk-source-remoteok",
     "rtk-source-remotive",
@@ -680,6 +681,7 @@ dependencies = [
     { name = "rtk-signals" },
     { name = "rtk-source-boards" },
     { name = "rtk-source-himalayas" },
+    { name = "rtk-source-jobicy" },
     { name = "rtk-source-kit" },
     { name = "rtk-source-remoteok" },
     { name = "rtk-source-remotive" },
@@ -710,6 +712,7 @@ requires-dist = [
     { name = "rtk-signals", editable = "packages/signals" },
     { name = "rtk-source-boards", editable = "packages/source-boards" },
     { name = "rtk-source-himalayas", editable = "packages/source-himalayas" },
+    { name = "rtk-source-jobicy", editable = "packages/source-jobicy" },
     { name = "rtk-source-kit", editable = "packages/source-kit" },
     { name = "rtk-source-remoteok", editable = "packages/source-remoteok" },
     { name = "rtk-source-remotive", editable = "packages/source-remotive" },
@@ -928,6 +931,21 @@ requires-dist = [
 name = "rtk-source-himalayas"
 version = "0.0.1"
 source = { editable = "packages/source-himalayas" }
+dependencies = [
+    { name = "rtk-core" },
+    { name = "rtk-source-kit" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "rtk-core", editable = "packages/core" },
+    { name = "rtk-source-kit", editable = "packages/source-kit" },
+]
+
+[[package]]
+name = "rtk-source-jobicy"
+version = "0.0.1"
+source = { editable = "packages/source-jobicy" }
 dependencies = [
     { name = "rtk-core" },
     { name = "rtk-source-kit" },

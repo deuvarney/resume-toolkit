@@ -117,6 +117,7 @@ class Boards(Source):
                         "top_skills": "",
                         "industries": [],
                         "is_us": is_us(loc),
+                        "group": f"{platform}:{board}",  # a run's max_jobs is shared across boards
                     }
                 )
             yield Page(n, total, jobs)

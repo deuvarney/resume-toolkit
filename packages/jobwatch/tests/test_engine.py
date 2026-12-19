@@ -239,6 +239,34 @@ def test_workplace_filter_and_max_jobs(ctx):
     assert sorted(state_of(ctx)["matches"]) == ["1000", "1001"]
 
 
+def test_max_jobs_is_shared_across_groups():
+    from rtk_jobwatch.engine import cap_jobs
+
+    jobs = [{"id": f"a{i}", "source": "s", "group": "a"} for i in range(5)] + [
+        {"id": "b0", "source": "s", "group": "b"},
+        {"id": "c0", "source": "s", "group": "c"},
+        {"id": "x0", "source": "other"},
+    ]
+    got = [j["id"] for j in cap_jobs(jobs, {"s": 4})]
+    assert got == ["a0", "a1", "b0", "c0", "x0"]  # round-robin a, b, c, a; listing order kept
+    assert len(cap_jobs(jobs, {})) == len(jobs)
+
+
+def test_saved_postings_are_backfilled_as_reposts(ctx):
+    import datetime as dt
+
+    run(ctx, pipeline(ctx, TextSource(ctx, fake_jobs()[:1])), 1, 5, no_open=True)
+    seen_file = ctx.paths.jobs / "seen.json"
+    seen = json.loads(seen_file.read_text())
+    seen.pop("texts"), seen.pop("texts_backfilled")  # as if saved before fingerprints existed
+    seen_file.write_text(json.dumps(seen))
+    ctx.today = ctx.today + dt.timedelta(days=1)
+    again = [dict(fake_jobs()[0], id="3000", url="https://example.com/job/3000")]
+    run(ctx, pipeline(ctx, TextSource(ctx, again)), 1, 5, no_open=True)
+    assert state_of(ctx)["matches"]["3000"]["repost_of"]["id"] == "1000"
+    assert json.loads(seen_file.read_text())["texts_backfilled"] is True
+
+
 def test_filters_merge_and_validate(ctx):
     base = Filters.from_dict({"workplace": "remote", "max_jobs": 5})
     assert Filters.from_dict({"max_jobs": 2}, base) == Filters(workplace="remote", max_jobs=2)

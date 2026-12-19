@@ -95,6 +95,9 @@ h2.section{font-size:18px;margin:22px 0 6px}
 .src{display:inline-flex;align-items:center;justify-content:center;min-width:1.6em;height:1.6em;padding:0 4px;box-sizing:border-box;border-radius:6px;font:650 11px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-decoration:none;cursor:help;
   background:hsl(var(--h) 70% 92%);color:hsl(var(--h) 55% 28%);border:1px solid hsl(var(--h) 45% 80%)}
 a.src{cursor:pointer;background:transparent}
+.srcs{display:inline-flex;gap:3px;margin:0 2px 0 6px;vertical-align:1px}
+.srcs:empty{display:none}
+.srcs .src{min-width:1.45em;height:1.45em;font-size:10.5px}
 a.src:hover{border-color:hsl(var(--h) 55% 45%)}
 @media (prefers-color-scheme:dark){.src{background:hsl(var(--h) 35% 24%);color:hsl(var(--h) 75% 82%);border-color:hsl(var(--h) 30% 36%)}a.src{background:transparent}}
 a.chip:hover{border-color:var(--accent)}
@@ -859,11 +862,11 @@ function card(j) {
     salary,
     h("h3", {}, h("a", {href: safeUrl(j.url), target: "_blank", rel: "noopener", class: "joblink"}, j.title)),
     h("div", {class: "company"}, j.company,
+      h("span", {class: "srcs"}, sourceChips(j)),
       j.hq ? h("span", {}, " · HQ " + j.hq) : null,
       j.employees ? h("span", {}, " · " + j.employees.toLocaleString("en-US") + " employees") : null,
       ratingBadge(j.signals)),
     h("div", {class: "chips"},
-      sourceChips(j),
       j.score != null && h("span", {class: "chip score" + (j.score >= 70 ? " hi" : ""), tip: () => scoreTip(j)}, "★ " + j.score),
       j.is_new && h("span", {class: "chip new", qtip: "Found by the latest run today"}, "NEW"),
       arrived && h("span", {class: "chip arrived", qtip: "Found since you opened this page"}, "Just in"),

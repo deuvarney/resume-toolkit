@@ -78,7 +78,9 @@ Each job is a dict with at least the fields in `rtk_core.api.JOB_FIELDS`:
 | `industries` | a list, may be empty |
 
 Optional: `is_us` (True/False) when the source knows better than the location
-text does, and `apply_url` when the board says which link Apply must use.
+text does, `apply_url` when the board says which link Apply must use, and
+`group` when one source reads several boards or feeds: the run's `max_jobs` is
+then shared round-robin across groups instead of going to whichever is listed first.
 
 ### Descriptions
 

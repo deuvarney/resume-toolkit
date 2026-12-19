@@ -11,7 +11,7 @@ requires-python = ">=3.11"  # tomllib
 license = "MIT"
 dependencies = [
     "rtk-core", "rtk-jobwatch", "rtk-source-kit", "rtk-source-boards",
-    "rtk-source-remotive", "rtk-source-remoteok", "rtk-source-himalayas", "rtk-ats",
+    "rtk-source-remotive", "rtk-source-remoteok", "rtk-source-himalayas", "rtk-source-jobicy", "rtk-ats",
     "rtk-checks", "rtk-eligibility", "rtk-scoring", "rtk-signals", "rtk-outputs",
     "rtk-documents", "rtk-format-classic", "rtk-render-chrome", "rtk-render-docx", "rtk-apply",
 ]
@@ -41,6 +41,7 @@ rtk-source-kit = { workspace = true }
 rtk-source-remotive = { workspace = true }
 rtk-source-remoteok = { workspace = true }
 rtk-source-himalayas = { workspace = true }
+rtk-source-jobicy = { workspace = true }
 rtk-ats = { workspace = true }
 rtk-checks = { workspace = true }
 rtk-eligibility = { workspace = true }
@@ -77,7 +78,7 @@ ignore = [
 
 [tool.ruff.lint.isort]
 known-first-party = ["rtk_core", "rtk_jobwatch", "rtk_source_kit", "rtk_source_boards", "rtk_source_remotive", "rtk_source_remoteok",
-            "rtk_source_himalayas", "rtk_ats", "rtk_checks",
+            "rtk_source_himalayas", "rtk_source_jobicy", "rtk_ats", "rtk_checks",
                      "rtk_eligibility", "rtk_scoring", "rtk_signals", "rtk_outputs", "rtk_documents", "rtk_format_classic",
                      "rtk_render_chrome", "rtk_render_docx", "rtk_apply"]
 
@@ -93,7 +94,7 @@ warn_unused_ignores = true
 warn_redundant_casts = true
 no_implicit_optional = true
 packages = ["rtk_core", "rtk_jobwatch", "rtk_source_kit", "rtk_source_boards", "rtk_source_remotive", "rtk_source_remoteok",
-            "rtk_source_himalayas", "rtk_ats", "rtk_checks",
+            "rtk_source_himalayas", "rtk_source_jobicy", "rtk_ats", "rtk_checks",
             "rtk_eligibility", "rtk_scoring", "rtk_signals", "rtk_outputs", "rtk_documents", "rtk_format_classic",
             "rtk_render_chrome", "rtk_render_docx", "rtk_apply"]
 
@@ -109,7 +110,7 @@ ignore_missing_imports = true
 
 [tool.coverage.run]
 source = ["rtk_core", "rtk_jobwatch", "rtk_source_kit", "rtk_source_boards", "rtk_source_remotive", "rtk_source_remoteok",
-            "rtk_source_himalayas", "rtk_ats", "rtk_checks",
+            "rtk_source_himalayas", "rtk_source_jobicy", "rtk_ats", "rtk_checks",
           "rtk_eligibility", "rtk_scoring", "rtk_signals", "rtk_outputs", "rtk_documents", "rtk_format_classic",
           "rtk_render_chrome", "rtk_render_docx", "rtk_apply"]
 branch = true

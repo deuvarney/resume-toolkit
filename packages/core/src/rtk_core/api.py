@@ -117,7 +117,9 @@ class Filters:
     workplace  "any", "remote" (includes remote-or-hybrid) or "fully_remote"
     location   "us" (ask the site for US jobs where it can) or "any"
     keywords   what to search for, where the site can search ([] = the site's default)
-    max_jobs   open at most this many new jobs per source per run (0 = no cap)
+    max_jobs   open at most this many new jobs per source per run (0 = no cap); a
+               source whose jobs carry a "group" (one per company board, say) has
+               the cap shared round-robin across its groups
     """
 
     days: int = 1

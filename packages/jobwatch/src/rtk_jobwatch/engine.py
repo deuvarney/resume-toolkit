@@ -349,6 +349,53 @@ def run_error(run, msg, exc=None):
         log.error(msg)
 
 
+def cap_jobs(jobs, caps):
+    """At most caps[source] jobs per source (0 = all), in listing order. When a
+    source's jobs carry a "group" (e.g. one company board each), the cap is shared
+    round-robin across the groups, so the first group can't take all of it."""
+    by_source: dict[str, list[dict]] = {}
+    for j in jobs:
+        by_source.setdefault(j["source"], []).append(j)
+    keep: set[int] = set()
+    for name, js in by_source.items():
+        cap = caps.get(name) or 0
+        if not cap or len(js) <= cap:
+            keep.update(id(j) for j in js)
+            continue
+        groups: dict[str, list[dict]] = {}
+        for j in js:
+            groups.setdefault(str(j.get("group", "")), []).append(j)
+        queues, taken = list(groups.values()), 0
+        while taken < cap and any(queues):
+            for q in queues:
+                if q and taken < cap:
+                    keep.add(id(q.pop(0)))
+                    taken += 1
+    return [j for j in jobs if id(j) in keep]
+
+
+def backfill_texts(jobs_dir, seen):
+    """Once: record the description fingerprint of every saved posting (from the
+    day files), so a job first shown before fingerprints existed is still recognized
+    as a repost. Marks seen["texts_backfilled"]; returns how many it added."""
+    if seen.get("texts_backfilled"):
+        return 0
+    texts, added = seen.setdefault("texts", {}), 0
+    for f in sorted(jobs_dir.glob("????-??-??.json")):
+        state = load_json(f, {})
+        for bucket in ("matches", "rejected"):
+            for j in state.get(bucket, {}).values():
+                path = jobs_dir / j["posting"] if j.get("posting") else None
+                if not path or not path.exists():
+                    continue
+                fp = fingerprint(path.read_text().split("\n---\n", 1)[-1])
+                if fp and fp not in texts:
+                    texts[fp] = {"id": j["id"], "day": f.stem, "title": j["title"], "company": j.get("company", "")}
+                    added += 1
+    seen["texts_backfilled"] = True
+    return added
+
+
 def note_repost(seen, j, lines, day):
     """Remember each description's fingerprint; a new job ID whose text matches a
     job first shown on an earlier day gets `repost_of` (it's still shown)."""
@@ -417,7 +464,14 @@ def run(ctx, pipe, days, max_pages, no_open=False, forget_after_days=120):
     else:
         seen = load_json(seen_file, {"ids": {}})
         # drops the retired title-based "keys"; "texts" = description fingerprints (reposts)
-        seen = {"ids": seen.get("ids", seen), "texts": seen.get("texts", {})}
+        seen = {
+            "ids": seen.get("ids", seen),
+            "texts": seen.get("texts", {}),
+            "texts_backfilled": seen.get("texts_backfilled", False),
+        }
+        added = backfill_texts(jobs_dir, seen)
+        if added:
+            log.info(f"recorded {added} saved descriptions, to recognize reposts")
         state = load_json(day_file, json.loads(json.dumps(EMPTY_STATE)))
 
     label = "dry-run" if ctx.dry_run else day
@@ -561,8 +615,7 @@ def check_jobs(ctx, pipe, day, state, seen, run, publish, save, days, max_pages)
     run["listed"], run["pages"] = listed, pages
     log.info(f"listing: {pages} pages, {listed} jobs, {len(matched)} title matches")
 
-    to_check: list[dict] = []
-    per_source: dict[str, int] = {}
+    candidates: list[dict] = []
     for j in matched:
         pre = j.pop("_pre", None)
         first = seen["ids"].get(j["id"])
@@ -585,13 +638,9 @@ def check_jobs(ctx, pipe, day, state, seen, run, publish, save, days, max_pages)
             seen["ids"][j["id"]] = day
             log.debug(f"rejected by title ({', '.join(hits)}): {j['title']} — {j['company']}")
         else:
-            src = pipe.sources[j["source"]]
-            n = per_source.get(j["source"], 0)
-            if src.filters.max_jobs and n >= src.filters.max_jobs:
-                run["held_back"] += 1  # over this run's max_jobs: not marked seen, so a later run opens it
-                continue
-            per_source[j["source"]] = n + 1
-            to_check.append(j)
+            candidates.append(j)
+    to_check = cap_jobs(candidates, {n: s.filters.max_jobs for n, s in pipe.sources.items()})
+    run["held_back"] += len(candidates) - len(to_check)  # not marked seen: a later run opens them
 
     if run["filtered"] or run["held_back"]:
         log.info(f"filters: {run['filtered']} jobs outside the workplace filter, {run['held_back']} over max_jobs")

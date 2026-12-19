@@ -15,6 +15,7 @@ class RemoteOK(FeedSource):
         "no logo. robots.txt: 1 s crawl delay. https://remoteok.com/api"
     )
     min_delay = 1.0
+    days_slack = 1  # its newest listings are often just over a day old
     max_pages = 1
     defaults = {"tag": "dev", "max_requests": 2, "delay_seconds": [2.0, 4.0], "cache_hours": 3}
     URL = "https://remoteok.com/api"

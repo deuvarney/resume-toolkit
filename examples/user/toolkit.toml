@@ -62,8 +62,8 @@ outputs = ["viewer", "report"]
 
 [profiles.feeds]
 extends = "default"
-description = "Public remote-job APIs (Remotive, Remote OK, Himalayas), a few jobs each"
-sources = ["remotive", "remoteok", "himalayas"]
+description = "Public remote-job APIs (Remotive, Remote OK, Himalayas, Jobicy), a few jobs each"
+sources = ["remotive", "remoteok", "himalayas", "jobicy"]
 filters = { workplace = "fully_remote", max_jobs = 10 }
 
 [profiles.plain]
@@ -116,6 +116,14 @@ max_requests = 10
 delay_seconds = [3.0, 6.0]          # floor 2 s
 cache_hours = 3
 # filters = { keywords = ["frontend engineer", "full stack engineer"] }   # this source only
+
+[plugins.jobicy]
+industry = "engineering"            # Jobicy's industry slug ("" = all)
+count = 100                         # jobs per request (1-100)
+pages = 1                           # follow the next-page cursor this many times in all
+max_requests = 3
+delay_seconds = [2.0, 4.0]          # floor 2 s
+cache_hours = 2
 
 # ==================================================================== checks
 [plugins.title]

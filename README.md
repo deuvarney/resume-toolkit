@@ -39,6 +39,7 @@ packages/
   source-remotive/ source: Remotive (public API)
   source-remoteok/ source: Remote OK (public API)
   source-himalayas/ source: Himalayas (public API)
+  source-jobicy/   source: Jobicy (public API)
   ats/             library: public job-board feed clients
   checks/          checks: title, US location, required stack
   eligibility/     check: hireable from your home states (`eligibility`)
