@@ -91,6 +91,15 @@ h2.section{font-size:18px;margin:22px 0 6px}
 .salary .avg{display:block;font-size:12.5px;font-weight:500;color:var(--muted)}
 .chips{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0}
 .chip{font-size:12.5px;padding:1px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line);color:var(--muted);text-decoration:none}
+/* source chips: one letter (two when sources share one), a color from the source's name */
+.src{display:inline-flex;align-items:center;justify-content:center;min-width:1.6em;height:1.6em;padding:0 4px;box-sizing:border-box;border-radius:6px;font:650 11px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-decoration:none;cursor:help;
+  background:hsl(var(--h) 70% 92%);color:hsl(var(--h) 55% 28%);border:1px solid hsl(var(--h) 45% 80%)}
+a.src{cursor:pointer;background:transparent}
+.srcs{display:inline-flex;gap:3px;margin:0 2px 0 6px;vertical-align:1px}
+.srcs:empty{display:none}
+.srcs .src{min-width:1.45em;height:1.45em;font-size:10.5px}
+a.src:hover{border-color:hsl(var(--h) 55% 45%)}
+@media (prefers-color-scheme:dark){.src{background:hsl(var(--h) 35% 24%);color:hsl(var(--h) 75% 82%);border-color:hsl(var(--h) 30% 36%)}a.src{background:transparent}}
 a.chip:hover{border-color:var(--accent)}
 button.chip{cursor:pointer}
 .chip.new{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
@@ -251,7 +260,7 @@ tr.justadded>td{animation:added 2.4s ease-out}
   <header>
     <div>
       <h1 id="title">Job matches</h1>
-      <p class="sub" id="window">Built In · remote dev &amp; engineering</p>
+      <p class="sub" id="window"></p>
     </div>
     <label class="sub">Day <select id="day"></select></label>
   </header>
@@ -479,8 +488,40 @@ function icon(name, size = 16) {
   return svg;
 }
 
-// Job links: any https URL (sources other than Built In link to company boards).
+// Job links: any https URL (each source links to its own site or the company's board).
 const safeUrl = u => (typeof u === "string" && u.startsWith("https://")) ? u : "#";
+// Source chips: a short label and a hue per source, derived from its name (no source is hard-coded).
+let SOURCE_LABELS = {};
+function setSourceLabels(jobs) {
+  const names = [...new Set(jobs.flatMap(j => [j.source, ...(j.also_on || []).map(a => a.source)]).filter(Boolean))].sort();
+  SOURCE_LABELS = {};
+  for (const n of names) {
+    const first = n[0].toUpperCase();
+    const shared = names.some(m => m !== n && m[0].toUpperCase() === first);
+    SOURCE_LABELS[n] = shared ? first + n[1].toLowerCase() : first;
+  }
+}
+const sourceHue = n => [...n].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+const FIELD_NAMES = {salary: "salary", level: "level", location: "location", hq: "HQ", employees: "company size",
+  industries: "industries", description: "description", skills: "skills"};
+function sourceChips(j) {
+  if (!j.source || j.source === "unknown") return null;
+  const label = n => SOURCE_LABELS[n] || n[0].toUpperCase();
+  const own = () => {
+    const rows = [h("div", {class: "t-head"}, "Found on " + j.source)];
+    const got = j.combined || [];
+    if (got.length) {
+      rows.push(h("div", {}, "Filled in from the same job on another source:"));
+      rows.push(h("ul", {}, got.map(g => h("li", {}, `${FIELD_NAMES[g.field] || g.field}${g.count ? ` (+${g.count})` : ""} from ${g.source}`))));
+    }
+    return rows;
+  };
+  return [
+    h("span", {class: "src", style: `--h:${sourceHue(j.source)}`, tip: own, "aria-label": "Source: " + j.source}, label(j.source)),
+    (j.also_on || []).map(a => httpsUrl(a.url) && h("a", {class: "src", style: `--h:${sourceHue(a.source)}`, href: a.url, target: "_blank", rel: "noopener",
+      tip: `Also on ${a.source}: the same job. Open that listing.`, "aria-label": "Also on " + a.source}, label(a.source))),
+  ];
+}
 const httpsUrl = u => (typeof u === "string" && u.startsWith("https://")) ? u : null;
 const plural = (n, w) => `${n} ${n === 1 ? w : w.endsWith("y") && !/[aeiou]y$/.test(w) ? w.slice(0, -1) + "ies" : w + "s"}`;
 const money = n => n >= 1000 ? "$" + Math.round(n / 1000) + "K" : "$" + n;
@@ -821,6 +862,7 @@ function card(j) {
     salary,
     h("h3", {}, h("a", {href: safeUrl(j.url), target: "_blank", rel: "noopener", class: "joblink"}, j.title)),
     h("div", {class: "company"}, j.company,
+      h("span", {class: "srcs"}, sourceChips(j)),
       j.hq ? h("span", {}, " · HQ " + j.hq) : null,
       j.employees ? h("span", {}, " · " + j.employees.toLocaleString("en-US") + " employees") : null,
       ratingBadge(j.signals)),
@@ -835,7 +877,11 @@ function card(j) {
         j.applied.this_job ? ["✓ Applied to this job", j.applied.status].filter(Boolean).join(" · ")
           : ["Applied", j.applied.when, j.applied.status, j.applied.count > 1 ? `${j.applied.count}×` : ""].filter(Boolean).join(" · ")),
       workplaceChip(j.workplace),
-      (j.also_on || []).map(a => httpsUrl(a.url) && h("a", {class: "chip", href: a.url, target: "_blank", rel: "noopener", tip: "The same posting, found by another source"}, "Also on " + a.source)),
+      (j.same_text || []).length ? h("span", {class: "chip", tip: () => [h("div", {class: "t-head"}, "The same description, word for word, also listed as:"),
+        h("ul", {}, j.same_text.map(o => h("li", {}, [o.title, o.company, o.location].filter(Boolean).join(" · "))))]},
+        `≡ Same text ×${j.same_text.length + 1}`) : null,
+      j.repost_of ? h("span", {class: "chip", tip: `Word-for-word the same description as a job first shown ${j.repost_of.day}:\n${j.repost_of.title} — ${j.repost_of.company}`},
+        `↺ Reposted (first shown ${j.repost_of.day})`) : null,
       locationChip(j.location),
       [j.level, j.posted].filter(Boolean).map(x => h("span", {class: "chip"}, x)),
       j.has_required_section ? null : h("span", {class: "chip warnchip", tip: "No clear required section.\nThe whole posting was checked for your stack (−3)."}, "⚠ no required section")),
@@ -917,6 +963,7 @@ function render(keep = false) {
   const anchor = keep ? scrollAnchor() : null;
   main.replaceChildren();
   JOBS = new Map(d.jobs.map(j => [j.id, j]));
+  setSourceLabels(d.jobs);
   autoLogged(d);
   const title = d.saved ? "Marked jobs · all days" : "Job matches · " + d.day;
   $("title").textContent = title;
@@ -927,7 +974,8 @@ function render(keep = false) {
     $("window").textContent = "Jobs you marked on this browser, from every day";
   } else {
     const windows = [...new Set(d.runs.map(r => win(r.days)))];
-    $("window").textContent = "Built In · remote dev & engineering · " + windows.join(" + ");
+    const sources = [...new Set(d.jobs.map(j => j.source).filter(s => s && s !== "unknown"))].sort();
+    $("window").textContent = [sources.join(", "), windows.join(" + ")].filter(Boolean).join(" · ");
   }
   renderRunDetails(d);
 
@@ -1442,7 +1490,7 @@ function liveBanner() {
   } else if (L.running) {
     cls = "running";
     const step = L.phase === "waiting"
-      ? `Built In asked for a slower pace; waiting ${Math.max(1, Math.round((L.wait_seconds || 60) / 60))} min before retrying`
+      ? `The site asked for a slower pace; waiting ${Math.max(1, Math.round((L.wait_seconds || 60) / 60))} min before retrying`
       : L.phase === "checking" ? `Checking job pages: ${L.done} of ${L.total}`
       : `Reading listing pages: ${L.done} of ${L.total} · ${L.title_matches} title matches so far ` +
         `(cards appear as their pages are checked)`;

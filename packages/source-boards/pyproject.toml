@@ -5,7 +5,7 @@ description = "Job source: company job boards on Greenhouse, Ashby and Lever (pu
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-dependencies = ["rtk-core", "rtk-ats", "rtk-eligibility"]
+dependencies = ["rtk-core", "rtk-ats", "rtk-source-kit"]
 
 [project.entry-points."rtk.plugins"]
 "source.boards" = "rtk_source_boards:Boards"
@@ -13,7 +13,7 @@ dependencies = ["rtk-core", "rtk-ats", "rtk-eligibility"]
 [tool.uv.sources]
 rtk-core = { workspace = true }
 rtk-ats = { workspace = true }
-rtk-eligibility = { workspace = true }
+rtk-source-kit = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

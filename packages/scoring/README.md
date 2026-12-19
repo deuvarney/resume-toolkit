@@ -26,7 +26,7 @@ employer" chip instead, read from your applicant profile.
 | Plugin | What it does |
 |---|---|
 | `scorer.salary` | Points for the top of the salary range (neutral when not listed) |
-| `scorer.skills` | Points per listed top skill that's one of your skills |
+| `scorer.skills` | Points per listed top skill that's one of your skills (from the posting when a job has no skill tags) |
 | `scorer.level` | Points for the title's level (first matching pattern wins) |
 | `scorer.title_bonus` | Extra points for title patterns (all matches add up) |
 | `scorer.industry` | Extra points when the listing's industry tags match a pattern |
@@ -57,6 +57,7 @@ Settings, with their defaults, in `user/toolkit.toml`:
 my_skills = []
 skill_points_each = 6
 skill_points_max = 30
+from_description = true
 ```
 
 #### `scorer.level`
@@ -154,6 +155,7 @@ Settings, with their defaults, in `user/toolkit.toml`:
 [plugins.backend_focus]
 backend_title = '(?i)\b(back[- ]?end|server[- ]side)\b'
 broad_title = '(?i)\b(full[- ]?stack|front[- ]?end|ui|ux|web|mobile|product engineer)\b'
+backend_role_statement = '(?i)\b(?:hiring|looking for|seeking|as)\s+(?:an?\s+)?(?:(?:senior|staff|principal|lead|sr\.?)\s+)*(?:back[- ]?end|server[- ]side)\s+(?:software\s+)?engineers?\b|\ban?\s+back[- ]?end engineer who\b'
 backend_terms = '(?i)\b(back[- ]?end|server[- ]side)\b'
 frontend_terms = '(?i)\b(front[- ]?end|full[- ]?stack|react|vue|angular|svelte|next\.?js|css|html|ui|user interfaces?|web app(lication)?s?|design systems?)\b'
 min_frontend_mentions = 2

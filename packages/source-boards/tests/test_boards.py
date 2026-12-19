@@ -5,7 +5,7 @@ import json
 import pytest
 
 from rtk_core.plugins import PluginError
-from rtk_core.testing import sandbox
+from rtk_core.testing import check_source, sandbox
 from rtk_source_boards import Boards, description_lines, is_us
 
 
@@ -150,3 +150,8 @@ def test_lever_keeps_headings_without_another_request(tmp_path):
     lines, _ = b.details(job)
     assert lines == ["Intro", "## What We Require", "• 5+ years of Go"]
     assert len(b._http.urls) == sent  # the listing already had the posting
+
+
+def test_meets_the_source_contract(boards):
+    boards.ctx.on_error = lambda msg, exc=None: None  # the missing board is reported, not fatal
+    assert [j["id"] for j in check_source(boards, max_details=1)] == ["greenhouse:acme:11", "greenhouse:acme:12"]

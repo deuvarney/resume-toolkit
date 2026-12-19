@@ -1,0 +1,16 @@
+# A job source kept outside the toolkit repo. Load it without installing:
+#   [toolkit]
+#   plugin_dirs = ["~/Projects/rtk-source-example"]      # in user/toolkit.toml
+# then add "example_board" to a profile's sources. Its version is its own (see CHANGELOG.md);
+# the plugin API it targets is `api = 1` in the class.
+[project]
+name = "rtk-source-example"
+version = "0.1.0"
+description = "Template job source for a made-up board; copy it to write your own."
+requires-python = ">=3.11"
+license = "MIT"
+# Only what the toolkit already installs: a plugin folder shares the toolkit's environment.
+dependencies = ["rtk-core", "rtk-source-kit"]
+
+[project.entry-points."rtk.plugins"]
+"source.example_board" = "rtk_source_example:ExampleBoard"

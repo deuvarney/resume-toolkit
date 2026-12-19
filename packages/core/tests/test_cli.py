@@ -12,7 +12,7 @@ from rtk_core.paths import Paths
 from rtk_core.testing import REPO, SAMPLE_CONFIG
 
 V0 = {  # the pre-plugin rules layout (made-up values)
-    "source": {"list_url": "https://builtin.com/jobs/remote?page={page}&daysSinceUpdated={days}", "default_days": 3},
+    "source": {"list_url": "https://jobs.example.com/remote?page={page}&days={days}", "default_days": 3},
     "pacing": {"delay_seconds": [7, 12], "backoff_seconds": [120], "max_requests": 50, "max_pages": 10},
     "titles": {"area_words": ["software"], "role_words": ["engineer"], "exclude_words": ["intern"]},
     "location": {"us_patterns": ["USA"]},
@@ -40,11 +40,11 @@ def test_migrate_v0_maps_every_section():
     new = from_v0(V0)
     assert new["config_version"] == CONFIG_VERSION and new["jobwatch"]["forget_after_days"] == 60
     p = new["plugins"]
-    assert p["builtin"]["default_days"] == 3 and p["builtin"]["max_pages"] == 10
+    assert p["listing"]["default_days"] == 3 and p["listing"]["max_pages"] == 10
     assert p["stack"]["headings"] == {"required": "requir", "other": "nice"}
     assert p["industry"] == {"pattern": "fintech"} and p["applied"]["applied_before_penalty"] == 7
     assert p["title_bonus"] == {"patterns": [["x", 1]]}
-    assert new["profiles"]["default"]["sources"] == ["builtin"]
+    assert new["profiles"]["default"]["sources"] == ["listing"]
 
 
 def test_dump_round_trips_regexes_and_tables():
@@ -57,7 +57,7 @@ def test_cmd_migrate_writes_once(tmp_path, capsys):
     old.write_text(dump(V0, "# ----- CHANGELOG\n# 2026-01-01  Started.\n# " + "-" * 30 + "\n"))
     paths = Paths(home=tmp_path / "home", repo=REPO)
     assert tk.cmd_migrate(paths, old) == 0
-    assert Config.load(paths.config).profile()["sources"] == ["builtin"]
+    assert Config.load(paths.config).profile()["sources"] == ["listing"]
     assert tk.cmd_migrate(paths, old) == 1 and "not overwriting" in capsys.readouterr().out
 
 

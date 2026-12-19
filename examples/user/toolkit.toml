@@ -21,6 +21,12 @@
 
 config_version = 1          # the layout of this file; see VERSIONING.md
 
+[privacy]
+# Words that must never appear in a file git tracks (the privacy test fails if one
+# does), on top of your name, contacts and employers read from CLAUDE.local.md:
+# e.g. the site a private plugin reads, or its package name.
+never_in_tracked = []
+
 [toolkit]
 # Plugins kept outside this repo (e.g. a private package in its own repo): each
 # folder needs a pyproject.toml with [project.entry-points."rtk.plugins"].
@@ -30,6 +36,17 @@ plugin_dirs = []
 [jobwatch]
 profile = "default"         # used when a run doesn't pass --profile
 forget_after_days = 120     # seen job IDs are forgotten after this (keeps seen.json small)
+default_source = "unknown"  # source name for saved jobs from before jobs carried one
+
+[jobwatch.filters]
+# What every source is asked for (docs/writing-a-source.md). A profile overrides
+# these with `filters = {...}`, a source with `filters = {...}` in its
+# [plugins.<name>], and --days / --max-jobs override both for one run.
+days = 1                    # posting window, where the source can filter by age
+workplace = "any"           # "any", "remote" (incl. remote-or-hybrid) or "fully_remote"
+location = "us"             # "us": ask sources for US jobs where they can; "any"
+keywords = []               # search terms, where a source can search ([] = its own default)
+max_jobs = 0                # new jobs opened per source per run (0 = no cap)
 
 # ================================================================== profiles
 # One combination of plugins per profile. `extends` starts from another profile;
@@ -42,6 +59,12 @@ checks = ["title", "us_location", "stack", "eligibility"]
 scorers = ["salary", "skills", "level", "title_bonus", "industry", "remote", "freshness",
            "warnings", "applied", "required_section", "company_signals", "backend_focus"]
 outputs = ["viewer", "report"]
+
+[profiles.feeds]
+extends = "default"
+description = "Public remote-job APIs (Remotive, Remote OK, Himalayas, Jobicy), a few jobs each"
+sources = ["remotive", "remoteok", "himalayas", "jobicy"]
+filters = { workplace = "fully_remote", max_jobs = 10 }
 
 [profiles.plain]
 extends = "default"
@@ -68,6 +91,39 @@ names = { "greenhouse:examplecorp" = "Example Corp", "lever:examplestartup" = "E
 max_requests = 120                  # per run (one per board + one per new job)
 delay_seconds = [1.5, 3.0]          # pause between requests; floor 1 s
 cache_days = 1                      # reuse board responses this long (job lists change daily)
+
+# Public remote-job APIs (one package each: rtk-source-remotive, -remoteok,
+# -himalayas). Each follows its board's terms
+# (`uv run toolkit plugins` shows them); pacing floors can't be lowered here.
+[plugins.remotive]
+categories = ["Software Development"]   # Remotive's category names; [] = all
+max_requests = 2                    # one is enough: the listing has the descriptions
+delay_seconds = [30.0, 40.0]        # floor 30 s (Remotive blocks over ~2 a minute)
+cache_hours = 6                     # floor 6 h (Remotive asks for at most 4 requests a day)
+
+[plugins.remoteok]
+tag = "dev"                         # Remote OK tag to list ("" = every job)
+max_requests = 2
+delay_seconds = [2.0, 4.0]          # floor 1 s (robots.txt crawl delay)
+cache_hours = 3
+
+[plugins.himalayas]
+keywords = ["software engineer"]    # searched when [jobwatch.filters] keywords is empty
+pages_per_keyword = 2               # 20 jobs a page
+sort = "recent"                     # "recent" or "relevant" (relevance puts weeks-old jobs first)
+seniority = []                      # e.g. ["Senior"]; [] = any
+max_requests = 10
+delay_seconds = [3.0, 6.0]          # floor 2 s
+cache_hours = 3
+# filters = { keywords = ["frontend engineer", "full stack engineer"] }   # this source only
+
+[plugins.jobicy]
+industry = "engineering"            # Jobicy's industry slug ("" = all)
+count = 100                         # jobs per request (1-100)
+pages = 1                           # follow the next-page cursor this many times in all
+max_requests = 3
+delay_seconds = [2.0, 4.0]          # floor 2 s
+cache_hours = 2
 
 # ==================================================================== checks
 [plugins.title]
@@ -151,12 +207,13 @@ salary_cap = 300000
 no_salary_points = 12       # neutral when no salary is listed
 
 [plugins.skills]
-# Your skills, matched as whole words in each job's Built In "top skills".
+# Your skills, matched as whole words in each job's listed "top skills".
 my_skills = ["React", "TypeScript", "JavaScript", "Node.js", "Node", "Python", "Django",
              "REST", "APIs", "GraphQL", "HTML", "CSS", "AWS", "Docker", "PostgreSQL",
              "Postgres", "SQL", "Redis", "Jest", "Git", "CI/CD"]
 skill_points_each = 6
 skill_points_max = 30
+from_description = true     # a job with no skill tags (some sources have none): match its description
 
 [plugins.level]
 level_points = [['(?i)\b(staff|principal|distinguished)\b', 15], ['(?i)\b(lead|senior|sr\.?)\b', 10], ['.*', 3]]
@@ -172,9 +229,14 @@ patterns = [['(?i)full[- ]?stack|platform', 5]]
 # mentions = backend_only_penalty; backend title with some frontend, or a
 # neutral title on a posting with min_backend_mentions+ backend and almost no
 # frontend = mainly_backend_penalty; mixed_frontend_mentions+ = a mixed role, 0.
+# A posting that matches backend_role_statement ("we're hiring a Staff Backend
+# Engineer") counts as having a backend title, even under a full-stack title.
+# Lists of tools (labelled lines like "Frontend: React, Tailwind, Radix", and
+# the top-skills tags) add one frontend mention at most, all together.
 [plugins.backend_focus]
 backend_title = '(?i)\b(back[- ]?end|server[- ]side)\b'
 broad_title = '(?i)\b(full[- ]?stack|front[- ]?end|ui|ux|web|mobile|product engineer)\b'
+backend_role_statement = '(?i)\b(?:hiring|looking for|seeking|as)\s+(?:an?\s+)?(?:(?:senior|staff|principal|lead|sr\.?)\s+)*(?:back[- ]?end|server[- ]side)\s+(?:software\s+)?engineers?\b|\ban?\s+back[- ]?end engineer who\b'
 backend_terms = '(?i)\b(back[- ]?end|server[- ]side)\b'
 frontend_terms = '(?i)\b(front[- ]?end|full[- ]?stack|react|vue|angular|svelte|next\.?js|css|html|ui|user interfaces?|web app(lication)?s?|design systems?)\b'
 min_frontend_mentions = 2
