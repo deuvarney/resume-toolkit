@@ -54,7 +54,7 @@ def test_posting_sentences(profile, line, expected):
         ("In-Office or Remote", "Austin, TX, USA", "none"),
     ],
 )
-def test_built_in_workplace_field(profile, workplace, location, expected):
+def test_listing_workplace_field(profile, workplace, location, expected):
     assert verdict(profile, "Great team, interesting work.", workplace, location)[0] == expected
 
 

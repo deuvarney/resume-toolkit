@@ -26,6 +26,11 @@ ALL_SCORERS = [
 ]
 
 
+# The pre-plugin layout read one listing site; its settings move to this source
+# plugin's section. Rename the section and the profile's source to the plugin you use.
+LEGACY_SOURCE = "listing"
+
+
 def from_v0(old):
     """The pre-plugin jobwatch_rules.toml (dict) -> a version 1 config (dict)."""
     rec = old.get("recommend", {})
@@ -36,7 +41,7 @@ def from_v0(old):
     if "applied_before_penalty" in rec:
         applied["applied_before_penalty"] = rec["applied_before_penalty"]
     plugins = {
-        "builtin": {
+        LEGACY_SOURCE: {
             **pick(old.get("source", {}), "list_url", "default_days"),
             **pick(old.get("pacing", {}), "delay_seconds", "backoff_seconds", "max_requests", "max_pages"),
         },
@@ -68,8 +73,8 @@ def from_v0(old):
         "jobwatch": {"profile": "default", "forget_after_days": old.get("dedupe", {}).get("forget_after_days", 120)},
         "profiles": {
             "default": {
-                "description": "Built In; every check and scorer; results page + report",
-                "sources": ["builtin"],
+                "description": "Your listing site; every check and scorer; results page + report",
+                "sources": [LEGACY_SOURCE],
                 "checks": ["title", "us_location", "stack", "eligibility"],
                 "scorers": ALL_SCORERS,
                 "outputs": ["viewer", "report"],

@@ -1,7 +1,8 @@
 """The plugin interfaces (plugin API version 1).
 
 Job watcher plugins
-  Source    finds jobs:            pages() yields listing pages, details() reads one job
+  Source    finds jobs:            pages() yields listing pages, details() reads one job;
+                                   receives the run's Filters (use_filters) before pages()
   Check     decides about a job:   prefilter() on listing data, check() on the description
   Scorer    adds to the 0-100 fit score, and may annotate the job's card
   Output    shows results:         publish() during a run (live), finish() at the end
@@ -100,10 +101,76 @@ class Page:
     jobs: list[Job]  # job dicts with at least JOB_FIELDS; "id" unique across sources
 
 
+WORKPLACES = ("any", "remote", "fully_remote")
+LOCATIONS = ("us", "any")
+
+
+@dataclass
+class Filters:
+    """What a run asks every source for. Set in [jobwatch.filters], overridden by a
+    profile's `filters = {...}` and then by a source's own `filters = {...}` in
+    [plugins.<name>]. A source applies the ones it lists in `handles` at the site
+    (fewer requests); the engine applies `workplace` and `max_jobs` to every source
+    afterwards, and the checks (title, us_location, ...) still decide about each job.
+
+    days       posting window, where the site can filter by age
+    workplace  "any", "remote" (includes remote-or-hybrid) or "fully_remote"
+    location   "us" (ask the site for US jobs where it can) or "any"
+    keywords   what to search for, where the site can search ([] = the site's default)
+    max_jobs   open at most this many new jobs per source per run (0 = no cap)
+    """
+
+    days: int = 1
+    workplace: str = "any"
+    location: str = "us"
+    keywords: list[str] = field(default_factory=list)
+    max_jobs: int = 0
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any] | None, base: "Filters | None" = None) -> "Filters":
+        """`base` with `data` on top; unknown keys and values raise ValueError."""
+        out = dict(vars(base)) if base else dict(vars(cls()))
+        for key, value in (data or {}).items():
+            if key not in out:
+                raise ValueError(f"unknown filter {key!r} (filters: {', '.join(vars(cls()))})")
+            out[key] = value
+        if out["workplace"] not in WORKPLACES:
+            raise ValueError(f"filter workplace = {out['workplace']!r}: use one of {', '.join(WORKPLACES)}")
+        if out["location"] not in LOCATIONS:
+            raise ValueError(f"filter location = {out['location']!r}: use one of {', '.join(LOCATIONS)}")
+        if isinstance(out["keywords"], str):
+            out["keywords"] = [out["keywords"]]
+        for key in ("days", "max_jobs"):
+            if not isinstance(out[key], int) or out[key] < 0:
+                raise ValueError(f"filter {key} = {out[key]!r}: use a whole number, 0 or more")
+        return cls(**out)
+
+    def workplace_ok(self, workplace: str) -> bool:
+        """Whether a job's workplace text ("Remote", "Remote or Hybrid", "Hybrid", ...)
+        passes the workplace filter. Unknown ("") always passes: the site didn't say."""
+        w = (workplace or "").strip().lower()
+        if self.workplace == "any" or not w:
+            return True
+        if self.workplace == "fully_remote":
+            return w == "remote"
+        return "remote" in w
+
+
 class Source(Plugin):
     kind = "source"
     max_pages = 150  # the most pages a run may read; the engine caps --max-pages to it
     default_days = 1
+    # The filters this source applies at the site (a subset of Filters' fields).
+    # The engine applies workplace and max_jobs itself, whatever this says.
+    handles: frozenset[str] = frozenset()
+    # The site's terms this source follows, in a line or two, plus a link
+    # (shown by `toolkit plugins`; see docs/writing-a-source.md).
+    terms = ""
+    filters: Filters = Filters()
+
+    def use_filters(self, filters: Filters) -> None:
+        """Called by the engine before pages(), with this run's filters for this source."""
+        self.filters = filters
 
     def pages(self, days: int, max_pages: int) -> Iterator[Page]:
         """Yield Page objects. Raise RateLimited to stop the run politely."""

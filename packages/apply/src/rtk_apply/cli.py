@@ -1,6 +1,6 @@
 """Read a job's posting and application form from the company's hiring platform.
 
-Two modes. Neither sends any request to Built In.
+Two modes. Neither sends any request to a job listing site.
 
   fetch <url>    One job you picked. Saves posting + form to <home>/jobs/applications/<slug>/,
                  runs the location check on the company's own text, and maps every
@@ -17,7 +17,7 @@ Two modes. Neither sends any request to Built In.
                    uv run ats harvest --companies 60 --per-company 2
                    uv run ats harvest --names "NerdWallet,Samsara,Twilio"
 
-Sources and pacing: see rtk_ats. Never sends a request to Built In.
+Sources and pacing: see rtk_ats. Only the public ATS feeds are contacted.
 """
 
 import argparse

@@ -9,81 +9,42 @@ public feeds (the same JSON the boards' own pages load; no login).
     cache_days = 1                                # reuse responses this long
 
 Each board is one "page" in the run's progress. Job IDs are "<platform>:<board>:<id>",
-so they never collide with Built In's. Boards don't say how old a listing is
+so they never collide with another source's. Boards don't say how old a listing is
 (Greenhouse gives its last update), so the --days window doesn't filter here:
 dedupe means each job is shown once, on the day it first appears.
 """
 
 import datetime as dt
-import html
-import re
 
-from rtk_ats import LISTERS, Budget, Http, get_job, lever_job
+from rtk_ats import LISTERS, get_job, lever_job
 from rtk_core.api import Page, RateLimited, Source
 from rtk_core.plugins import PluginError
 from rtk_core.util import posted_text
-from rtk_eligibility.rules import CODES, STATES
+from rtk_source_kit import Budget, Http, description_lines, workplace
+from rtk_source_kit import is_us as kit_is_us
+
+__all__ = ["Boards", "description_lines", "is_us", "workplace"]
 
 URLS = {
     "greenhouse": "https://boards.greenhouse.io/{board}/jobs/{id}",
     "ashby": "https://jobs.ashbyhq.com/{board}/{id}",
     "lever": "https://jobs.lever.co/{board}/{id}",
 }
-US_WORDS = re.compile(
-    r"(?i)\bUnited States\b|\bUSA?\b|\bU\.S\.|\bAmericas?\b|\bNorth America\b|"
-    r"\bBay Area\b|\bNYC\b|\bNew York City\b|\bWashington,? D\.?C\.?|\bSilicon Valley\b|\bLos Angeles\b"
-)
-OTHER_COUNTRY = re.compile(
-    r"(?i)\b(Canada|Mexico|Brazil|Argentina|Colombia|UK|United Kingdom|England|Ireland|"
-    r"Germany|France|Spain|Portugal|Netherlands|Poland|Romania|India|Singapore|Japan|"
-    r"Australia|Philippines|Israel|EMEA|APAC|LATAM|Europe)\b"
-)
-STATE_NAMES = re.compile(r"\b(" + "|".join(re.escape(s) for s in STATES) + r")\b")
-STATE_CODE = re.compile(r",\s*(" + "|".join(sorted(CODES)) + r")\b")
 
 
 def is_us(location):
-    """Best reading of a board's free-text location: US, or not."""
-    loc = location or ""
-    if US_WORDS.search(loc) or STATE_CODE.search(loc) or STATE_NAMES.search(loc):
-        return True
-    if OTHER_COUNTRY.search(loc):
-        return False
-    return not loc.strip() or bool(re.fullmatch(r"(?i)\W*(remote|anywhere)\W*", loc))
-
-
-def workplace(location, kind=""):
-    """Built In-style workplace from a board's location text or work type, so the
-    eligibility check applies office rules the same way: "Remote", "Hybrid",
-    "In-Office", or "" when the board doesn't say."""
-    text = f"{location} {kind}"
-    if re.search(r"(?i)\bhybrid\b", text):
-        return "Hybrid"
-    if re.search(r"(?i)\bon-?site\b|\bin[- ]office\b|\bin office\b", text):
-        return "In-Office"
-    if re.search(r"(?i)\bremote\b", text):
-        return "Remote"
-    return ""
-
-
-def description_lines(raw):
-    """Posting HTML -> lines with "## " headings and "• " bullets (like Built In's),
-    so the stack check can find the required section."""
-    body = re.sub(r"<li[^>]*>", "\n• ", raw or "", flags=re.I)
-    body = re.sub(r"<(b|strong|h[1-6])[^>]*>", "\n## ", body, flags=re.I)
-    body = re.sub(r"</(b|strong|h[1-6])>", "\n", body, flags=re.I)
-    body = re.sub(r"<(br|p|div|ul|ol)[^>]*>", "\n", body, flags=re.I)
-    lines = []
-    for raw_line in html.unescape(re.sub(r"<[^>]+>", " ", body)).split("\n"):
-        line = " ".join(raw_line.split())
-        if line and line != "##":
-            lines.append(line)
-    return lines
+    """A board's location text: US or not. A company board's "Worldwide" isn't read
+    as US here (company boards often mean "anywhere but the US office")."""
+    return kit_is_us(location, worldwide=False)
 
 
 class Boards(Source):
     name = "boards"
     description = "Company job boards on Greenhouse, Ashby and Lever (public feeds)"
+    terms = (
+        "The public job-board APIs Greenhouse, Ashby and Lever publish for embedding a company's jobs; "
+        "no login; paced (1 s floor), capped and cached."
+    )
     defaults = {"boards": [], "names": {}, "max_requests": 120, "delay_seconds": [1.5, 3.0], "cache_days": 1}
     default_days = 1
 

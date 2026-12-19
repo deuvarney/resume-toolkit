@@ -22,7 +22,8 @@ CONFIG = ROOT / "user" / "toolkit.toml"
 
 def identifying_strings():
     """Strings that identify the user: name, nickname, contact details, employers,
-    form location city, file prefix."""
+    form location city, file prefix, and anything listed in [privacy]
+    never_in_tracked of user/toolkit.toml (e.g. a private plugin's site)."""
     found = set()
     text = LOCAL.read_text()
     m = re.search(r"^- ([^,\n]+), goes by ([^.\n]+)\.", text, re.M)
@@ -50,6 +51,7 @@ def identifying_strings():
         ):
             if len(prefix) >= 2:
                 found.add(prefix)
+        found.update(cfg.get("privacy", {}).get("never_in_tracked", []))
     return {s for s in found if len(s) >= 2}
 
 

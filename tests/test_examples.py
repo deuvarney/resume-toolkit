@@ -94,3 +94,26 @@ def test_init_copies_without_overwriting(tmp_path, capsys):
     assert (home / "toolkit.toml").exists() and (home / "base" / "Resume_Base.txt").exists()
     assert (home / "reference" / "applications.csv").read_text() == "mine\n"
     assert "kept" in capsys.readouterr().out
+
+
+def test_source_template_loads_from_plugin_dirs_and_passes_its_tests(monkeypatch):
+    """examples/source-template is a working plugin: it loads the way a private
+    source does (plugin_dirs / RTK_PLUGIN_DIRS) and its own tests pass."""
+    from rtk_core import plugins
+
+    template = ROOT / "examples" / "source-template"
+    monkeypatch.setenv(plugins.LOCAL_ENV, str(template))
+    plugins.reset()
+    try:
+        cls = plugins.plugin_class("source", "example_board")
+        assert cls.terms and cls.api == 1
+    finally:
+        monkeypatch.delenv(plugins.LOCAL_ENV)
+        plugins.reset()
+    out = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(template / "tests")],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+    )
+    assert out.returncode == 0, out.stdout + out.stderr

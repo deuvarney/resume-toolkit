@@ -1,6 +1,6 @@
 """The job watcher engine. A *profile* (user/toolkit.toml) picks the plugins:
 
-    sources  find jobs          (e.g. builtin, boards)
+    sources  find jobs          (e.g. boards, himalayas)
     checks   decide about them  (title, us_location, stack, eligibility)
     scorers  build the 0-100 fit score and annotate cards
     outputs  show the results   (viewer, report)
@@ -12,6 +12,7 @@ recovery, and the run lock. It never talks to a website itself.
 
 import datetime as dt
 import fcntl
+import hashlib
 import json
 import logging
 import logging.handlers
@@ -22,7 +23,8 @@ import time
 import urllib.error
 from typing import Any
 
-from rtk_core.api import DROP, NON_US, RateLimited, empty_check
+from rtk_core.api import DROP, NON_US, Filters, RateLimited, empty_check
+from rtk_core.config import ConfigError
 from rtk_core.plugins import create
 from rtk_core.util import age_minutes, days_between, load_json, salary_range, skill_list, write_atomic
 
@@ -38,11 +40,13 @@ class Pipeline:
         self.sources = {s.name: s for s in sources}
         self.checks, self.scorers, self.outputs = list(checks), list(scorers), list(outputs)
         self.profile_name, self.jobs_dir = profile_name, jobs_dir
+        # saved jobs from before jobs carried a "source" ([jobwatch] default_source)
+        self.default_source = "unknown"
 
     @classmethod
     def from_profile(cls, ctx, profile):
         make = lambda kind, key: [create(kind, n, ctx) for n in profile.get(key, [])]  # noqa: E731
-        return cls(
+        pipe = cls(
             make("source", "sources"),
             make("check", "checks"),
             make("scorer", "scorers"),
@@ -50,6 +54,20 @@ class Pipeline:
             profile.get("name", "custom"),
             ctx.paths.jobs,
         )
+        if ctx.config is not None:
+            pipe.default_source = ctx.config.section("jobwatch").get("default_source", "unknown")
+            try:
+                pipe.set_filters(lambda src: ctx.config.filters(profile, src.settings))
+            except ValueError as e:
+                raise ConfigError(f"profile {pipe.profile_name!r}: {e}") from None
+        return pipe
+
+    def set_filters(self, filters_for, **override):
+        """Give every source its Filters: filters_for(source) -> Filters, with
+        `override` on top (e.g. days and max_jobs from the command line)."""
+        for src in self.sources.values():
+            base = filters_for(src) if filters_for else Filters()
+            src.use_filters(Filters.from_dict({k: v for k, v in override.items() if v is not None}, base))
 
     def describe(self):
         return " · ".join(
@@ -89,6 +107,10 @@ class Pipeline:
 
     def view(self, j, status, is_new):
         """The fields the results page needs for one job, annotated and scored."""
+        return self.score(self.card(j, status, is_new), j)
+
+    def card(self, j, status, is_new):
+        """One job's card before annotation and scoring (see score())."""
         r = j.get("check", {})
         skills = skill_list(x.strip() for x in (j.get("top_skills") or "").split(",") if x.strip())
         low, high = salary_range(j.get("salary"))
@@ -102,7 +124,7 @@ class Pipeline:
             k: j.get(k, "")
             for k in ("id", "title", "company", "url", "location", "workplace", "level", "salary", "posted")
         }
-        v["source"] = j.get("source", "builtin")
+        v["source"] = j.get("source") or self.default_source
         v["industries"] = j.get("industries", [])
         v["hq"], v["employees"] = j.get("hq", ""), j.get("employees")
         v.update(
@@ -124,7 +146,13 @@ class Pipeline:
             posting=j.get("posting"),
             description=self.posting_text(j),
             applied=None,
+            repost_of=j.get("repost_of"),
         )
+        return v
+
+    def score(self, v, j):
+        """Annotate a card (checks, then scorers) and give it its 0-100 score."""
+        r = j.get("check", {})
         for c in self.checks:
             c.annotate(v, j)
         for s in self.scorers:
@@ -135,7 +163,7 @@ class Pipeline:
             total += pts
             why += reasons
         v["score"], v["score_why"] = max(0, min(100, round(total))), why
-        if status == "rejected":
+        if v["status"] == "rejected":
             v["blockers"] = sorted({h for hs, *_ in r["blockers"] for h in hs})
             v["blocker_line"] = r["blockers"][0][1]
         return v
@@ -144,13 +172,17 @@ class Pipeline:
         runs = state["runs"]
         last_n = runs[-1]["n"] if runs else 0
         fresh = lambda j: len(runs) > 1 and j.get("run") == last_n  # noqa: E731
-        out = (
-            [self.view(j, "less" if j.get("less_preferred") else "match", fresh(j)) for j in state["matches"].values()]
-            + [self.view(j, "rejected", fresh(j)) for j in state["rejected"].values()]
-            + [self.view(j, "non_us", fresh(j)) for j in state["non_us"].values()]
+        pairs = (
+            [(j, "less" if j.get("less_preferred") else "match") for j in state["matches"].values()]
+            + [(j, "rejected") for j in state["rejected"].values()]
+            + [(j, "non_us") for j in state["non_us"].values()]
         )
+        cards = [(self.card(j, status, fresh(j)), j) for j, status in pairs]
+        out = [v for v, _ in cards]
         link_across_sources(out)
-        return out
+        link_same_text(out)
+        combine_linked(out)  # the same job from several sources: each card fills its gaps from the others
+        return [self.score(v, j) for v, j in cards]
 
     def publish(self, label, day, state, live):
         views, url = self.views(state), None
@@ -170,7 +202,7 @@ def _norm(s):
 
 
 def link_across_sources(views):
-    """The same posting found by two sources (e.g. Built In and the company's
+    """The same posting found by two sources (e.g. a job site and the company's
     Greenhouse board) gets an "Also on" link on each card. Linked only when it's
     one card per source for that company + title; never hidden or merged, since
     a company can post the same title as different roles."""
@@ -185,6 +217,73 @@ def link_across_sources(views):
             continue
         for v in group:
             v["also_on"] = [{"source": o["source"], "url": o["url"]} for o in group if o is not v]
+
+
+# Card fields a card may take from the same job found by another source, when it
+# has none of its own. Skills are combined (union) instead.
+FILLABLE = ("salary", "level", "location", "hq", "employees", "industries", "description", "posting")
+
+
+def combine_linked(views):
+    """Cards linked by "Also on" are the same job from different sources. Each one
+    takes what it lacks from the others (salary, level, location, company info,
+    description) and gets the union of their skills, so the score doesn't depend
+    on which source found it. `combined` lists what came from where."""
+    by_url = {v["url"]: v for v in views}
+    for v in views:
+        others = [by_url[a["url"]] for a in v.get("also_on", []) if a["url"] in by_url]
+        if not others:
+            continue
+        got = []
+        for o in others:
+            for key in FILLABLE:
+                if not v.get(key) and o.get(key):
+                    v[key] = o[key]
+                    if key == "salary":
+                        v["salary_low"], v["salary_high"] = o.get("salary_low"), o.get("salary_high")
+                    if key != "posting":
+                        got.append({"field": key, "source": o["source"]})
+            extra = [x for x in o.get("skills", []) if x.lower() not in {y.lower() for y in v["skills"]}]
+            if extra:
+                v["skills"] = v["skills"] + extra
+                got.append({"field": "skills", "source": o["source"], "count": len(extra)})
+        if got:
+            v["combined"] = got
+
+
+def fingerprint(text):
+    """A fingerprint of a posting's text (words only, so "• " vs "- " bullets and
+    spacing don't matter), or None when it's too short to tell postings apart."""
+    words = re.findall(r"[a-z0-9]+", (text or "").lower())
+    if len(words) < 60:
+        return None
+    return hashlib.sha1(" ".join(words).encode()).hexdigest()[:16]
+
+
+def link_same_text(views):
+    """Cards whose saved descriptions are word-for-word the same: a different
+    source gets an "Also on" link (even when the titles differ); the same source
+    gets `same_text`, the other listings with that text (one role posted in
+    several places, or listed twice). Never hidden or merged: dedupe is by job ID."""
+    groups: dict[str, list[dict]] = {}
+    for v in views:
+        fp = fingerprint(v.get("description"))
+        if fp:
+            groups.setdefault(fp, []).append(v)
+    for group in groups.values():
+        if len(group) < 2:
+            continue
+        for v in group:
+            linked = {a["url"] for a in v.get("also_on", [])}
+            others = [o for o in group if o is not v]
+            for o in others:
+                if o["source"] != v["source"] and o["url"] not in linked:
+                    v.setdefault("also_on", []).append({"source": o["source"], "url": o["url"]})
+            same = [o for o in others if o["source"] == v["source"]]
+            if same:
+                v["same_text"] = [
+                    {k: o.get(k, "") for k in ("id", "title", "company", "location", "url", "status")} for o in same
+                ]
 
 
 # ------------------------------------------------------------------------ helpers
@@ -250,6 +349,20 @@ def run_error(run, msg, exc=None):
         log.error(msg)
 
 
+def note_repost(seen, j, lines, day):
+    """Remember each description's fingerprint; a new job ID whose text matches a
+    job first shown on an earlier day gets `repost_of` (it's still shown)."""
+    fp = fingerprint("\n".join(lines))
+    if not fp:
+        return
+    texts = seen.setdefault("texts", {})
+    first = texts.get(fp)
+    if first and first["id"] != j["id"] and first["day"] < day:
+        j["repost_of"] = first
+    elif not first:
+        texts[fp] = {"id": j["id"], "day": day, "title": j["title"], "company": j.get("company", "")}
+
+
 def save_posting(jobs_dir, j, lines, day):
     """Keep the employer's description so it survives the listing coming down."""
     d = jobs_dir / "postings"
@@ -299,11 +412,12 @@ def run(ctx, pipe, days, max_pages, no_open=False, forget_after_days=120):
     day = ctx.today.isoformat()
     day_file, seen_file = jobs_dir / f"{day}.json", jobs_dir / "seen.json"
     if ctx.dry_run:
-        seen: dict[str, Any] = {"ids": {}}
+        seen: dict[str, Any] = {"ids": {}, "texts": {}}
         state = json.loads(json.dumps(EMPTY_STATE))
     else:
         seen = load_json(seen_file, {"ids": {}})
-        seen = {"ids": seen.get("ids", seen)}  # drops the retired title-based "keys"
+        # drops the retired title-based "keys"; "texts" = description fingerprints (reposts)
+        seen = {"ids": seen.get("ids", seen), "texts": seen.get("texts", {})}
         state = load_json(day_file, json.loads(json.dumps(EMPTY_STATE)))
 
     label = "dry-run" if ctx.dry_run else day
@@ -318,6 +432,8 @@ def run(ctx, pipe, days, max_pages, no_open=False, forget_after_days=120):
         "status": "running",
         "listed": 0,
         "pages": 0,
+        "filtered": 0,
+        "held_back": 0,
         "profile": pipe.profile_name,
     }
     state["runs"].append(run_rec)  # recorded up front, so partial saves keep it
@@ -355,6 +471,9 @@ def run(ctx, pipe, days, max_pages, no_open=False, forget_after_days=120):
         run_rec["seconds"] = round(time.monotonic() - started)
         if not ctx.dry_run:
             seen["ids"] = {k: d for k, d in seen["ids"].items() if days_between(d, day) <= forget_after_days}
+            seen["texts"] = {
+                k: t for k, t in seen.get("texts", {}).items() if days_between(t["day"], day) <= forget_after_days
+            }
         save()
         live["running"] = False
         url = publish(run_rec["status"]) or f"{(jobs_dir / 'index.html').as_uri()}#{label}"
@@ -424,6 +543,9 @@ def check_jobs(ctx, pipe, day, state, seen, run, publish, save, days, max_pages)
                 pages += 1
                 for j in page.jobs:
                     j.setdefault("source", name)
+                    if not src.filters.workplace_ok(j.get("workplace", "")):
+                        run["filtered"] += 1  # the run's workplace filter (e.g. fully remote only)
+                        continue
                     verdict = pipe.prefilter(j)
                     if verdict == DROP:
                         continue
@@ -439,7 +561,8 @@ def check_jobs(ctx, pipe, day, state, seen, run, publish, save, days, max_pages)
     run["listed"], run["pages"] = listed, pages
     log.info(f"listing: {pages} pages, {listed} jobs, {len(matched)} title matches")
 
-    to_check = []
+    to_check: list[dict] = []
+    per_source: dict[str, int] = {}
     for j in matched:
         pre = j.pop("_pre", None)
         first = seen["ids"].get(j["id"])
@@ -462,8 +585,16 @@ def check_jobs(ctx, pipe, day, state, seen, run, publish, save, days, max_pages)
             seen["ids"][j["id"]] = day
             log.debug(f"rejected by title ({', '.join(hits)}): {j['title']} — {j['company']}")
         else:
+            src = pipe.sources[j["source"]]
+            n = per_source.get(j["source"], 0)
+            if src.filters.max_jobs and n >= src.filters.max_jobs:
+                run["held_back"] += 1  # over this run's max_jobs: not marked seen, so a later run opens it
+                continue
+            per_source[j["source"]] = n + 1
             to_check.append(j)
 
+    if run["filtered"] or run["held_back"]:
+        log.info(f"filters: {run['filtered']} jobs outside the workplace filter, {run['held_back']} over max_jobs")
     log.info(
         f"{len(to_check)} new US jobs to check; {run['seen_before']} shown on earlier days, "
         f"{run['earlier_today']} already in today's report"
@@ -472,7 +603,7 @@ def check_jobs(ctx, pipe, day, state, seen, run, publish, save, days, max_pages)
     publish("checking", done=0, total=len(to_check))
     bar = Progress("Job pages", len(to_check))
     for n, j in enumerate(to_check):
-        src = pipe.sources[j.get("source", "builtin")]
+        src = pipe.sources[j.get("source") or pipe.default_source]
         try:
             lines, info = src.details(j)
             j.update(info)
@@ -487,6 +618,7 @@ def check_jobs(ctx, pipe, day, state, seen, run, publish, save, days, max_pages)
         if not lines:
             log.warning(f"{j['url']}: empty description (layout change?)")
         pipe.run_checks(j, lines)
+        note_repost(seen, j, lines, day)
         if not ctx.dry_run and lines:
             j["posting"] = save_posting(ctx.paths.jobs, j, lines, day)
         verdict = "rejected" if j["check"]["blockers"] else "matches"

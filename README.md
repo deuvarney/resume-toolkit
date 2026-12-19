@@ -34,7 +34,11 @@ packages/
   core/            rtk-core: plugin API, registry, config + profiles, paths, migrations, `toolkit`
   jobwatch/        rtk-jobwatch: the job watcher engine (`jobwatch`)
   documents/       rtk-documents: the document engine (`resume-render`, `resume-lint`), Markdown copy, resume checker
+  source-kit/      library: building blocks for job sources (polite HTTP, shared job format)
   source-boards/   source: company boards on Greenhouse, Ashby, Lever
+  source-remotive/ source: Remotive (public API)
+  source-remoteok/ source: Remote OK (public API)
+  source-himalayas/ source: Himalayas (public API)
   ats/             library: public job-board feed clients
   checks/          checks: title, US location, required stack
   eligibility/     check: hireable from your home states (`eligibility`)
@@ -45,7 +49,8 @@ packages/
   render-chrome/   renderers: PDF and PNG via headless Chrome
   render-docx/     renderer: Word (.docx)
   apply/           application helper (`ats fetch`, `harvest`, `catalog`)
-examples/          a fictional user's version of every input (copied by `toolkit init`)
+docs/              guides (writing a job source)
+examples/          a fictional user's version of every input (copied by `toolkit init`), source template
 tests/             repo-level tests: baselines on your data, privacy guard, samples
 user/              YOUR data (git-ignored): config, resumes, facts, job results
 ```
@@ -71,6 +76,13 @@ which ones run; `[plugins.<name>]` holds each one's settings.
 
 To add one: make a package under `packages/`, subclass the base for its kind,
 register it, `uv sync`, add it to a profile. `uv run toolkit check` validates it.
+
+**Job sources** have a guide of their own, covering the interface, the shared
+filters (`[jobwatch.filters]`), site terms, pacing, testing with
+`rtk_core.testing.check_source`, and versioning:
+[docs/writing-a-source.md](docs/writing-a-source.md). A copyable working
+template is in [examples/source-template/](examples/source-template/); it loads
+from outside the repo through `[toolkit] plugin_dirs`.
 
 ## Everyday commands
 

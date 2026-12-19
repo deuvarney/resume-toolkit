@@ -26,6 +26,10 @@ members = [
     "rtk-scoring",
     "rtk-signals",
     "rtk-source-boards",
+    "rtk-source-himalayas",
+    "rtk-source-kit",
+    "rtk-source-remoteok",
+    "rtk-source-remotive",
 ]
 
 [[package]]
@@ -675,6 +679,10 @@ dependencies = [
     { name = "rtk-scoring" },
     { name = "rtk-signals" },
     { name = "rtk-source-boards" },
+    { name = "rtk-source-himalayas" },
+    { name = "rtk-source-kit" },
+    { name = "rtk-source-remoteok" },
+    { name = "rtk-source-remotive" },
 ]
 
 [package.dev-dependencies]
@@ -701,6 +709,10 @@ requires-dist = [
     { name = "rtk-scoring", editable = "packages/scoring" },
     { name = "rtk-signals", editable = "packages/signals" },
     { name = "rtk-source-boards", editable = "packages/source-boards" },
+    { name = "rtk-source-himalayas", editable = "packages/source-himalayas" },
+    { name = "rtk-source-kit", editable = "packages/source-kit" },
+    { name = "rtk-source-remoteok", editable = "packages/source-remoteok" },
+    { name = "rtk-source-remotive", editable = "packages/source-remotive" },
 ]
 
 [package.metadata.requires-dev]
@@ -902,6 +914,38 @@ source = { editable = "packages/source-boards" }
 dependencies = [
     { name = "rtk-ats" },
     { name = "rtk-core" },
+    { name = "rtk-source-kit" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "rtk-ats", editable = "packages/ats" },
+    { name = "rtk-core", editable = "packages/core" },
+    { name = "rtk-source-kit", editable = "packages/source-kit" },
+]
+
+[[package]]
+name = "rtk-source-himalayas"
+version = "0.0.1"
+source = { editable = "packages/source-himalayas" }
+dependencies = [
+    { name = "rtk-core" },
+    { name = "rtk-source-kit" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "rtk-core", editable = "packages/core" },
+    { name = "rtk-source-kit", editable = "packages/source-kit" },
+]
+
+[[package]]
+name = "rtk-source-kit"
+version = "0.0.1"
+source = { editable = "packages/source-kit" }
+dependencies = [
+    { name = "rtk-ats" },
+    { name = "rtk-core" },
     { name = "rtk-eligibility" },
 ]
 
@@ -910,6 +954,36 @@ requires-dist = [
     { name = "rtk-ats", editable = "packages/ats" },
     { name = "rtk-core", editable = "packages/core" },
     { name = "rtk-eligibility", editable = "packages/eligibility" },
+]
+
+[[package]]
+name = "rtk-source-remoteok"
+version = "0.0.1"
+source = { editable = "packages/source-remoteok" }
+dependencies = [
+    { name = "rtk-core" },
+    { name = "rtk-source-kit" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "rtk-core", editable = "packages/core" },
+    { name = "rtk-source-kit", editable = "packages/source-kit" },
+]
+
+[[package]]
+name = "rtk-source-remotive"
+version = "0.0.1"
+source = { editable = "packages/source-remotive" }
+dependencies = [
+    { name = "rtk-core" },
+    { name = "rtk-source-kit" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "rtk-core", editable = "packages/core" },
+    { name = "rtk-source-kit", editable = "packages/source-kit" },
 ]
 
 [[package]]

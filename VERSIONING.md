@@ -41,6 +41,20 @@ clear message, instead of failing halfway through a run.
   signature or what a method must return. Bump `PLUGIN_API`, and keep the old
   number in `SUPPORTED_PLUGIN_APIS` for one release with a shim if that's practical.
 
+### Plugins kept outside this repo
+
+A plugin loaded through `plugin_dirs` (a private job source, say) has its own
+package version and changelog, independent of the toolkit's lockstep version.
+It declares `api = N`; `uv run toolkit plugins` shows its version and API next to
+the built-in ones. Its changelog notes which plugin API and toolkit version it
+was tested with. For sources, a change in the shape of job IDs is worth a
+changelog line: already-seen jobs would look new. Guide:
+[docs/writing-a-source.md](docs/writing-a-source.md).
+
+Recent additions that kept plugin API 1: `Source.handles`, `Source.terms`,
+`Source.use_filters()` / `Source.filters` (the shared `Filters`), the job field
+`repost_of`, and the card field `same_text`.
+
 ## Config version: migrations, never silent breakage
 
 `user/toolkit.toml` starts with `config_version`. If the layout changes (a
@@ -60,7 +74,7 @@ into version 1 (that's how `user/toolkit.toml` was made).
 Day results (`jobs/YYYY-MM-DD.json`), `seen.json`, saved postings and the page
 data aren't versioned yet: their layout hasn't changed incompatibly. Old day
 files still load (missing fields have defaults, e.g. a job without `source` is
-from the original `builtin` source). Before the first incompatible change, add a `schema` number to
+from `[jobwatch] default_source`). Before the first incompatible change, add a `schema` number to
 the day file and a loader step for older ones, the same way as the config.
 
 ## Python

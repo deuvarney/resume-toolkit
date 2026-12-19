@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from rtk_core.api import Output, Page, RateLimited, Source
+from rtk_core.api import Filters, Output, Page, RateLimited, Source
 from rtk_core.plugins import create
 from rtk_core.testing import sandbox
 from rtk_jobwatch import cli
@@ -210,6 +210,83 @@ def test_cross_source_link(ctx):
     assert views["b:1"]["also_on"] == [{"source": "fake", "url": "https://example.com/job/1000"}]
     assert views["1000"]["also_on"][0]["source"] == "other"
     assert "also_on" not in views["1001"]
+
+
+def test_linked_cards_fill_each_others_gaps(ctx):
+    # the same job on another source, with no salary or top skills of its own
+    bare = dict(fake_jobs()[0], id="b:1", url="https://boards.example/1", salary="", top_skills="", level="")
+    a, b = FakeSource(ctx, fake_jobs()[:1], name="fake"), FakeSource(ctx, [bare], name="other")
+    run(ctx, pipeline(ctx, a, b), 1, 5, no_open=True)
+    views = {v["id"]: v for v in page_data(ctx, ctx.today.isoformat())["jobs"]}
+    got = views["b:1"]
+    assert got["salary"] == "150K-190K Annually" and got["salary_low"] == 150000 and got["level"] == "Senior level"
+    assert set(got["skills"]) >= {"TypeScript", "React"}
+    assert {"field": "salary", "source": "fake"} in got["combined"]
+    assert views["b:1"]["score"] == views["1000"]["score"]  # same job, same score, whichever source found it
+    assert "combined" not in views["1000"]  # it had everything already
+
+
+def test_workplace_filter_and_max_jobs(ctx):
+    jobs = fake_jobs()[:2] + [dict(fake_jobs()[0], id="1010", workplace="Hybrid", url="https://example.com/job/1010")]
+    src = FakeSource(ctx, jobs)
+    pipe = pipeline(ctx, src)
+    pipe.set_filters(None, workplace="fully_remote", max_jobs=1)
+    run(ctx, pipe, 1, 5, no_open=True)
+    s = state_of(ctx)
+    assert list(s["matches"]) == ["1000"] and len(src.fetched) == 1
+    assert (s["runs"][-1]["filtered"], s["runs"][-1]["held_back"]) == (1, 1)
+    run(ctx, pipe, 1, 5, no_open=True)  # the held-back job wasn't marked seen: a later run opens it
+    assert sorted(state_of(ctx)["matches"]) == ["1000", "1001"]
+
+
+def test_filters_merge_and_validate(ctx):
+    base = Filters.from_dict({"workplace": "remote", "max_jobs": 5})
+    assert Filters.from_dict({"max_jobs": 2}, base) == Filters(workplace="remote", max_jobs=2)
+    assert Filters(workplace="fully_remote").workplace_ok("Remote")
+    assert not Filters(workplace="fully_remote").workplace_ok("Remote or Hybrid")
+    remote = Filters(workplace="remote")
+    assert remote.workplace_ok("In-Office or Remote") and remote.workplace_ok("")
+    for bad in ({"workplace": "mars"}, {"colour": "red"}, {"max_jobs": -1}):
+        with pytest.raises(ValueError):
+            Filters.from_dict(bad)
+
+
+LONG = "## About the role\n" + " ".join(f"word{i}" for i in range(80))
+
+
+class TextSource(FakeSource):
+    """Every job gets a long description: the same one unless `texts` says otherwise."""
+
+    def __init__(self, ctx, jobs, texts=None, name="fake"):
+        self.texts = texts or {}
+        super().__init__(ctx, jobs, name=name)
+
+    def details(self, job):
+        self.fetched.append(job["url"])
+        return self.texts.get(job["id"], LONG).split("\n") + GOOD, {}
+
+
+def test_same_text_is_flagged_not_hidden(ctx):
+    a = fake_jobs()[:2]  # two listings, word-for-word the same description
+    other = [dict(fake_jobs()[0], id="b:9", title="Software Engineer III", url="https://boards.example/9")]
+    run(ctx, pipeline(ctx, TextSource(ctx, a), TextSource(ctx, other, name="other")), 1, 5, no_open=True)
+    views = {v["id"]: v for v in page_data(ctx, ctx.today.isoformat())["jobs"]}
+    assert [o["id"] for o in views["1000"]["same_text"]] == ["1001"]
+    assert [o["id"] for o in views["1001"]["same_text"]] == ["1000"]
+    # another source with the same text is linked even though the title differs
+    assert {"source": "other", "url": "https://boards.example/9"} in views["1000"]["also_on"]
+    assert views["b:9"]["also_on"] and "same_text" not in views["b:9"]
+
+
+def test_repost_on_a_later_day_is_flagged(ctx):
+    import datetime as dt
+
+    run(ctx, pipeline(ctx, TextSource(ctx, fake_jobs()[:1])), 1, 5, no_open=True)
+    ctx.today = ctx.today + dt.timedelta(days=1)
+    again = [dict(fake_jobs()[0], id="2000", url="https://example.com/job/2000")]
+    run(ctx, pipeline(ctx, TextSource(ctx, again)), 1, 5, no_open=True)
+    j = state_of(ctx)["matches"]["2000"]
+    assert j["repost_of"]["id"] == "1000" and j["repost_of"]["day"] < ctx.today.isoformat()
 
 
 def test_cli_startup_line_and_rebuild(ctx, capsys):
