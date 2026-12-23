@@ -144,6 +144,17 @@ def test_applied_scoring_spares_current_employer(applied, tmp_path):
     assert applied.score(v, {})[0] == -10
 
 
+def test_applied_before_only_counts_recent_applications(applied):
+    v = view()
+    applied.annotate(v, {"company": "Globex"})  # applied 90 days ago
+    assert applied.score(v, {})[0] == -10  # 0 = any age (the default)
+    applied.settings["applied_before_months"] = 6
+    assert applied.score(v, {})[0] == -10
+    applied.settings["applied_before_months"] = 2
+    got = applied.score(v, {})
+    assert got[0] == 0 and "over 2 months ago" in got[1][0]
+
+
 def test_current_employer_comes_from_profile(applied):
     assert applied.settings["current_employer"] == "Initech"
 
@@ -154,7 +165,19 @@ def test_current_employer_comes_from_profile(applied):
         ("Senior Backend Engineer", "Build APIs and services in Go. Own our backend.", [], -6),  # backend only
         ("Backend Engineer", "APIs in Python; some React and a little CSS for internal tools.", [], -3),
         ("Senior Backend Engineer", "React, Vue, CSS, HTML, front-end and UI work on our web app.", [], 0),  # mixed
-        ("Full Stack Engineer (Backend leaning)", "Backend APIs.", [], 0),  # the title promises more
+        ("Full Stack Engineer (Backend leaning)", "Backend APIs.", [], -3),  # says it leans backend
+        ("Senior Full Stack Engineer (Back End)", "React, Vue, CSS, HTML, front-end and UI work.", [], -3),
+        ("Full Stack Engineer", "This is a backend-focused full-stack role. React, CSS, HTML, UI.", [], -3),
+        ("Full Stack Engineer", "Our backend and frontend teams; React, CSS, HTML, UI.", [], 0),  # no lean
+        ("Frontend Engineer", "Squads include backend focused engineers. React, CSS, HTML, UI.", [], 0),  # a team
+        (
+            "Full Stack Engineer",
+            "Tests with xUnit (back end) and Jasmine (front end). React, CSS, UI.",
+            [],
+            0,
+        ),  # a tool
+        ("Senior Software Engineer", "A full-stack (80/20 backend-leaning) role. React, CSS, HTML, UI.", [], -3),
+        ("Software Engineer (Backend)", "Build APIs and services in Go.", [], -6),  # lean never softens
         ("Software Engineer", "Our backend team builds backend services. Server-side Java.", [], -3),
         ("Software Engineer", "Backend services with a React frontend and a design system.", ["React"], 0),
         ("Senior Backend Engineer", "", [], -3),  # no saved posting: the title alone, the smaller penalty

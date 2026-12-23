@@ -190,6 +190,14 @@ class BackendFocus(Scorer):
         "backend_terms": r"(?i)\b(back[- ]?end|server[- ]side)\b",
         "frontend_terms": r"(?i)\b(front[- ]?end|full[- ]?stack|react|vue|angular|svelte|next\.?js|css|html|ui|"
         r"user interfaces?|web app(lication)?s?|design systems?)\b",
+        # the title or the posting says the role leans backend: mainly backend, however much
+        # frontend it mentions. Title: "Full Stack Engineer (Back End)", "(Backend leaning)"
+        "backend_lean_title": r"(?i)\((?:back[- ]?end|server[- ]side)\b[^)]*\)"
+        r"|\bback[- ]?end[- ](?:focused|heavy|leaning|oriented)\b",
+        # posting: the phrase has to describe the role ("a backend-focused engineer", "a
+        # backend-leaning full-stack role", "80/20 backend"), not a team or a tool
+        "backend_lean_posting": r"(?i)\bback[- ]?end[- ](?:focused|heavy|leaning|oriented)\s+(?:full[- ]?stack\s+)?"
+        r"(?:role|position|engineer|developer|individual contributor)\b|\b\d{2}/\d{2},?\s+back[- ]?end\b",
         "min_frontend_mentions": 2,  # fewer than this = no real frontend work in the posting
         "mixed_frontend_mentions": 6,  # this many or more = a mixed role, whatever the title says
         "min_backend_mentions": 3,  # a neutral title needs this many backend mentions to count
@@ -202,6 +210,10 @@ class BackendFocus(Scorer):
         self.title_rx, self.broad_rx = re.compile(s["backend_title"]), re.compile(s["broad_title"])
         self.be_rx, self.fe_rx = re.compile(s["backend_terms"]), re.compile(s["frontend_terms"])
         self.statement_rx = re.compile(s["backend_role_statement"])
+        self.lean_title_rx, self.lean_posting_rx = (
+            re.compile(s["backend_lean_title"]),
+            re.compile(s["backend_lean_posting"]),
+        )
 
     def mentions(self, view):
         """Backend and frontend mentions. Lists of tools (labelled lines like "Frontend: React,
@@ -222,6 +234,15 @@ class BackendFocus(Scorer):
     def score(self, view, job):
         s, title = self.settings, view.get("title") or ""
         statement = self.statement_rx.search(view.get("description") or "")
+        pts, why = self._shape(view, title, statement)
+        lean = self.lean_title_rx.search(title) or self.lean_posting_rx.search(view.get("description") or "")
+        if lean and pts > -s["mainly_backend_penalty"]:  # never softens a backend-only penalty
+            p = s["mainly_backend_penalty"]
+            return -p, [f"−{p} role leans backend (“{lean.group(0)}”)"]
+        return pts, why
+
+    def _shape(self, view, title, statement):
+        s = self.settings
         if self.broad_rx.search(title) and not statement:
             return 0, []
         be, fe = self.mentions(view)
