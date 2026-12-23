@@ -231,12 +231,19 @@ patterns = [['(?i)full[- ]?stack|platform', 5]]
 # frontend = mainly_backend_penalty; mixed_frontend_mentions+ = a mixed role, 0.
 # A posting that matches backend_role_statement ("we're hiring a Staff Backend
 # Engineer") counts as having a backend title, even under a full-stack title.
+# A title that says the role leans backend (backend_lean_title: "Full Stack
+# Engineer (Back End)") or a posting that says so about the role itself
+# (backend_lean_posting: "a backend-focused full-stack role", "80/20 backend")
+# gets mainly_backend_penalty, however much frontend it mentions. It never
+# softens a bigger penalty.
 # Lists of tools (labelled lines like "Frontend: React, Tailwind, Radix", and
 # the top-skills tags) add one frontend mention at most, all together.
 [plugins.backend_focus]
 backend_title = '(?i)\b(back[- ]?end|server[- ]side)\b'
 broad_title = '(?i)\b(full[- ]?stack|front[- ]?end|ui|ux|web|mobile|product engineer)\b'
 backend_role_statement = '(?i)\b(?:hiring|looking for|seeking|as)\s+(?:an?\s+)?(?:(?:senior|staff|principal|lead|sr\.?)\s+)*(?:back[- ]?end|server[- ]side)\s+(?:software\s+)?engineers?\b|\ban?\s+back[- ]?end engineer who\b'
+backend_lean_title = '(?i)\((?:back[- ]?end|server[- ]side)\b[^)]*\)|\bback[- ]?end[- ](?:focused|heavy|leaning|oriented)\b'
+backend_lean_posting = '(?i)\bback[- ]?end[- ](?:focused|heavy|leaning|oriented)\s+(?:full[- ]?stack\s+)?(?:role|position|engineer|developer|individual contributor)\b|\b\d{2}/\d{2},?\s+back[- ]?end\b'
 backend_terms = '(?i)\b(back[- ]?end|server[- ]side)\b'
 frontend_terms = '(?i)\b(front[- ]?end|full[- ]?stack|react|vue|angular|svelte|next\.?js|css|html|ui|user interfaces?|web app(lication)?s?|design systems?)\b'
 min_frontend_mentions = 2
@@ -272,6 +279,7 @@ dirs = []                                # folders of past applications (optiona
 file_prefix = ""                         # <prefix>Resume_<Company> files in those folders count
 profile = "reference/applicant-profile.toml"   # [work] current_employer gets a "Current employer" chip
 applied_before_penalty = 10
+applied_before_months = 0                # only applications this recent count; older ones show but cost nothing (0 = any age)
 stale_pending_days = 30                  # "Pending" older than this shows as stale_pending_label
 stale_pending_statuses = ["Pending", "Recruiter contact"]
 stale_pending_label = "Not followed up"

@@ -136,6 +136,7 @@ stale_pending_label = 'Not followed up'
 stale_interview_days = 28
 stale_interview_label = 'Interviews ended'
 applied_before_penalty = 10
+applied_before_months = 0
 ```
 
 #### `scorer.required_section`
@@ -158,6 +159,8 @@ broad_title = '(?i)\b(full[- ]?stack|front[- ]?end|ui|ux|web|mobile|product engi
 backend_role_statement = '(?i)\b(?:hiring|looking for|seeking|as)\s+(?:an?\s+)?(?:(?:senior|staff|principal|lead|sr\.?)\s+)*(?:back[- ]?end|server[- ]side)\s+(?:software\s+)?engineers?\b|\ban?\s+back[- ]?end engineer who\b'
 backend_terms = '(?i)\b(back[- ]?end|server[- ]side)\b'
 frontend_terms = '(?i)\b(front[- ]?end|full[- ]?stack|react|vue|angular|svelte|next\.?js|css|html|ui|user interfaces?|web app(lication)?s?|design systems?)\b'
+backend_lean_title = '(?i)\((?:back[- ]?end|server[- ]side)\b[^)]*\)|\bback[- ]?end[- ](?:focused|heavy|leaning|oriented)\b'
+backend_lean_posting = '(?i)\bback[- ]?end[- ](?:focused|heavy|leaning|oriented)\s+(?:full[- ]?stack\s+)?(?:role|position|engineer|developer|individual contributor)\b|\b\d{2}/\d{2},?\s+back[- ]?end\b'
 min_frontend_mentions = 2
 mixed_frontend_mentions = 6
 min_backend_mentions = 3
