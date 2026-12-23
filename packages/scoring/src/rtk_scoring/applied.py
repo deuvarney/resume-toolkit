@@ -6,6 +6,7 @@ dirs = ["~/Documents/Applications"]     # folders of past applications (optional
 file_prefix = ""                        # <prefix>Resume_<Company> files count too
 profile = "reference/applicant-profile.toml"  # [work] current_employer, if not set here
 applied_before_penalty = 10
+applied_before_months = 0                # only applications this recent count (0 = any age)
 ...                                     # staleness labels: see examples/user/toolkit.toml
 """
 
@@ -53,6 +54,8 @@ class Applied(Scorer):
         "stale_interview_days": 28,
         "stale_interview_label": "Interviews ended",
         "applied_before_penalty": 10,
+        # only applications this recent count against a job (0 = any age)
+        "applied_before_months": 0,
     }
 
     def setup(self):
@@ -186,6 +189,7 @@ class Applied(Scorer):
                     "current": current,
                     "name": e["name"],
                     "when": e["when"].strftime("%b %Y") if e["when"] else "",
+                    "last": e["when"].isoformat() if e["when"] else "",
                     "status": latest.get("status", ""),
                     "role": latest.get("role", ""),
                     "count": len(apps),
@@ -207,6 +211,12 @@ class Applied(Scorer):
     def score(self, view, job):
         a = view.get("applied")
         if a and not a.get("current"):
-            p = self.settings["applied_before_penalty"]
-            return -p, [f"−{p} applied before ({a['when']}{', ' + a['status'] if a['status'] else ''})"]
+            s = self.settings
+            months, status = s["applied_before_months"], f", {a['status']}" if a["status"] else ""
+            if months and a.get("last"):
+                age = (dt.date.today() - dt.date.fromisoformat(a["last"])).days
+                if age > months * 365.25 / 12:
+                    return 0, [f"+0 applied before ({a['when']}{status}; over {months} months ago)"]
+            p = s["applied_before_penalty"]
+            return -p, [f"−{p} applied before ({a['when']}{status})"]
         return 0, []
