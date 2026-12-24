@@ -163,6 +163,14 @@ def test_posted_text_round_trips_through_age():
 
 
 # ---------------------------------------------------------------- local plugin folders
+def test_package_tests_start_without_local_plugins(tmp_path):
+    from rtk_core import plugins
+    from rtk_core.paths import Paths
+
+    assert plugins.local_dirs() == []
+    assert Paths().home == tmp_path
+
+
 def test_local_plugin_folder(tmp_path, monkeypatch):
     from rtk_core import plugins
 
