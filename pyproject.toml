@@ -31,6 +31,7 @@ exclude-newer = "2026-12-02T00:00:00Z"
 
 [tool.uv.workspace]
 members = ["packages/*"]
+exclude = ["packages/conftest.py"]
 
 [tool.uv.sources]
 rtk-core = { workspace = true }
