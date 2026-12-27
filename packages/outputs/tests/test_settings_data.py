@@ -37,6 +37,32 @@ def test_the_frontend_template_resolves_as_a_profile(tmp_path):
     assert ctx.config.profile("frontend")["plugins"] == FRONTEND_TEMPLATE["body"]["plugins"]
 
 
+def test_every_template_is_a_valid_profile_body(tmp_path):
+    import re
+
+    from rtk_outputs.settings_data import TEMPLATES
+
+    assert list(TEMPLATES)[:2] == ["blank", "frontend"]
+    assert {"fullstack", "backend", "platform", "data", "mobile"} <= set(TEMPLATES)
+    ctx = sandbox(tmp_path)
+    for key, t in TEMPLATES.items():
+        assert t["label"] and t["help"], key
+        assert "my_skills" not in (t["body"]["plugins"].get("skills") or {}), key  # never your skills
+        for rx, pts in (t["body"]["plugins"].get("title_bonus") or {}).get("patterns", []):
+            re.compile(rx)
+            assert isinstance(pts, int)
+        data = json.loads(json.dumps(ctx.config.data))
+        data["profiles"]["t"] = {"extends": "default", **t["body"]}
+        cfg = Config(data, ctx.config.path)
+        cfg.for_profile(cfg.profile("t"))  # resolves
+    assert TEMPLATES["blank"]["body"]["plugins"] == {}
+    assert TEMPLATES["backend"]["body"]["plugins"]["backend_focus"] == {
+        "backend_only_penalty": 0,
+        "mainly_backend_penalty": 0,
+    }
+    assert "#17" in TEMPLATES["backend"]["help"]
+
+
 def test_skills_index_keeps_days_that_exist_and_ignores_dry_runs(tmp_path):
     path = tmp_path / "skills.json"
     cards = [

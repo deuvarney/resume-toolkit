@@ -47,6 +47,17 @@ def test_declared_specs_win_and_the_rest_are_inferred():
     assert not s["ratio"]["declared"]
 
 
+def test_a_declared_type_drops_the_advanced_flag_inferred_from_a_bare_default():
+    class Lists(Scorer):
+        name = "lists"
+        defaults = {"names": [], "kept": [], "raw": []}
+        settings_schema = {"names": {"type": "list[str]"}, "kept": {"type": "list[str]", "advanced": True}}
+
+    s = settings_schema(Lists)
+    assert not s["names"].get("advanced")  # [] inferred "list" (advanced); declared list[str] decides
+    assert s["kept"]["advanced"] and s["raw"]["advanced"]  # said so, or nothing declared
+
+
 def test_infer():
     assert (infer(1), infer(1.0), infer(False), infer([1.5, 2]), infer({}), infer(None)) == (
         "int",

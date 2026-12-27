@@ -10,7 +10,7 @@
       "profiles": {name: {"own": {...},          # [profiles.<name>] as written
                           "chain": [name, parent, ...],
                           "sources": [...], "checks": [...], "scorers": [...]}},
-      "templates": {"frontend": {"label", "help", "body"}},
+      "templates": {key: {"label", "help", "body"}},  # blank, frontend, fullstack, backend, ...
       "skills": [[skill, cards], ...],           # skill names seen on saved cards
     }
 
@@ -27,8 +27,18 @@ from rtk_core.plugins import PluginError, available, plugin_class
 from rtk_core.schema import settings_schema
 from rtk_core.util import write_atomic
 
-# A starting point the page can copy into a new profile: frontend and full-stack roles
-# first. It stores only what differs from the profile it extends.
+# Starting points the page can copy into a new profile. Each stores only what differs
+# from the profile it extends, and none of them touches your skills. `backend_focus` can
+# only take points off mainly-backend roles (two-way focus preferences are #17), so the
+# templates that don't lean frontend set its penalties to 0 and favour their own titles
+# with `title_bonus` instead.
+NO_BACKEND_PENALTY = {"backend_only_penalty": 0, "mainly_backend_penalty": 0}
+
+
+def _bonus(pattern, points=5):
+    return {"patterns": [[pattern, points]]}
+
+
 FRONTEND_TEMPLATE = {
     "label": "Frontend-leaning",
     "help": "Frontend and full-stack roles first: a title bonus for them, points off backend-only "
@@ -36,7 +46,7 @@ FRONTEND_TEMPLATE = {
     "body": {
         "description": "Frontend-leaning: frontend and full-stack roles first",
         "plugins": {
-            "title_bonus": {"patterns": [[r"(?i)(?:front[- ]?end|full[- ]?stack|\bUI\b)(?!.*\bback[- ]?end\b)", 5]]},
+            "title_bonus": _bonus(r"(?i)(?:front[- ]?end|full[- ]?stack|\bUI\b)(?!.*\bback[- ]?end\b)"),
             "backend_focus": {"backend_only_penalty": 12, "mainly_backend_penalty": 6},
             "skills": {
                 "common_skills": ["Git", "Docker", "CI/CD", "REST", "APIs", "SQL"],
@@ -45,7 +55,66 @@ FRONTEND_TEMPLATE = {
         },
     },
 }
-TEMPLATES = {"frontend": FRONTEND_TEMPLATE}
+TEMPLATES = {
+    "blank": {
+        "label": "Blank",
+        "help": "Inherits everything from the profile it extends. Change what you want after.",
+        "body": {"description": "", "plugins": {}},
+    },
+    "frontend": FRONTEND_TEMPLATE,
+    "fullstack": {
+        "label": "Full-stack balanced",
+        "help": "Full-stack titles get a small bonus; no points off backend-heavy roles, so frontend "
+        "and backend work score the same.",
+        "body": {
+            "description": "Full-stack balanced: frontend and backend work score the same",
+            "plugins": {"title_bonus": _bonus(r"(?i)\bfull[- ]?stack\b"), "backend_focus": NO_BACKEND_PENALTY},
+        },
+    },
+    "backend": {
+        "label": "Backend-leaning",
+        "help": "Backend and server-side titles get a bonus, and the backend deduction is off (0). "
+        "There's no setting yet that takes points off frontend roles: two-way focus preferences are "
+        "planned (#17).",
+        "body": {
+            "description": "Backend-leaning: backend and server-side roles first",
+            "plugins": {
+                "title_bonus": _bonus(r"(?i)\b(?:back[- ]?end|server[- ]side|api)\b"),
+                "backend_focus": NO_BACKEND_PENALTY,
+            },
+        },
+    },
+    "platform": {
+        "label": "Platform / DevOps",
+        "help": "Platform, infrastructure, DevOps and SRE titles get a bonus; the backend deduction is off.",
+        "body": {
+            "description": "Platform / DevOps: platform, infrastructure and reliability roles first",
+            "plugins": {
+                "title_bonus": _bonus(r"(?i)\b(?:platform|infrastructure|devops|site reliability|sre|cloud)\b"),
+                "backend_focus": NO_BACKEND_PENALTY,
+            },
+        },
+    },
+    "data": {
+        "label": "Data / ML",
+        "help": "Data, analytics and machine-learning titles get a bonus; the backend deduction is off.",
+        "body": {
+            "description": "Data / ML: data, analytics and machine-learning roles first",
+            "plugins": {
+                "title_bonus": _bonus(r"(?i)\b(?:data|analytics|machine learning|ml|ai)\b"),
+                "backend_focus": NO_BACKEND_PENALTY,
+            },
+        },
+    },
+    "mobile": {
+        "label": "Mobile",
+        "help": "Mobile, iOS and Android titles get a bonus; the backend deduction is left as inherited.",
+        "body": {
+            "description": "Mobile: iOS, Android and cross-platform roles first",
+            "plugins": {"title_bonus": _bonus(r"(?i)\b(?:mobile|ios|android|react native|flutter)\b")},
+        },
+    },
+}
 MAX_SKILLS = 400
 
 
