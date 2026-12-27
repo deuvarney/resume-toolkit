@@ -61,3 +61,47 @@ def test_a_link_past_an_old_header_is_kept():
     res = tidy(rows, COLS)
     assert res.rows[0]["url"] == "https://example.com/job/7"
     assert any("moved into `url`" in f for f in res.fixes) and not res.warnings
+
+
+def test_optional_columns_are_checked_but_never_added():
+    res = tidy([row()], COLS + ["url"])
+    assert "follow_up" not in res.columns and "stages" not in res.columns
+    assert not [w for w in res.warnings if "stages" in w or "follow_up" in w]
+
+    cols = COLS + ["url", "follow_up", "stages"]
+    rows = [
+        {
+            **row(),
+            "url": "",
+            "follow_up": "01/20/2026",
+            "stages": "screen:2026-01-05; technical:2026-01-12:pair, take-home",
+        },
+        {**row(company="Globex"), "url": "", "follow_up": "soon", "stages": "phone:2026-01-05; onsite:Jan 9; oops"},
+    ]
+    res = tidy(rows, cols)
+    assert res.columns == cols
+    assert res.rows[0]["follow_up"] == "2026-01-20" and any(
+        "`follow_up` '01/20/2026' → 2026-01-20" in f for f in res.fixes
+    )
+    warns = [w for w in res.warnings if "Globex" in w]
+    assert any("`follow_up` 'soon' isn't a date" in w for w in warns)
+    assert any("unknown stage 'phone'" in w for w in warns)
+    assert any("'Jan 9' isn't a YYYY-MM-DD date" in w for w in warns)
+    assert any("'oops' isn't stage:YYYY-MM-DD" in w for w in warns)
+    assert not [w for w in res.warnings if "Acme" in w]  # a well-formed stages cell passes
+
+
+def test_cli_keeps_the_optional_columns(tmp_path, monkeypatch, capsys):
+    table = tmp_path / "applications.csv"
+    table.write_text(
+        "company,role,salary,applied,updated,status,url,follow_up,stages\n"
+        "Acme,Staff Engineer,,10/01/2026,,Pending,,2026-10-20,screen:2026-10-05\n"
+        "Globex,Engineer,,2026-10-02,,Pending,\n"
+    )
+    monkeypatch.setattr(cli, "table_path", lambda paths: table)
+    cli.main(["--write"])
+    assert table.read_text().splitlines() == [
+        "company,role,salary,applied,updated,status,url,follow_up,stages",
+        "Acme,Staff Engineer,,2026-10-01,,Pending,,2026-10-20,screen:2026-10-05",
+        "Globex,Engineer,,2026-10-02,,Pending,,,",
+    ]

@@ -53,3 +53,19 @@ def test_publish_writes_the_data_file(tmp_path):
     text = (ctx.paths.jobs / "data" / "applications.js").read_text()
     data = json.loads(text.split("JOBWATCH.applications = ", 1)[1].rstrip().rstrip(";"))
     assert data["rows"][0]["company"] == "Acme Corp"
+
+
+def test_optional_follow_up_and_stages_columns_reach_the_page(tmp_path):
+    ctx = sandbox(tmp_path)
+    write_log(
+        ctx,
+        "company,role,salary,applied,updated,status,url,follow_up,stages\n"
+        'Acme Corp,Engineer,,2026-01-02,2026-01-12,Interviewing,,2026-01-20,"screen:2026-01-05; technical:2026-01-12:pair, take-home"\n'
+        "Globex,Staff Engineer,,2025-11-20,,Pending,\n",  # a row written before the columns existed
+    )
+    log = application_log(ctx)
+    assert log["header"][-2:] == ["follow_up", "stages"]
+    acme, globex = log["rows"]
+    assert acme["follow_up"] == "2026-01-20"
+    assert acme["stages"] == "screen:2026-01-05; technical:2026-01-12:pair, take-home"
+    assert globex.get("follow_up", "") == "" and globex.get("stages", "") == ""

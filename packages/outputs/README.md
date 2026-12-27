@@ -22,7 +22,8 @@ Job watcher outputs:
   home folder (`user/`, recommended: every file at its configured path, a missing one
   created with its header, and a dated copy `<name>.bak-YYYYMMDD` beside a file before
   its first change each day) or pick single files. Writes only append rows or replace
-  one row, never touch other bytes, refuse a file whose header isn't the expected one,
+  one row, never touch other bytes, refuse a file whose header isn't the expected one
+  (the log may also have the optional `follow_up` and `stages` columns),
   and can be undone from the toast; the last 20 versions of each file also stay in the
   browser ("Download backup"). Not connected, permission refused, or another browser:
   the To save copy-and-paste flow, as before (the dialog says which mode it's in).
@@ -34,6 +35,14 @@ Job watcher outputs:
   writes at every publish. Marking a card applied checks the log first and says
   "Already logged on <date>" instead of adding a duplicate ("Add anyway" for a real
   re-application).
+  **Follow-ups:** a "Follow up" date per row (suggested from the same staleness rules),
+  a "Follow-up due" filter and count, and calendar reminders (`.ics`, one row or every
+  due one) made in the page. **Interview stages:** screen, technical, onsite, offer or
+  other, each with a date and a short note, shown as a small timeline on the row;
+  adding the latest stage moves the status along (Interviewing / Offer) and sets
+  `updated`. Both live in optional log columns, `follow_up` and
+  `stages` (`screen:2026-01-05; technical:2026-01-12:note`), added to the header the
+  first time a row uses them; older logs without them load and are written as they are.
 - `report` is the day's results as Markdown (`user/jobs/<day>.md`).
 
 <!-- generated: uv run toolkit readmes (edit above this line, not below) -->
