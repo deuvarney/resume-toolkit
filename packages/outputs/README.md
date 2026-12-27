@@ -83,6 +83,34 @@ Job watcher outputs:
   Restore after a confirmation and a backup of the current text).
 - `report` is the day's results as Markdown (`user/jobs/<day>.md`).
 
+### Accessibility
+
+- **Theme:** System (follows the computer), Light or Dark, from the switch in the top
+  bar of every page; kept per browser (`localStorage` `rtk.theme`, not in the page
+  data file, since a display choice can differ per device). With storage blocked the
+  pages follow the system.
+- **Keyboard:** a "Skip to …" link first on each page; every action has a button, and
+  the single-key shortcuts (`?` lists them: `/` search, `j`/`k` move, `o` open, `i`/`s`
+  interested, `x` skip, `a` applied, `n` note, `p` prepare, `t` tailoring request,
+  `d` description, `f`/`c`/`l` filters / companies / to save) never fire while typing
+  or with a dialog open. They can clash with a screen reader's own keys, so the `?`
+  dialog has a switch to turn them off (saved in this browser).
+- **Dialogs** take focus (the first control, not Close), keep it inside, close on
+  Escape and give focus back to what opened them. Menus (More, snooze, research) open
+  from their button, move with Up/Down/Home/End and close on Escape. The calendar is a
+  grid: arrows move by day and week, Page Up/Down by month, Enter/Space pick, each day
+  reads its date and job count.
+- **Meaning without colour or hover:** skill chips say "your skill", "a stack you
+  lack" or "flagged in your config" to screen readers (and lacking / flagged ones show
+  ✗ / ⚑); origin badges and status pills carry words; tooltips also open on keyboard
+  focus and close with Escape.
+- **Announcements:** toasts are a polite live region; during a live run only the phase
+  changes and the end are announced, not every count.
+- **Motion:** with "reduce motion" on, animations and transitions are off.
+- Tests: `packages/outputs/tests/test_viewer_a11y.py` runs axe-core (vendored in
+  `tests/vendor/`, tests only) on every page, dialog, menu and the calendar, in both
+  themes, and fails on serious or critical findings.
+
 <!-- generated: uv run toolkit readmes (edit above this line, not below) -->
 
 ## Reference

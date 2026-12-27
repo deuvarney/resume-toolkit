@@ -11,6 +11,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Job matches</title>
 <link rel="stylesheet" href="shared.css">
+<script>/* the theme before the first paint (shared.js draws the switch) */try{var t=localStorage.getItem("rtk.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
 /* tokens, buttons, inputs, origin badges, ⓘ tooltips and dialogs: shared.css */
 .wrap{max-width:1040px;margin:0 auto;padding:var(--s4) var(--s4) 96px}
@@ -26,7 +27,7 @@ nav.tabs{display:inline-flex;gap:2px;background:var(--card);border:1px solid var
   font-size:14px;font-weight:500;text-decoration:none;cursor:pointer;white-space:nowrap}
 .tab:hover{color:var(--ink);background:var(--raise)}
 .tab[aria-current=page]{background:var(--accent-soft);color:var(--accent);font-weight:600}
-.tab .n{font-size:var(--fs-xs);color:inherit;opacity:.8;font-variant-numeric:tabular-nums}
+.tab .n{font-size:var(--fs-xs);color:inherit;font-variant-numeric:tabular-nums}
 .titlebar{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s1) var(--s3);margin:0 0 var(--s2);min-width:0}
 .titlebar h1{margin:0;font-size:22px;line-height:1.25;letter-spacing:-.01em;min-width:0;overflow-wrap:anywhere}
 .titlebar .sub{overflow-wrap:anywhere}
@@ -49,7 +50,7 @@ nav.tabs{display:inline-flex;gap:2px;background:var(--card);border:1px solid var
 .cnt:hover{border-color:var(--accent)}
 .cnt[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .cnt[aria-pressed=true] b{color:var(--accent)}
-.cnt.zero{opacity:.6}
+.cnt.zero{color:var(--muted);border-style:dashed}
 details.rundetails{font-size:var(--fs-small);color:var(--muted)}
 details.rundetails summary{cursor:pointer;padding:2px 0;list-style:none;display:inline-flex;align-items:center;gap:4px}
 details.rundetails summary::-webkit-details-marker{display:none}
@@ -70,6 +71,8 @@ details.rundetails ul{margin:4px 0 6px;padding-left:18px}
 .cal-head .m{flex:1;text-align:center;font-weight:600;font-size:14.5px}
 .cal-presets{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 var(--s2)}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.cal-grid .cal-row{display:contents}
+.cal-grid .wd abbr{text-decoration:none;cursor:default}
 .cal-grid .wd{font-size:11px;color:var(--faint);text-align:center;padding:2px 0 4px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 .cal-day{position:relative;height:40px;border:1px solid transparent;border-radius:var(--r-sm);background:transparent;color:var(--ink);cursor:pointer;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13.5px;font-variant-numeric:tabular-nums;padding:0;user-select:none}
@@ -148,7 +151,8 @@ a.src{cursor:pointer;background:transparent}
 .srcs:empty{display:none}
 .srcs .src{min-width:1.45em;height:1.45em;font-size:10.5px}
 a.src:hover{border-color:hsl(var(--h) 55% 45%)}
-@media (prefers-color-scheme:dark){.src{background:hsl(var(--h) 35% 24%);color:hsl(var(--h) 75% 82%);border-color:hsl(var(--h) 30% 36%)}a.src{background:transparent}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .src{background:hsl(var(--h) 35% 24%);color:hsl(var(--h) 75% 82%);border-color:hsl(var(--h) 30% 36%)}:root:not([data-theme=light]) a.src{background:transparent}}
+:root[data-theme=dark] .src{background:hsl(var(--h) 35% 24%);color:hsl(var(--h) 75% 82%);border-color:hsl(var(--h) 30% 36%)}:root[data-theme=dark] a.src{background:transparent}
 a.chip:hover{border-color:var(--accent)}
 button.chip{cursor:pointer;font:inherit;font-size:12.5px}
 button.chip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
@@ -207,7 +211,8 @@ a.rating:hover{text-decoration:underline}
 .mk.interested[aria-pressed=true]{background:var(--good);border-color:var(--good)}
 .mk.skip[aria-pressed=true]{background:var(--muted);border-color:var(--muted)}
 .mk.applied[aria-pressed=true]{background:var(--bad);border-color:var(--bad)}
-@media (prefers-color-scheme:dark){.mk[aria-pressed=true]{color:#12151b}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .mk[aria-pressed=true]{color:#12151b}}
+:root[data-theme=dark] .mk[aria-pressed=true]{color:#12151b}
 details.menu{position:relative;display:inline-block}
 details.menu > summary{list-style:none;cursor:pointer}
 details.menu > summary::-webkit-details-marker{display:none}
@@ -439,6 +444,7 @@ details.fuedit .fupop{position:absolute;z-index:8;top:calc(100% + 4px);left:0;ba
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to the jobs</a>
 <div class="wrap">
   <div class="topbar">
     <nav class="tabs" aria-label="Pages">
@@ -449,10 +455,12 @@ details.fuedit .fupop{position:absolute;z-index:8;top:calc(100% + 4px);left:0;ba
     </nav>
     <span class="spacer"></span>
     <button class="btn tool hidden" id="openlog" type="button" aria-haspopup="dialog">To save<span class="badge warn" id="logcount"></span></button>
+    <span data-theme-switch></span>
     <button class="btn icon" id="openkeys" type="button" aria-haspopup="dialog" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
   </div>
   <div class="titlebar"><h1 id="title">Job matches</h1><p class="sub" id="window"></p></div>
-  <div class="live hidden" id="live" role="status" aria-live="polite"><span class="dot"></span><span id="livetext"></span></div>
+  <div class="live hidden" id="live"><span class="dot" aria-hidden="true"></span><span id="livetext"></span></div>
+  <div class="sr-only" id="livesay" role="status" aria-live="polite"></div>
 
   <div class="toolbar">
     <div class="tb-row">
@@ -785,9 +793,12 @@ function sourceChips(j) {
     return rows;
   };
   return [
-    h("span", {class: "src", style: `--h:${sourceHue(j.source)}`, tip: own, "aria-label": "Source: " + j.source}, label(j.source)),
+    // the visible letter first, the source's name as screen-reader text (a label that
+    // replaced the letter would hide what's shown)
+    h("span", {class: "src", style: `--h:${sourceHue(j.source)}`, tip: own}, label(j.source),
+      h("span", {class: "sr-only"}, ` (found on ${j.source})`)),
     (j.also_on || []).map(a => httpsUrl(a.url) && h("a", {class: "src", style: `--h:${sourceHue(a.source)}`, href: a.url, target: "_blank", rel: "noopener",
-      tip: `Also on ${a.source}: the same job. Open that listing.`, "aria-label": "Also on " + a.source}, label(a.source))),
+      tip: `Also on ${a.source}: the same job. Open that listing.`}, label(a.source), h("span", {class: "sr-only"}, ` (also on ${a.source})`))),
   ];
 }
 const httpsUrl = u => (typeof u === "string" && u.startsWith("https://")) ? u : null;
@@ -991,8 +1002,8 @@ function snoozeMenu(name, after, {inMenu = false} = {}) {
     toast(s ? `${name}: ${snoozeLabel(s).toLowerCase()}` : `${name} unsnoozed`, () => { undo(); after(); });
   };
   if (inMenu) return h("details", {class: "snoozemenu"},
-    h("summary", {"aria-label": `Snooze ${name}`}, h("span", {class: "ic"}, icon("snooze", 15)),
-      snoozedUntil(name) ? snoozeLabel(snoozedUntil(name)) : "Snooze company…"),
+    h("summary", {}, h("span", {class: "ic", "aria-hidden": "true"}, icon("snooze", 15)),
+      snoozedUntil(name) ? snoozeLabel(snoozedUntil(name)) : "Snooze company…", h("span", {class: "sr-only"}, ` (${name})`)),
     h("div", {class: "pop"}, SNOOZES.map(([kind, label]) => h("button", {type: "button", onclick: pick(kind)}, "Snooze " + label.toLowerCase())),
       h("button", {type: "button", onclick: pick(null)}, "Unsnooze")));
   return h("details", {class: "menu snoozemenu"},
@@ -1133,7 +1144,7 @@ function overallRating(s) {
 
 function ratingBadge(s) {
   if (!s) return null;
-  if (!s.ratings.length) return [" · ", h("span", {class: "norating", "aria-label": "No rating",
+  if (!s.ratings.length) return [" · ", h("span", {class: "norating", role: "img", "aria-label": "No rating",
     tip: "No rating saved yet.\nCompanies lists unrated ones and lets you add what you read."}, icon("nostar", 14))];
   const rs = s.ratings.slice().sort((a, b) => (a.stale - b.stale) || ((b.reviews || 0) - (a.reviews || 0)));
   const r = rs[0];
@@ -1288,13 +1299,17 @@ function skillChips(j) {
   const isFlag = s => flagSet.has(lc(s)) || [...flagSet].some(f => lc(s).includes(f));
   const top = [], rest = [];
   for (const s of skills) {
-    if (mine.has(lc(s))) top.push(h("span", {class: "chip mine", qtip: "One of your skills"}, s));
-    else if (lack.has(lc(s))) top.push(h("span", {class: "chip lack", qtip: "A stack you lack.\nA top skill here, but not in the required section, so the job stays in."}, s));
-    else if (isFlag(s)) top.push(h("span", {class: "chip flag", qtip: "Flagged in your config.\nMentioned in the posting; not a dealbreaker."}, "⚑ " + s));
+    // the meaning is in the text too (glyph + hidden words), not only the colour or the tooltip
+    if (mine.has(lc(s))) top.push(h("span", {class: "chip mine", qtip: "One of your skills"}, s, h("span", {class: "sr-only"}, " (your skill)")));
+    else if (lack.has(lc(s))) top.push(h("span", {class: "chip lack", qtip: "A stack you lack.\nA top skill here, but not in the required section, so the job stays in."},
+      h("span", {"aria-hidden": "true"}, "✗ "), s, h("span", {class: "sr-only"}, " (a stack you lack)")));
+    else if (isFlag(s)) top.push(h("span", {class: "chip flag", qtip: "Flagged in your config.\nMentioned in the posting; not a dealbreaker."},
+      h("span", {"aria-hidden": "true"}, "⚑ "), s, h("span", {class: "sr-only"}, " (flagged in your config)")));
     else rest.push(s);
   }
   // flags the posting mentions that aren't among the top skills
-  for (const f of flags) if (!skills.some(s => lc(s).includes(lc(f)))) top.push(h("span", {class: "chip flag", qtip: "Flagged in your config.\nMentioned in the posting; not a dealbreaker."}, "⚑ " + f));
+  for (const f of flags) if (!skills.some(s => lc(s).includes(lc(f)))) top.push(h("span", {class: "chip flag", qtip: "Flagged in your config.\nMentioned in the posting; not a dealbreaker."},
+    h("span", {"aria-hidden": "true"}, "⚑ "), f, h("span", {class: "sr-only"}, " (flagged in your config)")));
   if (!top.length && !rest.length) return null;
   const open = OPEN_SKILLS.has(j.id);
   const box = h("div", {class: "chips skills"}, top);
@@ -2134,9 +2149,18 @@ async function refreshConn() {
   if (DAY === APPS) renderApps();
   pageDataRefresh();
 }
+// Browser storage can answer late (up to a few seconds on file:// pages): a connection
+// made or a backup taken in the meantime is kept, and stored backups are merged in by
+// time instead of replacing the list (which would drop the newest versions).
 async function restoreConnections() {
-  for (const [k, v] of await idbEntries("handles")) if (k in CONN) CONN[k] = v;
-  for (const [k, v] of await idbEntries("backups")) BACKUPS[k] = v;
+  for (const [k, v] of await idbEntries("handles")) if (k in CONN && !CONN[k]) CONN[k] = v;
+  for (const [k, v] of await idbEntries("backups")) {
+    if (!Array.isArray(v)) continue;
+    const seen = new Set((BACKUPS[k] || []).map(b => b.at + "\u0000" + b.text));
+    const merged = [...v.filter(b => b && !seen.has(b.at + "\u0000" + b.text)), ...(BACKUPS[k] || [])]
+      .sort((a, b) => String(a.at).localeCompare(String(b.at)));
+    BACKUPS[k] = merged.slice(-20);
+  }
   await refreshConn();
 }
 async function rememberHandle(key, handle) {
@@ -2713,8 +2737,9 @@ function followUpCell(r) {
   const chipText = v ? (due ? (v < today() ? "overdue" : "due today") : `Follow up ${shortDay(v)}`) : sug ? "Set follow-up" : "–";
   return h("td", {class: "followcell"},
     h("details", {class: "fuedit"},
-      h("summary", {"aria-label": `Follow-up for ${r.company}, ${r.role}: ${v || "not set"}`},
-        h("span", {class: "fuchip" + (v ? " set" : "") + (due ? " due duechip" : ""), tip: v ? `Follow up on ${v}` : sug ? `Suggested: ${sug}` : null}, chipText)),
+      h("summary", {},
+        h("span", {class: "fuchip" + (v ? " set" : "") + (due ? " due duechip" : ""), tip: v ? `Follow up on ${v}` : sug ? `Suggested: ${sug}` : null}, chipText),
+        h("span", {class: "sr-only"}, ` (follow-up for ${r.company}, ${r.role}: ${v || "not set"})`)),
       h("div", {class: "fupop"},
         h("input", {type: "date", class: "app-follow sm", value: v, "aria-label": `Follow up on (${r.company}, ${r.role})`,
           onchange: e => set(e.target.value)}),
@@ -3020,7 +3045,16 @@ function liveBanner() {
   }
   box.className = "live " + (cls || "hidden");
   $("livetext").textContent = msg;
+  // announce a summary when the phase changes (or a run ends), not every count update
+  const phase = !L ? "" : silent(L) ? "silent" : L.running ? (L.phase || "running") : L.phase === "stopped" ? "stopped" : WATCHED ? "done" : "";
+  if (phase !== LIVE_SAID) {
+    LIVE_SAID = phase;
+    $("livesay").textContent = phase === "listing" ? `Run in progress: reading listing pages.` : phase === "checking"
+      ? `Checking ${L.total} job pages.` : phase === "waiting" ? "The site asked for a slower pace; the run is waiting."
+      : phase === "done" ? `Run finished${since ? ", " + ARRIVED.size + " new jobs since you opened this page" : ""}.` : phase ? msg : "";
+  }
 }
+let LIVE_SAID = null;
 
 function stopPolling() { clearTimeout(POLL); POLL = null; }
 
@@ -3266,10 +3300,13 @@ const monthBounds = () => {
   const first = have.length ? monthOf(have[0]) : now, last = have.length ? monthOf(have.at(-1)) : now;
   return [first < now ? first : now, last > now ? last : now];
 };
+// A day's name starts with what the button shows (its number, then the count) so
+// speech input users can say it (WCAG 2.5.3), then the full date and its state.
 function calDayLabel(d, info) {
   const dt = new Date(d + "T12:00:00").toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"});
   const what = !info ? "no data" : info.n == null ? "has data" : plural(info.n, "job");
-  return `${dt}, ${what}` + (info && info.fresh ? ", newest run" : "") + (CAL.sel.includes(d) ? ", selected" : "");
+  const shown = Number(d.slice(8)) + (info && info.n ? ` ${info.n > 99 ? "99+" : info.n}` : "");
+  return `${shown} · ${dt}, ${what}` + (info && info.fresh ? ", newest run" : "") + (CAL.sel.includes(d) ? ", selected" : "");
 }
 function renderCal() {
   const pop = $("calpop"), days = calDays(), [minM, maxM] = monthBounds();
@@ -3283,7 +3320,7 @@ function renderCal() {
   const today = localDay(new Date());
   if (!CAL.focus || monthOf(CAL.focus) !== CAL.month) CAL.focus = (lo && monthOf(lo) === CAL.month) ? lo : `${CAL.month}-01`;
   const cells = [];
-  for (let i = 0; i < start; i++) cells.push(h("span", {class: "cal-day out", "aria-hidden": "true"}));
+  for (let i = 0; i < start; i++) cells.push(h("span", {class: "cal-day out", role: "gridcell"}));
   for (let n = 1; n <= nDays; n++) {
     const d = `${CAL.month}-${String(n).padStart(2, "0")}`, info = days[d];
     const lvl = info && info.n != null ? (info.n >= 40 ? " l3" : info.n >= 12 ? " l2" : "") : "";
@@ -3291,10 +3328,15 @@ function renderCal() {
       sel.has(d) ? "sel" : "", contiguous && lo && d > lo && d < hi ? "inrange" : ""].filter(Boolean).join(" ");
     cells.push(h("button", {type: "button", class: cls, "data-day": d, role: "gridcell", tabIndex: d === CAL.focus ? 0 : -1,
       "aria-selected": String(sel.has(d)), "aria-label": calDayLabel(d, info)},
-      h("span", {class: "dn"}, String(n)),
-      h("span", {class: "dots"}, info ? h("span", {class: "dot" + lvl + (info.n == null ? " unknown" : "")}) : null),
-      info && info.n ? h("span", {class: "cn"}, info.n > 99 ? "99+" : String(info.n)) : null));
+      h("span", {class: "dn"}, String(n)), " ",  // a space, so the shown text reads "1 16", not "116"
+      h("span", {class: "dots", "aria-hidden": "true"}, info ? h("span", {class: "dot" + lvl + (info.n == null ? " unknown" : "")}) : null),
+      // the count is in the day's label ("12 jobs"), so it's hidden from screen readers here
+      info && info.n ? h("span", {class: "cn", "aria-hidden": "true"}, info.n > 99 ? "99+" : String(info.n)) : null));
   }
+  while (cells.length % 7) cells.push(h("span", {class: "cal-day out", role: "gridcell"}));
+  // a grid is rows of cells (role=row), laid out by the CSS grid through display:contents
+  const weeks = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(h("div", {class: "cal-row", role: "row"}, cells.slice(i, i + 7)));
   const presets = [["Today", () => [latestDay() || today]], ["Last 7 days", () => keyDays(LAST7)],
     ["This week", () => { const t = new Date(today + "T12:00:00"), mon = addDays(today, -((t.getDay() + 6) % 7)); return keyDays(`${mon}..${addDays(mon, 6)}`); }]];
   pop.replaceChildren(
@@ -3309,7 +3351,10 @@ function renderCal() {
       h("button", {class: "btn sm icon", type: "button", "aria-label": "Next month", disabled: CAL.month >= maxM,
         onclick: () => { CAL.month = addMonths(CAL.month, 1); CAL.focus = null; renderCal(); }}, "›")),
     h("div", {class: "cal-grid", role: "grid", "aria-labelledby": "calmonth"},
-      ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map(w => h("span", {class: "wd", "aria-hidden": "true"}, w)), cells),
+      h("div", {class: "cal-row", role: "row"},
+        [["Mo", "Monday"], ["Tu", "Tuesday"], ["We", "Wednesday"], ["Th", "Thursday"], ["Fr", "Friday"], ["Sa", "Saturday"],
+          ["Su", "Sunday"]].map(([w, full]) => h("span", {class: "wd", role: "columnheader"}, h("abbr", {title: full}, w)))),
+      weeks),
     h("div", {class: "cal-legend"},
       h("span", {}, h("i"), F.by === "posted" ? "jobs posted that day" : "jobs found that day"),
       h("span", {}, h("i", {class: "n"}), "newest run"),
@@ -3512,9 +3557,14 @@ function moveCursor(step) {
   c.classList.add("cursor");
   c.scrollIntoView({block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
 }
+// Single-key shortcuts can clash with screen-reader keys: a per-browser switch turns
+// them off (the ? dialog). Escape and the Cmd/Ctrl keys aren't affected.
+const KEYS_OFF = "jobwatch.shortcuts.off";
+const shortcutsOff = () => lsGet(KEYS_OFF, false) === true;
 document.addEventListener("keydown", e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (document.querySelector("dialog[open]")) return;
+  if (shortcutsOff() && e.key !== "Escape") return;
   const t = e.target;
   if (t.matches("input, select, textarea") || t.isContentEditable) {
     if (e.key === "Escape" && t === $("q")) t.blur();
@@ -3544,6 +3594,25 @@ document.addEventListener("keydown", e => {
   if (keys[e.key]) { e.preventDefault(); keys[e.key](); }
 });
 
+// ---- menus (details.menu: More, snooze, research): Escape closes the open one and puts
+// focus back on its button; Up/Down move between its items; Home/End jump to the ends.
+document.addEventListener("keydown", e => {
+  const menu = e.target.closest && e.target.closest("details[open].menu, details[open].snoozemenu");
+  if (!menu) return;
+  const items = [...menu.querySelectorAll(":scope > .pop > a, :scope > .pop > button, :scope > .pop details > summary, :scope > .pop > details > .pop > button")]
+    .filter(x => x.offsetParent !== null);
+  if (e.key === "Escape") {
+    e.preventDefault(); e.stopPropagation();
+    menu.open = false; menu.querySelector(":scope > summary").focus();
+  } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) && items.length) {
+    e.preventDefault();
+    const i = items.indexOf(document.activeElement);
+    const n = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1
+      : e.key === "ArrowDown" ? (i + 1) % items.length : (i <= 0 ? items.length - 1 : i - 1);
+    items[n].focus();
+  }
+}, true);
+
 // ---- shortcuts help: one list for the ? dialog and the Filters dialog
 const SHORTCUTS = [
   [["/"], "Search"], [["j", "k"], "Next / previous job"], [["o"], "Open the posting"],
@@ -3555,7 +3624,12 @@ const SHORTCUTS = [
 const keysGrid = () => SHORTCUTS.flatMap(([ks, label]) =>
   [h("span", {}, ks.map((k, i) => [i ? " " : "", h("kbd", {}, k)])), h("span", {}, label)]);
 function openShortcuts() {
-  $("keysbody").replaceChildren(h("div", {class: "keys"}, keysGrid()),
+  const on = h("input", {type: "checkbox", id: "keyson", checked: !shortcutsOff(),
+    onchange: e => { lsSet(KEYS_OFF, !e.target.checked); toast(e.target.checked ? "Single-key shortcuts on" : "Single-key shortcuts off"); }});
+  $("keysbody").replaceChildren(
+    h("label", {class: "keyswitch"}, on, " Single-key shortcuts (j, k, o, i, x, a, n, p, t, d, s, f, c, l, /, ?)"),
+    h("p", {class: "hint"}, "Turn them off if they get in the way of a screen reader's own keys. Saved in this browser."),
+    h("div", {class: "keys"}, keysGrid()),
     h("p", {class: "hint"}, "Shortcuts work when you're not typing in a box, on the job with the outline (j / k to move). " +
       "Each one has a button too: on the card, or in the toolbar."));
   $("keysdlg").showModal();

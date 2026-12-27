@@ -6,6 +6,7 @@ so this test file itself contains nothing personal. In a git worktree they're re
 from the main checkout. On a machine without those files (a fresh clone) it skips.
 """
 
+import hashlib
 import os
 import re
 import shutil
@@ -82,6 +83,25 @@ def identifying_strings():
     return {s for s in found if len(s) >= 2}
 
 
+# Unmodified third-party files whose minified code is full of two-letter names (which
+# can collide with a short nickname or initials): skipped only while their content is
+# exactly the pinned release (SHA-256), so any change to them is checked as usual.
+# Updating axe-core means updating its hash here.
+VENDORED = {
+    "packages/outputs/tests/vendor/axe.min.js": "29348999450cdf2849a8e70b7912fc2da85a849da39c0d0d5394f51d4a9ed95c"
+}
+
+
+def is_vendored(rel, path):
+    want = VENDORED.get(rel)
+    if want is None:
+        return False
+    try:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest() == want
+    except OSError:
+        return False
+
+
 def tracked_files():
     r = subprocess.run(
         ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
@@ -90,7 +110,7 @@ def tracked_files():
         text=True,
         check=True,
     )
-    return [ROOT / f for f in r.stdout.splitlines() if (ROOT / f).is_file()]
+    return [ROOT / f for f in r.stdout.splitlines() if (ROOT / f).is_file() and not is_vendored(f, ROOT / f)]
 
 
 @pytest.mark.skipif(not LOCAL.exists(), reason="no CLAUDE.local.md (fresh clone): nothing private to look for")
@@ -137,3 +157,13 @@ def test_private_files_are_found_from_a_worktree(tmp_path, monkeypatch):
     assert private_root(side).resolve() == main.resolve()
     assert private_root(main) == main
     assert not (decoy / ".git" / "refs" / "heads" / "side").exists()  # nothing reached the decoy
+
+
+def test_vendored_files_are_skipped_only_while_unchanged(tmp_path):
+    rel = "packages/outputs/tests/vendor/axe.min.js"
+    real = ROOT / rel
+    assert is_vendored(rel, real)  # the pinned release
+    edited = tmp_path / "axe.min.js"
+    edited.write_bytes(real.read_bytes() + b"\n// someone's details")  # same header, extra text
+    assert not is_vendored(rel, edited)
+    assert not is_vendored("packages/outputs/tests/other.js", real)  # only that one path

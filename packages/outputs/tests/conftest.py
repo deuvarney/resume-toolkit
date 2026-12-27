@@ -29,6 +29,8 @@ import pytest
 SRC = Path(__file__).resolve().parents[1] / "src" / "rtk_outputs"
 TEMPLATE = SRC / "viewer.html"
 PAGE_FILES = ("shared.js", "shared.css", "preferences.html")
+# axe-core, for the accessibility tests only (never copied into the pages a user gets)
+AXE = Path(__file__).resolve().parent / "vendor" / "axe.min.js"
 CHROME_PATHS = [
     os.environ.get("CHROME", ""),
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -65,6 +67,18 @@ window.T = {
   cards: () => [...document.querySelectorAll("#main .card.job")].filter(el => el.offsetParent !== null),
   ids: () => T.cards().map(el => el.dataset.id),
   ls: key => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } },
+  // axe-core (only when the test asked for it with axe=True): serious and critical
+  // WCAG 2.x A/AA violations in `context` (default: the whole page), as short records.
+  async axe(context, {impacts = ["serious", "critical"], rules = {}} = {}) {
+    if (!window.axe) throw new Error("run_page(..., axe=True) to load axe-core");
+    const pre = document.getElementById("__result"); if (pre) pre.remove();
+    const r = await window.axe.run(context || document, {
+      runOnly: {type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]},
+      rules, resultTypes: ["violations"]});
+    return r.violations.filter(v => impacts.includes(v.impact)).map(v => ({id: v.id, impact: v.impact,
+      help: v.help, nodes: v.nodes.slice(0, 6).map(n => ({target: n.target.join(" "), summary: (n.failureSummary || "").slice(0, 300)})),
+      count: v.nodes.length}));
+  },
 };
 try {
   Object.defineProperty(navigator, "clipboard", {configurable: true,
@@ -140,7 +154,9 @@ def day_data(day, jobs, runs=None, live=None):
     }
 
 
-def write_site(root, days, before="", script="return null;", hash_="", page="index.html", files=None, ready=None):
+def write_site(
+    root, days, before="", script="return null;", hash_="", page="index.html", files=None, ready=None, axe=False
+):
     """The jobs folder layout the viewer output writes, plus the test script. `page` is
     the page opened (index.html or preferences.html); `files` adds {relative path: text}
     (e.g. data/settings.js); `ready` is what to wait for before the script runs."""
@@ -174,12 +190,16 @@ def write_site(root, days, before="", script="return null;", hash_="", page="ind
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text(text)
     src = TEMPLATE if page == "index.html" else SRC / page
-    html_ = src.read_text().replace("<head>", '<head>\n<script src="test.js"></script>', 1)
+    tags = '<script src="test.js"></script>'
+    if axe:
+        (root / "axe.min.js").write_text(AXE.read_text())
+        tags += '<script src="axe.min.js"></script>'
+    html_ = src.read_text().replace("<head>", "<head>\n" + tags, 1)
     (root / page).write_text(html_)
     return (root / page).as_uri() + (f"#{hash_}" if hash_ else "")
 
 
-def chrome_dom(url, profile, timeout=60, window=None):
+def chrome_dom(url, profile, timeout=60, window=None, scheme=None):
     """The page's DOM after the test script ran. Headless Chrome can linger after
     dumping it, so watch the output file and stop Chrome once the result is there."""
     out = Path(str(profile) + ".html")
@@ -194,6 +214,8 @@ def chrome_dom(url, profile, timeout=60, window=None):
         f"--user-data-dir={profile}",
         "--virtual-time-budget=15000",
         *([f"--window-size={window[0]},{window[1]}"] if window else []),
+        # prefers-color-scheme for the page: "dark" or "light" (Blink: 0 = dark, 1 = light)
+        *([f"--blink-settings=preferredColorScheme={0 if scheme == 'dark' else 1}"] if scheme else []),
         "--dump-dom",
         url,
     ]
@@ -233,12 +255,26 @@ def run_page(tmp_path):
         pytest.skip("Chrome not installed")
     n = 0
 
-    def run(days, script, before="", hash="", page="index.html", files=None, ready=None, window=None):
+    def run(
+        days,
+        script,
+        before="",
+        hash="",
+        page="index.html",
+        files=None,
+        ready=None,
+        window=None,
+        scheme=None,
+        axe=False,
+        timeout=60,
+    ):
         nonlocal n
         n += 1
         root = tmp_path / f"site{n}" / "jobs"
-        url = write_site(root, days, before=before, script=script, hash_=hash, page=page, files=files, ready=ready)
-        return result_of(chrome_dom(url, tmp_path / f"profile{n}", window=window))
+        url = write_site(
+            root, days, before=before, script=script, hash_=hash, page=page, files=files, ready=ready, axe=axe
+        )
+        return result_of(chrome_dom(url, tmp_path / f"profile{n}", window=window, scheme=scheme, timeout=timeout))
 
     return run
 
