@@ -7,8 +7,10 @@ scorers, and shows them with its outputs.
 Everything between the plugins lives here: dedupe by job ID (`seen.json`), the
 day's merged state (several runs a day add to the same page), saved postings,
 the live progress the results page shows, keeping what was checked on Ctrl-C or
-a crash, and the run lock. The engine never contacts a website itself; only
-source plugins do.
+a crash, the run lock, and the retry list (`retry.json`): a job page that failed to
+load is loaded first by the next run, up to 3 times, through the same source and
+its request limits. The engine never contacts a website itself; only source
+plugins do.
 
 Run it with `scripts/jobwatch.sh` (same as `uv run jobwatch`); `--help` lists the options.
 
