@@ -353,7 +353,7 @@ def test_page_renders_in_chrome(ctx):
 
     page = dom(url)
     assert page.count('class="card job') == 2 and "Showing all 2 jobs (2 matches + 0 less preferred)" in page
-    assert 'aria-label="Research the company"' in page and 'aria-label="No rating"' in page
+    assert "Research the company" in page and 'aria-label="No rating"' in page  # research links: the card's More menu
     assert 'class="chip mine"' in page
     # the page's own tooltips, never the browser's
     assert 'data-tip="1"' in page and ' title="' not in page.split("<main", 1)[1]

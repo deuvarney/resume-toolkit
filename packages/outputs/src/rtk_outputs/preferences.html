@@ -12,71 +12,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Preferences</title>
+<link rel="stylesheet" href="shared.css">
 <style>
-/* ---- tokens: colour (light / dark), type scale, spacing scale, controls */
-:root{
-  --bg:#f5f6f8;--card:#fff;--raise:#fbfbfc;--ink:#1b2130;--muted:#5a6375;--faint:#7a8396;--line:#e1e4ea;--line-strong:#cfd4dd;
-  --accent:#2453c9;--accent-ink:#fff;--accent-soft:#e7eefc;
-  --warn:#8f5200;--warn-soft:#fff2d6;--bad:#b42318;--bad-soft:#fde8e7;--good:#16723e;--good-soft:#e2f4e8;
-  /* where a value comes from */
-  --o-default:#5a6375;--o-default-bg:#eef0f4;--o-base:#1d55c0;--o-base-bg:#e5eefe;
-  --o-profile:#7536b8;--o-profile-bg:#f2e9fd;--o-edit:#8f5200;--o-edit-bg:#fff2d6;--o-bad:#b42318;--o-bad-bg:#fde8e7;
-  --shadow:0 12px 32px rgba(20,30,50,.16);--shadow-sm:0 1px 2px rgba(20,30,50,.06);
-  --font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  --fs-title:26px;--fs-h2:19px;--fs-h3:15px;--fs-body:15px;--fs-small:13px;--fs-xs:12px;
-  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;
-  --r-sm:6px;--r:8px;--r-lg:12px;--ctl-h:34px;--ctl-h-sm:28px;
-  color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
-  --bg:#111419;--card:#1a1e26;--raise:#1f242d;--ink:#e7eaf0;--muted:#a0a8b8;--faint:#848c9c;--line:#2b313c;--line-strong:#3a414e;
-  --accent:#8aa8ff;--accent-ink:#0d1220;--accent-soft:#222c46;
-  --warn:#f0b75a;--warn-soft:#3a2e17;--bad:#ff8a80;--bad-soft:#3d1f1d;--good:#6fd59a;--good-soft:#173325;
-  --o-default:#a0a8b8;--o-default-bg:#262b35;--o-base:#94b5ff;--o-base-bg:#1e2a45;
-  --o-profile:#caa5ff;--o-profile-bg:#2c2340;--o-edit:#f0b75a;--o-edit-bg:#3a2e17;--o-bad:#ff8a80;--o-bad-bg:#3d1f1d;
-  --shadow:0 12px 32px rgba(0,0,0,.5);--shadow-sm:none;color-scheme:dark}}
-:root[data-theme=dark]{
-  --bg:#111419;--card:#1a1e26;--raise:#1f242d;--ink:#e7eaf0;--muted:#a0a8b8;--faint:#848c9c;--line:#2b313c;--line-strong:#3a414e;
-  --accent:#8aa8ff;--accent-ink:#0d1220;--accent-soft:#222c46;
-  --warn:#f0b75a;--warn-soft:#3a2e17;--bad:#ff8a80;--bad-soft:#3d1f1d;--good:#6fd59a;--good-soft:#173325;
-  --o-default:#a0a8b8;--o-default-bg:#262b35;--o-base:#94b5ff;--o-base-bg:#1e2a45;
-  --o-profile:#caa5ff;--o-profile-bg:#2c2340;--o-edit:#f0b75a;--o-edit-bg:#3a2e17;--o-bad:#ff8a80;--o-bad-bg:#3d1f1d;
-  --shadow:0 12px 32px rgba(0,0,0,.5);--shadow-sm:none;color-scheme:dark}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs-body)/1.55 var(--font);-webkit-font-smoothing:antialiased}
-button,input,select,textarea{font:inherit;color:inherit}
-a{color:var(--accent)}
-code{font-family:var(--mono);font-size:.88em}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.hidden{display:none !important}
-.muted{color:var(--muted)}
-.small{font-size:var(--fs-small)}
-
-/* ---- buttons: one system. primary / secondary (default) / quiet / danger; .sm is smaller */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--ctl-h);padding:0 14px;border-radius:var(--r);
-  border:1px solid var(--line-strong);background:var(--card);color:var(--ink);font-weight:500;font-size:14px;line-height:1;
-  cursor:pointer;white-space:nowrap;text-decoration:none;transition:background .12s,border-color .12s,color .12s}
-.btn:hover{border-color:var(--accent);background:var(--raise)}
-.btn:active{transform:translateY(1px)}
-.btn:disabled,.btn[aria-disabled=true]{opacity:.5;cursor:not-allowed;transform:none}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
-.btn.primary:hover{filter:brightness(1.06);background:var(--accent)}
-.btn.quiet{background:transparent;border-color:transparent;color:var(--accent)}
-.btn.quiet:hover{background:var(--accent-soft);border-color:transparent}
-.btn.danger{color:var(--bad);border-color:var(--line-strong)}
-.btn.danger:hover{background:var(--bad-soft);border-color:var(--bad)}
-.btn.sm{height:var(--ctl-h-sm);padding:0 10px;font-size:13px;border-radius:var(--r-sm)}
-.btn .ic{font-size:15px;line-height:1}
-/* inputs match the button height */
-select,input[type=text],input[type=number],input[type=search],textarea{height:var(--ctl-h);padding:0 10px;border:1px solid var(--line-strong);
-  border-radius:var(--r);background:var(--card);color:var(--ink);font-size:14px;min-width:0}
-textarea{height:auto;padding:8px 10px;line-height:1.5;resize:vertical}
-input[type=number]{width:8em;font-variant-numeric:tabular-nums}
+/* tokens, base, buttons, inputs, segmented controls, origin badges, ⓘ tooltips and
+   the dialog pattern come from shared.css (shared with the results page) */
+input[type=number]{width:8em}
 input.wide{width:min(100%,34em)}
 input.rx{font-family:var(--mono);font-size:13px;width:min(100%,38em)}
 #rxpat{width:100%}
-input[type=checkbox],input[type=radio]{width:16px;height:16px;accent-color:var(--accent);margin:0}
-select:hover,input:hover,textarea:hover{border-color:var(--faint)}
 
 /* ---- page frame */
 .wrap{max-width:1180px;margin:0 auto;padding:var(--s5) var(--s4) 120px}
@@ -87,12 +30,6 @@ header.top h1{margin:0;font-size:var(--fs-title);line-height:1.2;letter-spacing:
   display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);align-items:center}
 .toolbar .grp{display:inline-flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
 .toolbar .lbl{font-size:var(--fs-small);color:var(--muted)}
-.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:var(--r);overflow:hidden;height:var(--ctl-h)}
-.seg label{display:inline-flex;align-items:center;gap:6px;padding:0 12px;font-size:13.5px;cursor:pointer;border-left:1px solid var(--line-strong);background:var(--card)}
-.seg label:first-child{border-left:0}
-.seg input{position:absolute;opacity:0;width:1px;height:1px}
-.seg label:has(input:checked){background:var(--accent-soft);color:var(--accent);font-weight:600}
-.seg label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
 .conn{font-size:var(--fs-small);color:var(--muted);display:inline-flex;align-items:center;gap:var(--s2);flex-wrap:wrap;margin-left:auto}
 .conn .dot{width:8px;height:8px;border-radius:50%;background:var(--faint)}
 .conn[data-state=ok] .dot{background:var(--good)}
@@ -116,23 +53,16 @@ nav.secnav input[type=search]{width:100%}
 .legend{display:flex;flex-direction:column;gap:6px;font-size:var(--fs-xs);color:var(--muted);border-top:1px solid var(--line);padding-top:var(--s3)}
 .legend b{font-weight:600;color:var(--ink);font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em}
 
-/* ---- origin badges: colour plus a symbol and a word (never colour alone) */
-.ob{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-xs);font-weight:600;line-height:20px;border-radius:999px;padding:0 8px;white-space:nowrap}
-.ob::before{font-size:10px;line-height:1}
-.ob[data-o=default]{color:var(--o-default);background:var(--o-default-bg)}.ob[data-o=default]::before{content:"○"}
-.ob[data-o=base]{color:var(--o-base);background:var(--o-base-bg)}.ob[data-o=base]::before{content:"●"}
-.ob[data-o=profile]{color:var(--o-profile);background:var(--o-profile-bg)}.ob[data-o=profile]::before{content:"◆"}
-.ob[data-o=edit]{color:var(--o-edit);background:var(--o-edit-bg)}.ob[data-o=edit]::before{content:"✎"}
-.ob[data-o=bad]{color:var(--o-bad);background:var(--o-bad-bg)}.ob[data-o=bad]::before{content:"⚠"}
-
 /* ---- sections and settings */
 section.sec{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--s5);margin:0 0 var(--s5);box-shadow:var(--shadow-sm)}
-section.sec > h2{font-size:var(--fs-h2);line-height:1.3;margin:0 0 var(--s1)}
-section.sec > .hint{margin:0 0 var(--s4);max-width:70ch}
+section.sec > h2{font-size:22px;line-height:1.3;margin:0 0 var(--s1);letter-spacing:-.01em}
+section.sec > .hint{margin:0 0 var(--s5);padding-bottom:var(--s4);border-bottom:1px solid var(--line)}
 .hint{color:var(--muted);font-size:var(--fs-small);line-height:1.5}
-.plug{border-top:1px solid var(--line);padding-top:var(--s4);margin-top:var(--s4)}
-section.sec > .plug:first-of-type{border-top:0;padding-top:0;margin-top:0}
-.plug h3{font-size:var(--fs-h3);margin:0 0 var(--s2);display:flex;flex-wrap:wrap;gap:var(--s2);align-items:baseline}
+/* each plugin's settings: a block of its own, set apart from the next */
+.plug{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--raise);padding:var(--s4) var(--s4) var(--s2);margin-top:var(--s5)}
+section.sec > .plug:first-of-type{margin-top:0}
+.plug h3{font-size:16px;margin:0 0 var(--s3);padding-bottom:var(--s3);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:var(--s2);align-items:baseline}
+.plug .field{background:transparent}
 .plug h3 .name{text-transform:capitalize}
 .plug h3 .hint{font-weight:400}
 .field{display:grid;grid-template-columns:minmax(200px,280px) minmax(0,1fr);gap:var(--s2) var(--s5);align-items:start;
@@ -153,18 +83,6 @@ details.adv > summary::before{content:"▸";font-size:13px;transition:transform 
 details.adv[open] > summary::before{transform:rotate(90deg)}
 .filtering details.adv{display:contents}
 .filtering details.adv > summary{display:none}
-
-/* ---- tooltips (ⓘ) */
-.tipwrap{position:relative;display:inline-flex}
-.info{width:20px;height:20px;border-radius:50%;border:1px solid var(--line-strong);background:var(--card);color:var(--muted);font:600 12px/1 var(--font);
-  display:inline-flex;align-items:center;justify-content:center;cursor:help;padding:0}
-.info:hover,.info:focus-visible{color:var(--accent);border-color:var(--accent)}
-.tip{position:absolute;left:0;top:calc(100% + 6px);z-index:6;width:max-content;max-width:min(340px,calc(100vw - 48px));background:var(--ink);color:var(--bg);
-  border-radius:var(--r);padding:var(--s2) var(--s3);font:400 var(--fs-small)/1.5 var(--font);box-shadow:var(--shadow);display:none}
-.tip p{margin:0}.tip p + p{margin-top:6px}
-.tip code{color:inherit;opacity:.85}
-.tipwrap:hover .tip,.tipwrap:focus-within .tip{display:block}
-@media (max-width:640px){.tip{left:auto;right:auto;position:fixed;left:16px;right:16px;top:auto;bottom:96px;width:auto;max-width:none}}
 
 /* ---- chips and list editors */
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -197,18 +115,6 @@ h3.sub3{font-size:var(--fs-h3);margin:var(--s5) 0 var(--s2)}
   max-width:calc(100% - 32px)}
 .savebar .count{font-weight:600;display:inline-flex;align-items:center;gap:var(--s2)}
 .savebar .count::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--o-edit)}
-dialog{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--card);color:var(--ink);box-shadow:var(--shadow);padding:0;
-  max-width:640px;width:calc(100% - 32px);max-height:calc(100vh - 48px)}
-dialog.wide{max-width:900px}
-dialog::backdrop{background:rgba(10,15,25,.5)}
-dialog form{display:flex;flex-direction:column;max-height:calc(100vh - 50px)}
-.dlg-head{display:flex;align-items:center;gap:var(--s3);padding:var(--s4) var(--s5);border-bottom:1px solid var(--line)}
-.dlg-head h2{font-size:var(--fs-h2);margin:0;flex:1}
-.dlg-body{padding:var(--s4) var(--s5);overflow:auto}
-.dlg-foot{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;padding:var(--s3) var(--s5);border-top:1px solid var(--line);background:var(--raise)}
-.dlg-foot .spacer{flex:1}
-.ff{display:flex;flex-direction:column;gap:var(--s1);margin:0 0 var(--s3)}
-.ff > span{font-size:var(--fs-small);color:var(--muted);font-weight:500}
 table.changes{border-collapse:collapse;width:100%;font-size:13.5px}
 table.changes th{font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:left;font-weight:600;padding:0 8px 6px}
 table.changes td{border-top:1px solid var(--line);padding:8px;vertical-align:top}
@@ -947,7 +853,7 @@ async function refreshConn() {
     const loc = await configLoc();
     if (!loc) CSTATE = {s: "error", msg: `${configPath()} isn't in “${handle.name}”`};
     else {
-      try { LIVE = tomlParse(await readText(loc.file)); CSTATE = {s: "ok", via: CONN.config ? "file" : "folder", name: handle.name}; }
+      try { LIVE = tomlParse(await readText(loc.file)); noteFile("config", "read"); CSTATE = {s: "ok", via: CONN.config ? "file" : "folder", name: handle.name}; }
       catch (e) { LIVE = null; CSTATE = {s: "error", msg: "it can't be read here (" + (e.message || e) + ")"}; }
     }
   }
@@ -994,6 +900,8 @@ function renderConn() {
   else if (CSTATE.s === "error") el.replaceChildren(dot, `toolkit.toml: ${CSTATE.msg}`, btn("Connect another folder…", connectFolder, "connectfolder"));
   else el.replaceChildren(dot, `toolkit.toml connected (${CSTATE.via === "file" ? CSTATE.name : "folder " + CSTATE.name})`,
     btn("Disconnect", () => remember(CSTATE.via === "file" ? "config" : "home", null), "disconnect"));
+  // every connected file, its backups and when it was last read or written: the Files page
+  el.append(h("a", {class: "btn quiet sm", href: "index.html#files", id: "openfilespage", title: "Every connected file and its backups"}, "All files…"));
   updatePending();
 }
 
@@ -1556,6 +1464,7 @@ async function save() {
   await idbPut("backups", "config", kept);
   await datedCopy(loc, before, today());
   await writeText(loc.file, after);
+  noteFile("config", "written");
   const saved = clone({base: PEND.base, prof: PEND.prof, created: PEND.created});
   PEND.base = {}; PEND.prof = {}; PEND.created = [];
   if ($("savedlg").open) $("savedlg").close();

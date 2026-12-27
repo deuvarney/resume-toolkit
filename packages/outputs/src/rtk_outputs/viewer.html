@@ -10,92 +10,138 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Job matches</title>
+<link rel="stylesheet" href="shared.css">
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--muted:#5d6678;--line:#e3e6ec;--accent:#2952cc;
---accent-soft:#e8eefc;--warn:#9a5b00;--warn-soft:#fff3dc;--bad:#b42318;--bad-soft:#fde8e7;--good:#1a7f45;--good-soft:#e3f5ea;
---shadow:0 10px 30px rgba(20,30,50,.18);color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b1f27;--ink:#e6e9ef;--muted:#9aa3b5;--line:#2c323d;--accent:#8aa8ff;
---accent-soft:#232c45;--warn:#f0b75a;--warn-soft:#3a2e17;--bad:#ff8a80;--bad-soft:#3d1f1d;--good:#6fd59a;--good-soft:#173325;
---shadow:0 10px 30px rgba(0,0,0,.5);color-scheme:dark}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-.wrap{max-width:980px;margin:0 auto;padding:24px 16px 80px}
-button{font:inherit;color:inherit}
-a{color:var(--accent)}
-header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;justify-content:space-between}
-header h1{margin:0 0 2px;font-size:24px}
-.daypick{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
-.rangepick{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
-.rangepick.hidden{display:none}
-.sub{color:var(--muted);margin:0}
-select,input[type=search]{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* tokens, buttons, inputs, origin badges, ⓘ tooltips and dialogs: shared.css */
+.wrap{max-width:1040px;margin:0 auto;padding:var(--s4) var(--s4) 96px}
+.spacer{flex:1}
+.hint{color:var(--muted);font-size:var(--fs-small);margin:var(--s1) 0 0;line-height:1.5}
+.sub{color:var(--muted);margin:0;font-size:var(--fs-small)}
 
-/* stat tiles double as quick filters */
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0 8px}
-.tile{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
-.tile:hover{border-color:var(--accent)}
-.tile[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
-.tile .n{display:block;font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
-.tile .l{display:block;color:var(--muted);font-size:13px}
-details.rundetails{font-size:13px;color:var(--muted);margin:0 0 6px}
-details.rundetails summary{cursor:pointer;padding:2px 0}
+/* ---- top: page tabs, the title, live banner */
+.topbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4);margin:0 0 var(--s3)}
+nav.tabs{display:inline-flex;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:3px;box-shadow:var(--shadow-sm);
+  max-width:100%;overflow-x:auto;scrollbar-width:none}
+.tab{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 14px;border-radius:6px;border:0;background:transparent;color:var(--muted);
+  font-size:14px;font-weight:500;text-decoration:none;cursor:pointer;white-space:nowrap}
+.tab:hover{color:var(--ink);background:var(--raise)}
+.tab[aria-current=page]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.tab .n{font-size:var(--fs-xs);color:inherit;opacity:.8;font-variant-numeric:tabular-nums}
+.titlebar{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s1) var(--s3);margin:0 0 var(--s2);min-width:0}
+.titlebar h1{margin:0;font-size:22px;line-height:1.25;letter-spacing:-.01em;min-width:0;overflow-wrap:anywhere}
+.titlebar .sub{overflow-wrap:anywhere}
+
+/* ---- toolbar: one row of controls, then counts and active filters */
+.toolbar{position:sticky;top:0;z-index:6;background:var(--bg);padding:var(--s2) 0;border-bottom:1px solid var(--line);margin-bottom:var(--s3)}
+.tb-row{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}
+.tb-row input[type=search]{flex:1 1 150px;min-width:0}
+.tb-row .grp{display:inline-flex;align-items:center;gap:6px}
+.tb-row .lbl{font-size:var(--fs-small);color:var(--muted)}
+.tb-row select{max-width:100%}
+.datebtn{gap:8px;max-width:100%}
+.datebtn .dl{overflow:hidden;text-overflow:ellipsis;max-width:22ch}
+.datebtn .chev{font-size:14px;line-height:1;opacity:.75}
+.meta-row{display:flex;flex-wrap:wrap;gap:6px var(--s2);align-items:center;margin-top:var(--s2);font-size:var(--fs-small)}
+.counts{display:flex;flex-wrap:wrap;gap:6px}
+.cnt{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--line-strong);background:var(--card);
+  color:var(--muted);font-size:var(--fs-small);cursor:pointer;white-space:nowrap}
+.cnt b{color:var(--ink);font-variant-numeric:tabular-nums}
+.cnt:hover{border-color:var(--accent)}
+.cnt[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.cnt[aria-pressed=true] b{color:var(--accent)}
+.cnt.zero{opacity:.6}
+details.rundetails{font-size:var(--fs-small);color:var(--muted)}
+details.rundetails summary{cursor:pointer;padding:2px 0;list-style:none;display:inline-flex;align-items:center;gap:4px}
+details.rundetails summary::-webkit-details-marker{display:none}
+details.rundetails summary::before{content:"▸";font-size:11px;transition:transform .12s}
+details.rundetails[open] summary::before{transform:rotate(90deg)}
 details.rundetails ul{margin:4px 0 6px;padding-left:18px}
-
-/* slim sticky toolbar; the full set of filters is in the dialog */
-.toolbar{position:sticky;top:0;z-index:3;background:var(--bg);padding:10px 0 8px;border-bottom:1px solid var(--line);margin-bottom:6px}
-.tb-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.tb-row input[type=search]{flex:1 1 240px;min-width:0}
-.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer;white-space:nowrap}
-.btn:hover{border-color:var(--accent)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-.btn .badge{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:var(--accent);color:#fff;font-size:12px;font-weight:650;text-align:center}
-.active-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:13px}
+.active-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:var(--s2);font-size:var(--fs-small)}
+.active-row:empty{display:none}
 .fchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:1px 4px 1px 10px;font-size:12.5px;cursor:pointer}
 .fchip span{font-size:14px;line-height:1;padding:0 4px}
-.linkbtn{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font-size:13px}
-.linkbtn:hover{text-decoration:underline}
 .showing{color:var(--muted);margin-left:auto}
 
-/* filter dialog */
-dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:0;width:min(560px,calc(100% - 32px));box-shadow:var(--shadow)}
-dialog::backdrop{background:rgba(10,14,22,.45)}
-.dlg-head,.dlg-foot{display:flex;align-items:center;gap:10px;padding:14px 18px}
-.dlg-head{border-bottom:1px solid var(--line)}
-.dlg-head h2{margin:0;font-size:17px;flex:1}
-.dlg-foot{border-top:1px solid var(--line);flex-wrap:wrap}
-.dlg-foot .spacer{flex:1}
-.dlg-body{padding:6px 18px 12px;max-height:min(70vh,640px);overflow:auto}
-fieldset{border:0;margin:0;padding:10px 0;border-bottom:1px solid var(--line)}
+/* ---- the date calendar (replaces the Day menu; the hidden #day select keeps the keys) */
+.calpop{position:absolute;z-index:25;margin-top:6px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);
+  padding:var(--s3);width:min(340px,calc(100vw - 24px))}
+.calwrap{position:relative;display:inline-flex}
+.cal-head{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s2)}
+.cal-head .m{flex:1;text-align:center;font-weight:600;font-size:14.5px}
+.cal-presets{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 var(--s2)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.cal-grid .wd{font-size:11px;color:var(--faint);text-align:center;padding:2px 0 4px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.cal-day{position:relative;height:40px;border:1px solid transparent;border-radius:var(--r-sm);background:transparent;color:var(--ink);cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13.5px;font-variant-numeric:tabular-nums;padding:0;user-select:none}
+.cal-day:hover{background:var(--raise);border-color:var(--line-strong)}
+.cal-day.out{visibility:hidden}
+.cal-day.empty{color:var(--faint)}
+.cal-day.today .dn{text-decoration:underline;text-underline-offset:3px}
+.cal-day .dots{display:flex;align-items:center;gap:2px;height:6px}
+.cal-day .dot{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.cal-day .dot.l2{width:6px;height:6px}
+.cal-day .dot.l3{width:7px;height:7px}
+.cal-day .dot.unknown{background:var(--faint)}
+.cal-day.new .dot{background:var(--good);box-shadow:0 0 0 2px var(--good-soft)}
+.cal-day .cn{font-size:9.5px;line-height:1;color:var(--muted)}
+.cal-day.inrange{background:var(--accent-soft);border-radius:0}
+.cal-day.sel{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);border-radius:var(--r-sm)}
+.cal-day.sel .dot{background:var(--accent-ink);box-shadow:none}
+.cal-day.sel .cn{color:var(--accent-ink)}
+.cal-day:focus-visible{outline:2px solid var(--accent);outline-offset:1px;z-index:1}
+.cal-foot{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-top:var(--s3);padding-top:var(--s2);border-top:1px solid var(--line)}
+.cal-foot .seltext{flex:1;min-width:0;font-size:var(--fs-small);color:var(--muted)}
+.cal-legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:var(--s2);font-size:11.5px;color:var(--muted)}
+.cal-legend i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-right:4px;vertical-align:1px}
+.cal-legend i.n{background:var(--good)}
+
+/* ---- sections */
+h2.section{font-size:var(--fs-h2);margin:var(--s5) 0 var(--s2)}
+.section-note{color:var(--muted);font-size:var(--fs-small);margin:0 0 var(--s3)}
+fieldset{border:0;margin:0;padding:var(--s3) 0;border-bottom:1px solid var(--line)}
 fieldset:last-child{border-bottom:0}
 legend{font-weight:600;font-size:14px;padding:0;margin-bottom:6px}
-.fgrid{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:14px}
+.fgrid{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);align-items:center;font-size:14px}
 .fgrid label{display:flex;gap:6px;align-items:center}
-.hint{color:var(--muted);font-size:12.5px;margin:4px 0 0}
-kbd{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:var(--bg)}
-.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;color:var(--muted);margin:4px 0 0}
+details.fsec{border-bottom:1px solid var(--line)}
+details.fsec > summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;padding:var(--s3) 0;font-weight:600;font-size:14px}
+details.fsec > summary::-webkit-details-marker{display:none}
+details.fsec > summary::before{content:"▸";font-size:11px;color:var(--muted);transition:transform .12s}
+details.fsec[open] > summary::before{transform:rotate(90deg)}
+details.fsec > summary .sumv{margin-left:auto;font-weight:400;color:var(--muted);font-size:var(--fs-small)}
+details.fsec > fieldset{border-bottom:0;padding-top:0}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13.5px;color:var(--muted);margin:4px 0 0;align-items:center}
 
-/* sections */
-h2.section{font-size:18px;margin:22px 0 6px}
-.section-note{color:var(--muted);font-size:13px;margin:0 0 10px}
-
-/* job cards */
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px 10px;margin:0 0 10px;scroll-margin-top:120px}
+/* ---- job cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--s4) var(--s4) var(--s3);margin:0 0 var(--s3);
+  scroll-margin-top:140px;box-shadow:var(--shadow-sm);min-width:0}
 .card.cursor{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .card.mark-skip{opacity:.55}
 .card.mark-interested{box-shadow:inset 3px 0 0 var(--good)}
 .card.follower{margin-left:22px}
-.card h3{margin:0;font-size:16.5px;line-height:1.35}
+.c-top{display:flex;gap:var(--s3);align-items:flex-start;min-width:0}
+.c-main{flex:1;min-width:0}
+.c-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;text-align:right}
+.card h3{margin:0;font-size:16.5px;line-height:1.35;overflow-wrap:anywhere}
 .card h3 a{color:var(--ink);text-decoration:none}
 .card h3 a:hover{color:var(--accent);text-decoration:underline}
-.company{color:var(--muted);margin:1px 0 8px;font-size:14px}
-.salary{float:right;text-align:right;font-weight:650;color:var(--good);margin-left:12px;white-space:nowrap}
-.salary.none{color:var(--muted);font-weight:400;font-style:italic;font-size:13.5px}
-.salary .avg{display:block;font-size:12.5px;font-weight:500;color:var(--muted)}
-.chips{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0}
-.chip{font-size:12.5px;padding:1px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line);color:var(--muted);text-decoration:none}
+.company{color:var(--muted);margin:2px 0 0;font-size:14px;overflow-wrap:anywhere}
+.scorebadge{display:inline-flex;align-items:baseline;gap:2px;height:30px;padding:0 10px;border-radius:var(--r);border:1px solid var(--accent);
+  color:var(--accent);background:var(--card);font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;cursor:help;align-items:center}
+.scorebadge small{font-size:11px;font-weight:500;opacity:.75}
+.scorebadge.hi{background:var(--accent);color:var(--accent-ink)}
+.salary{font-weight:650;color:var(--good);white-space:nowrap;font-size:14px}
+.salary.none{color:var(--muted);font-weight:400;font-style:italic;font-size:13px}
+.salary .avg{display:block;font-size:12px;font-weight:500;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:var(--s2) 0 0;min-width:0}
+.chips.facts{margin-top:6px;gap:2px 12px}
+.chip{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;line-height:20px;padding:0 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line);
+  color:var(--muted);text-decoration:none;max-width:100%;overflow-wrap:anywhere}
+.chips.facts .chip{background:transparent;border-color:transparent;padding:0 4px;color:var(--muted)}
+.chips.facts .chip.remote{color:var(--good);font-weight:600}
+.chips.facts .chip.partial{color:var(--warn)}
 /* source chips: one letter (two when sources share one), a color from the source's name */
-.src{display:inline-flex;align-items:center;justify-content:center;min-width:1.6em;height:1.6em;padding:0 4px;box-sizing:border-box;border-radius:6px;font:650 11px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-decoration:none;cursor:help;
+.src{display:inline-flex;align-items:center;justify-content:center;min-width:1.6em;height:1.6em;padding:0 4px;border-radius:6px;font:650 11px/1 var(--font);text-decoration:none;cursor:help;
   background:hsl(var(--h) 70% 92%);color:hsl(var(--h) 55% 28%);border:1px solid hsl(var(--h) 45% 80%)}
 a.src{cursor:pointer;background:transparent}
 .srcs{display:inline-flex;gap:3px;margin:0 2px 0 6px;vertical-align:1px}
@@ -104,10 +150,11 @@ a.src{cursor:pointer;background:transparent}
 a.src:hover{border-color:hsl(var(--h) 55% 45%)}
 @media (prefers-color-scheme:dark){.src{background:hsl(var(--h) 35% 24%);color:hsl(var(--h) 75% 82%);border-color:hsl(var(--h) 30% 36%)}a.src{background:transparent}}
 a.chip:hover{border-color:var(--accent)}
-button.chip{cursor:pointer}
-.chip.new{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.chip{cursor:pointer;font:inherit;font-size:12.5px}
+button.chip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.chip.new{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 .chip.score{background:var(--card);border-color:var(--accent);color:var(--accent);font-weight:650;cursor:help;font-variant-numeric:tabular-nums}
-.chip.score.hi{background:var(--accent);color:#fff}
+.chip.score.hi{background:var(--accent);color:var(--accent-ink)}
 .chip.applied{background:var(--bad-soft);border-color:transparent;color:var(--bad);font-weight:600}
 .chip.remote{background:var(--good-soft);border-color:transparent;color:var(--good);font-weight:600}
 .chip.partial{background:var(--warn-soft);border-color:transparent;color:var(--warn);font-weight:600}
@@ -118,13 +165,25 @@ button.chip{cursor:pointer}
 .chip.arrived{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
 .chip.warnchip{border-color:transparent;background:var(--warn-soft);color:var(--warn);cursor:help}
 .chip.multi{cursor:help;border-style:dashed}
+.chip.qready{border-color:var(--accent);color:var(--accent)}
+.chips:not(:has(> :not(:empty))){display:none}
 .errjobs li{margin:.35rem 0}
 .errjobs .errtitle{font-weight:600}
 .errjobs .errmsg{color:var(--muted);font-size:.85em;overflow-wrap:anywhere}
 .errjobs.fixed .errtitle{font-weight:normal}
-.why{font-size:12.5px;color:var(--muted);margin:2px 0 4px;font-variant-numeric:tabular-nums}
-.why .p{color:var(--good)} .why .m{color:var(--bad)}
-.note{font-size:13px;margin:5px 0 0;padding:4px 10px;border-radius:8px}
+/* why this score: the main reasons, then the full list on request */
+.why{font-size:12.5px;color:var(--muted);margin:var(--s2) 0 0;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
+.why .r{white-space:nowrap}
+.why .p{color:var(--good);font-weight:600} .why .m{color:var(--bad);font-weight:600}
+.why details{display:inline}
+.why summary{display:inline;cursor:pointer;color:var(--accent);list-style:none}
+.why summary::-webkit-details-marker{display:none}
+.why .full{display:block;margin:6px 0 0;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--raise);width:100%}
+.why .full table{margin:0;font-size:12.5px;width:auto}
+.why .full td{border:0;padding:1px 10px 1px 0;vertical-align:top}
+.why .full td.pts{text-align:right;font-weight:650;white-space:nowrap}
+.why details[open]{display:block;width:100%}
+.note{font-size:13px;margin:6px 0 0;padding:4px 10px;border-radius:var(--r)}
 .note.flag,.note.warn{background:var(--warn-soft);color:var(--warn)}
 .note.clip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help}
 .note.pref{background:var(--bg);color:var(--muted);border:1px dashed var(--line)}
@@ -136,16 +195,13 @@ a.rating:hover{text-decoration:underline}
 .norating{font-style:italic;opacity:.75}
 .company .norating{display:inline-flex;vertical-align:-2px;font-style:normal;color:var(--muted)}
 
-/* card footer: one action row */
-.actions{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:13px;margin-top:8px;padding-top:6px;border-top:1px solid var(--line)}
-.actions a{text-decoration:none}
-.actions a:hover{text-decoration:underline}
-.actions .marks{margin-left:auto;display:flex;gap:4px}
-.iconbar{display:flex;gap:2px;align-items:center}
-.ib{display:inline-flex;align-items:center;justify-content:center;width:30px;height:28px;border:1px solid transparent;border-radius:7px;background:none;color:var(--muted);cursor:pointer;padding:0}
-.ib:hover,.ib:focus-visible{color:var(--accent);background:var(--accent-soft)}
-.ib[aria-expanded=true],details.menu[open]>summary.ib{color:var(--accent);background:var(--accent-soft);border-color:var(--accent)}
-.mk{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:1px 10px;font-size:12.5px;cursor:pointer;color:var(--muted)}
+/* card footer: labeled actions + More, then the marks set apart */
+.actions{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;font-size:13px;margin-top:var(--s3);padding-top:var(--s3);border-top:1px solid var(--line)}
+.actions .acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.actions .marks{margin-left:auto;display:flex;gap:4px;padding-left:var(--s3);border-left:1px solid var(--line)}
+.actions .btn.sm .ic svg{display:block}
+.btn.on{color:var(--accent);border-color:var(--accent)}
+.mk{height:var(--ctl-h-sm);border:1px solid var(--line-strong);background:var(--card);border-radius:999px;padding:0 12px;font-size:12.5px;cursor:pointer;color:var(--muted)}
 .mk:hover{border-color:var(--accent);color:var(--ink)}
 .mk[aria-pressed=true]{font-weight:600;color:#fff}
 .mk.interested[aria-pressed=true]{background:var(--good);border-color:var(--good)}
@@ -153,39 +209,50 @@ a.rating:hover{text-decoration:underline}
 .mk.applied[aria-pressed=true]{background:var(--bad);border-color:var(--bad)}
 @media (prefers-color-scheme:dark){.mk[aria-pressed=true]{color:#12151b}}
 details.menu{position:relative;display:inline-block}
-details.menu summary{list-style:none;cursor:pointer}
-details.menu summary::-webkit-details-marker{display:none}
-details.menu .pop{position:absolute;z-index:2;top:calc(100% + 4px);left:0;min-width:160px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px 0}
-details.menu .pop a{display:block;padding:4px 14px;text-decoration:none;white-space:nowrap}
-details.menu .pop a:hover{background:var(--accent-soft)}
-details.menu .pop button{display:block;width:100%;text-align:left;padding:4px 14px;background:none;border:0;font:inherit;color:inherit;cursor:pointer;white-space:nowrap}
-details.menu .pop button:hover,details.menu .pop button:focus-visible{background:var(--accent-soft)}
+details.menu > summary{list-style:none;cursor:pointer}
+details.menu > summary::-webkit-details-marker{display:none}
+details.menu .pop{position:absolute;z-index:8;top:calc(100% + 4px);left:0;min-width:200px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:6px 0}
+details.menu .pop a,details.menu .pop button{display:flex;align-items:center;gap:8px;width:100%;padding:6px 14px;text-decoration:none;white-space:nowrap;
+  background:none;border:0;font:inherit;font-size:13.5px;color:inherit;cursor:pointer;text-align:left}
+details.menu .pop a:hover,details.menu .pop button:hover,details.menu .pop a:focus-visible,details.menu .pop button:focus-visible{background:var(--accent-soft)}
+details.menu .pop .ic{color:var(--muted);display:inline-flex}
+details.menu .pop hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+details.menu .pop .ph{padding:4px 14px 2px;font-size:11px;font-weight:600;color:var(--faint);text-transform:uppercase;letter-spacing:.04em}
+details.menu .pop [aria-pressed=true]{color:var(--accent);font-weight:600}
+details.menu .pop [aria-expanded=true]{color:var(--accent)}
+details.moremenu .pop{right:0;left:auto}
+details.moremenu details.snoozemenu{display:block}
+details.moremenu details.snoozemenu > summary{display:flex;align-items:center;gap:8px;padding:6px 14px;font-size:13.5px}
+details.moremenu details.snoozemenu > summary:hover{background:var(--accent-soft)}
+details.moremenu details.snoozemenu .pop{position:static;border:0;box-shadow:none;padding:0 0 4px 22px;min-width:0;background:transparent}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:30px;height:28px;border:1px solid transparent;border-radius:7px;background:none;color:var(--muted);cursor:pointer;padding:0}
+.ib:hover,.ib:focus-visible{color:var(--accent);background:var(--accent-soft)}
 .ib.on{color:var(--accent)}
-.usernote{font-size:13px;margin:4px 0 0;padding:4px 10px;border-radius:8px;background:var(--accent-soft);white-space:pre-wrap;overflow-wrap:anywhere}
-.noteedit{display:flex;gap:6px;align-items:flex-start;margin:4px 0 0;flex-wrap:wrap}
-.noteedit textarea{flex:1;min-width:200px;font:inherit;font-size:13px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:inherit}
+.usernote{font-size:13px;margin:6px 0 0;padding:4px 10px;border-radius:var(--r);background:var(--accent-soft);white-space:pre-wrap;overflow-wrap:anywhere}
+.noteedit{display:flex;gap:6px;align-items:flex-start;margin:6px 0 0;flex-wrap:wrap}
+.noteedit textarea{flex:1;min-width:200px;font-size:13px}
 .snoozechip:empty{display:none}
 .card.is-snoozed{opacity:.65}
 .snoozed-list{margin-top:16px}
-.desc-body{font-size:14px;line-height:1.55;max-height:480px;overflow:auto;margin:8px 0 2px;padding:8px 14px;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.desc-body{font-size:14px;line-height:1.55;max-height:480px;overflow:auto;margin:var(--s2) 0 2px;padding:8px 14px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r)}
 .desc-body h4{margin:12px 0 4px;font-size:14px}
 .desc-body ul{margin:4px 0;padding-left:20px}
 .desc-body p{margin:6px 0}
 .group{margin:8px 0 0;font-size:13px}
 
 /* rejected / outside the US tables */
-details.fold{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 18px;margin:12px 0}
+details.fold{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:4px 18px;margin:12px 0}
 details.fold>summary{cursor:pointer;font-weight:600;padding:10px 0}
 table{width:100%;border-collapse:collapse;font-size:14px;margin:0 0 12px}
 td{padding:8px 6px;border-top:1px solid var(--line);vertical-align:top}
 td .whyno{color:var(--bad);font-weight:600}
 td q{color:var(--muted)}
 .empty{color:var(--muted);font-style:italic}
-.allhidden{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:16px 0;padding:12px 14px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-size:14px}
+.allhidden{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:16px 0;padding:12px 14px;border-radius:var(--r);background:var(--warn-soft);color:var(--warn);font-size:14px}
 .errors{color:var(--bad)}
 
 /* live run banner */
-.live{display:flex;gap:10px;align-items:center;margin:16px 0 0;padding:10px 14px;border-radius:10px;font-size:14px;border:1px solid var(--line);background:var(--card)}
+.live{display:flex;gap:10px;align-items:center;margin:0 0 var(--s3);padding:10px 14px;border-radius:var(--r);font-size:14px;border:1px solid var(--line);background:var(--card)}
 .live.running{border-color:var(--accent);background:var(--accent-soft)}
 .live.stopped{border-color:transparent;background:var(--warn-soft);color:var(--warn)}
 .live.done{border-color:transparent;background:var(--good-soft);color:var(--good)}
@@ -196,23 +263,23 @@ td q{color:var(--muted)}
 tr.arrived td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 
 /* jump to top + toast */
-#totop{position:fixed;right:20px;bottom:20px;z-index:4;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);box-shadow:var(--shadow);cursor:pointer;font-size:18px;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .15s,transform .15s}
+#totop{position:fixed;right:20px;bottom:20px;z-index:9;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);box-shadow:var(--shadow);cursor:pointer;font-size:18px;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .15s,transform .15s}
 #totop.show{opacity:1;transform:none;pointer-events:auto}
 #totop:hover{border-color:var(--accent);color:var(--accent)}
-#toast{position:fixed;left:50%;bottom:20px;z-index:5;transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 14px;font-size:14px;display:flex;gap:12px;align-items:center;max-width:calc(100% - 100px);transition:opacity .15s,transform .15s}
+#toast{position:fixed;left:50%;bottom:20px;z-index:40;transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:var(--r);padding:8px 14px;font-size:14px;display:flex;gap:12px;align-items:center;max-width:calc(100% - 100px);transition:opacity .15s,transform .15s}
 #toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #toast button{background:none;border:0;color:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0}
 @media (prefers-reduced-motion:reduce){.live.running .dot{animation:none}#totop,#toast{transition:none}}
 
 /* our tooltip: one element, filled per target (text, or a small layout) */
-#tip{position:fixed;z-index:6;max-width:min(380px,calc(100vw - 16px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:8px 12px;font-size:13px;line-height:1.45;pointer-events:none;opacity:0;transform:translateY(2px);transition:opacity .1s,transform .1s}
+#tip{position:fixed;z-index:50;max-width:min(380px,calc(100vw - 16px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:8px 12px;font-size:13px;line-height:1.45;pointer-events:none;opacity:0;transform:translateY(2px);transition:opacity .1s,transform .1s}
 #tip.show{opacity:1;transform:none}
 #tip .t-head{font-weight:650;margin-bottom:4px}
 #tip .t-muted{color:var(--muted)}
 #tip table{margin:0;font-size:13px;width:auto}
 #tip td{border:0;padding:1px 8px 1px 0;vertical-align:top}
 #tip td.pts{text-align:right;font-variant-numeric:tabular-nums;font-weight:650;white-space:nowrap}
-#tip .p{color:var(--good)} #tip .m{color:var(--bad)}
+#tip .p,.why .full .p{color:var(--good)} #tip .m,.why .full .m{color:var(--bad)}
 #tip ul{margin:2px 0;padding-left:16px}
 [data-tip]{cursor:help}
 .t-muted{color:var(--muted)}
@@ -220,20 +287,17 @@ a[data-tip],button[data-tip]{cursor:pointer}
 @media (prefers-reduced-motion:reduce){#tip{transition:none}}
 
 /* log + companies dialogs */
-dialog.wide{width:min(900px,calc(100% - 32px))}
 .dtable td{white-space:nowrap}
 .dtable td:first-child,.dtable td.wrap{white-space:normal}
 .dtable{width:100%;font-size:13.5px}
-.dtable th{text-align:left;font-weight:600;color:var(--muted);font-size:12.5px;padding:6px 6px;border-bottom:1px solid var(--line)}
+.dtable th{text-align:left;font-weight:600;color:var(--muted);font-size:12px;padding:6px 6px;border-bottom:1px solid var(--line);text-transform:uppercase;letter-spacing:.03em}
 .dtable td{padding:6px}
 .dtable .num{text-align:right;font-variant-numeric:tabular-nums}
 .dtable .links a{margin-right:8px;white-space:nowrap;font-size:12.5px;text-decoration:none}
 .dtable .links a:hover{text-decoration:underline}
 .dtable tr.unrated td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
-.preview{width:100%;min-height:90px;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
-.btn.tool{font-size:14px}
-.btn.tool .badge{background:var(--bad)}
-.dlg-body{overflow-x:auto}
+.dlg-body .tablewrap{overflow-x:auto}
+.preview{width:100%;min-height:90px;font:12.5px/1.5 var(--mono);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);padding:8px;resize:vertical}
 .savesec{margin:10px 0 18px}
 .savesec h3{font-size:15px;margin:6px 0}
 .savesec .fgrid{margin-top:6px}
@@ -246,51 +310,100 @@ tr.justadded>td{animation:added 2.4s ease-out}
 .addrow .hint{grid-column:1/-1;margin:0}
 .addbox h4{margin:0 0 6px;font-size:14px}
 .addbox .fgrid{gap:8px 12px;margin-bottom:8px}
-.fgrid label.ff{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:12.5px;color:var(--muted)}
-.ff input,.ff select{font:inherit;font-size:13.5px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+.fgrid label.ff{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:12.5px;color:var(--muted);margin:0}
 .ff input[type=url],.ff input[type=text]{min-width:180px}
 .ff input[type=number]{width:90px}
 .ff span{display:flex;gap:6px}
 @media (max-width:560px){.addrow{grid-template-columns:1fr}}
 
-.apps-view #tiles,.apps-view #rundetails,.apps-view #q,.apps-view #sort,.apps-view #openfilters,.apps-view #active{display:none!important}
-.apps-summary{margin:0 0 10px}.apps-summary .chips{display:flex;flex-wrap:wrap;gap:6px}
-button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
-.apps-controls{margin:0 0 10px}.apps-controls .spacer{flex:1}
-.apps-table select,.apps-table input{font:inherit;max-width:100%}.apps-table tr.pending td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
-.apps-table .followup{font-size:12px}.sortbtn{color:inherit;font-weight:600}
-.apps-table .followcell{white-space:nowrap}.apps-table .followcell input{width:auto}.apps-table .followcell .chip{margin-left:4px}
-.apps-table .stages{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.apps-table .stagechip{font-size:12px;cursor:pointer}
-.apps-table tr.stage-form td{background:color-mix(in srgb,var(--accent) 4%,transparent)}.apps-table .stage-note{min-width:14em}
+/* ---- Applications page */
+.files-view .toolbar,.apps-view .toolbar{display:none!important}
+#apps-table{overflow-x:auto}
+.files-page{display:flex;flex-direction:column;gap:var(--s4)}
+.fcard{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--s4) var(--s5);box-shadow:var(--shadow-sm)}
+.fcard h2{font-size:var(--fs-h2);margin:0 0 var(--s1)}
+.fcard .row{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;margin-top:var(--s3)}
+.ftable{width:100%;border-collapse:collapse;font-size:13.5px}
+.ftable th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;padding:6px 8px;border-bottom:1px solid var(--line)}
+.ftable td{padding:10px 8px;border-top:1px solid var(--line);vertical-align:top}
+.ftable td.fname b{display:block;font-size:14px}
+.ftable td.fname{min-width:210px}
+.ftable td.fname code{font-size:12px;color:var(--muted);white-space:nowrap}
+.ftable td.status{min-width:150px}
+.ftable td .bk{min-width:190px}
+.ftable .acts{display:flex;flex-wrap:wrap;gap:6px}
+.ftable .times{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.fst{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:13px;white-space:nowrap}
+.fst::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.fst[data-s=ok]::before{background:var(--good)}
+.fst[data-s=prompt]::before,.fst[data-s=missing]::before{background:var(--warn)}
+.fst[data-s=header]::before,.fst[data-s=error]::before{background:var(--bad)}
+.fsub{display:block;font-weight:400;color:var(--muted);font-size:12.5px;margin-top:2px;white-space:normal}
+.bk{font-size:12.5px;color:var(--muted)}
+.bk select{margin-top:4px;max-width:100%}
+@media (max-width:700px){.ftable thead{display:none}.ftable,.ftable tbody,.ftable tr,.ftable td{display:block;width:100%}
+  .ftable tr{border-top:1px solid var(--line);padding:8px 0}.ftable td{border:0;padding:3px 0}}
+.apps-view #counts,.apps-view #rundetails,.apps-view #q,.apps-view #sort,.apps-view #openfilters,.apps-view #active,.apps-view #calwrap,
+.apps-view #groupwrap,.apps-view #tiles,.apps-view .meta-row{display:none!important}
+.apps-summary{margin:0 0 var(--s3)}
+.apps-groups{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.agrp{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line-strong);background:var(--card);
+  font-size:13.5px;cursor:pointer;color:var(--ink)}
+.agrp b{font-variant-numeric:tabular-nums}
+.agrp:hover{border-color:var(--accent)}
+.agrp[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.agrp[data-g=follow]{border-color:var(--warn);color:var(--warn);background:var(--warn-soft)}
+.agrp i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.agrp[data-g=active] i{background:var(--accent)}.agrp[data-g=interviewing] i{background:var(--good)}.agrp[data-g=closed] i{background:var(--faint)}
+.apps-controls{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s3);align-items:center;margin:0 0 var(--s3);font-size:14px}
+.apps-controls label{display:inline-flex;gap:6px;align-items:center}
+.apps-table{font-size:13.5px}
+.apps-table td{vertical-align:middle;padding:7px 6px}
+.apps-table td.wrap{white-space:normal;min-width:12em}
+.apps-table tr.pending td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.apps-table .followup{font-size:12px}
+.apps-table td.dates{white-space:nowrap;font-variant-numeric:tabular-nums}
+.apps-table .upd{font-size:11.5px}
+.apps-table td.pay{white-space:normal;font-size:12.5px;color:var(--muted);min-width:7em;max-width:11em}
+.sortbtn{color:inherit;font-weight:600;text-transform:inherit;letter-spacing:inherit;font-size:inherit}
+/* status as a coloured pill you click to change */
+select.app-status{height:26px;border-radius:999px;padding:0 24px 0 10px;font-size:12.5px;font-weight:600;border-color:transparent;
+  background-color:var(--o-default-bg);color:var(--ink);cursor:pointer;max-width:13em}
+select.app-status[data-g=active]{background-color:var(--accent-soft);color:var(--accent)}
+select.app-status[data-g=interviewing]{background-color:var(--good-soft);color:var(--good)}
+select.app-status[data-g=closed]{background-color:var(--o-default-bg);color:var(--muted)}
+select.app-status:hover{border-color:var(--line-strong)}
+.apps-table .followcell{white-space:nowrap}
+details.fuedit{display:inline-block;position:relative}
+details.fuedit > summary{list-style:none;cursor:pointer;display:inline-flex}
+details.fuedit > summary::-webkit-details-marker{display:none}
+details.fuedit .fupop{position:absolute;z-index:8;top:calc(100% + 4px);left:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+  box-shadow:var(--shadow);padding:var(--s2);display:flex;gap:6px;align-items:center}
+.fuchip{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:999px;border:1px dashed var(--line-strong);font-size:12px;color:var(--muted);background:transparent}
+.fuchip.set{border-style:solid;color:var(--ink);background:var(--raise)}
+.fuchip.due{border-color:transparent;background:var(--warn-soft);color:var(--warn);font-weight:600}
+.apps-table .stages{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.apps-table .stagechip{font-size:12px;cursor:pointer}
+.apps-table tr.stage-form td{background:color-mix(in srgb,var(--accent) 4%,transparent)}
+.apps-table .stage-note{min-width:14em}
+.apps-table .rowacts{white-space:nowrap;text-align:right}
+.apps-table .rowacts .btn{visibility:hidden}
+.apps-table tr:hover .rowacts .btn,.apps-table tr:focus-within .rowacts .btn{visibility:visible}
+@media (hover:none){.apps-table .rowacts .btn{visibility:visible}}
 .hidden,.folded{display:none!important}
-@media (max-width:560px){
-  .wrap{padding-top:16px}
-  header h1{font-size:21px}
-  .salary{float:none;display:block;text-align:left;margin:4px 0 0}
-  .salary .avg{display:inline;margin-left:6px}
-  .card.follower{margin-left:10px}
-  .actions .marks{margin-left:0;width:100%}
-  .active-row .showing{margin-left:0;width:100%}
-  .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-  .tile{padding:6px 10px}
-  .tile .n{font-size:18px}
-  .tile .l{font-size:12px;line-height:1.3}
-  dialog{width:100%;max-width:100%;height:100%;max-height:100%;border-radius:0;margin:0}
-  dialog[open]{display:flex;flex-direction:column}
-  .dlg-body{max-height:none;flex:1}
-}
+
 /* saved views, compare, live alerts */
 .vsave{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
-.vsave .ff{flex:1;min-width:200px}
+.vsave .ff{flex:1;min-width:200px;margin:0}
 .vlist{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
-.vitem{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center}
-.vitem input[type=text]{font:inherit;border:1px solid var(--line);border-radius:6px;padding:3px 6px;background:var(--bg);color:var(--ink);min-width:0}
+.vitem{border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center}
+.vitem input[type=text]{height:var(--ctl-h-sm);min-width:0}
 .vitem .vdesc{grid-column:1/-1;color:var(--muted);font-size:12.5px}
 .vitem .vbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.cmp[aria-pressed=true]{color:#fff;background:var(--accent);border-color:var(--accent)}
+.cmp[aria-pressed=true]{color:var(--accent)}
 .card:has(.cmp[aria-pressed=true]){outline:2px solid var(--accent);outline-offset:1px}
 .cmpbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:20;display:flex;gap:12px;align-items:center;
-  padding:8px 14px;border:1px solid var(--accent);border-radius:999px;background:var(--card);box-shadow:var(--shadow);font-size:14px}
+  padding:8px 10px 8px 16px;border:1px solid var(--accent);border-radius:999px;background:var(--card);box-shadow:var(--shadow);font-size:14px}
 .cmptable{border-collapse:collapse;width:100%;font-size:13px}
 .cmptable th,.cmptable td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 .cmptable thead th{position:sticky;top:0;background:var(--card)}
@@ -298,33 +411,59 @@ button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-
 .cmptable tr.diff td{background:var(--accent-soft)}
 .cmptable ul{margin:0;padding-left:16px}
 .cmptable .t-muted{color:var(--muted);font-style:italic}
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-.chip.qready{border-color:var(--accent);color:var(--accent)}
 .pdstatus{margin:.3em 0;font-weight:600}
 .pdstatus[data-state=error],.pdstatus[data-state=conflict]{color:var(--warn)}
+
+/* ---- narrow screens: nothing wider than the screen */
+@media (max-width:700px){
+  .wrap{padding:var(--s3) var(--s3) 96px}
+  .titlebar h1{font-size:19px}
+  .tab{padding:0 10px}
+  .topbar{flex-wrap:nowrap}
+  .c-top{flex-wrap:wrap}
+  .c-side{flex-direction:row;align-items:center;width:100%;justify-content:flex-start;order:-1}
+  .card.follower{margin-left:10px}
+  .actions .marks{margin-left:0;width:100%;border-left:0;padding-left:0}
+  .active-row .showing{margin-left:0;width:100%}
+  .tb-row input[type=search]{flex-basis:100%}
+  .apps-table thead{display:none}
+  .apps-table,.apps-table tbody,.apps-table tr,.apps-table td{display:block;width:100%}
+  .apps-table tr.app-row{border-top:1px solid var(--line);padding:6px 0}
+  .apps-table td{border:0;padding:2px 0;white-space:normal}
+  .apps-table .rowacts{text-align:left}
+  .apps-table .rowacts .btn{visibility:visible}
+  .dtable td{white-space:normal}
+  .cmpbar{max-width:calc(100% - 24px)}
+  .calpop{position:fixed;left:12px;right:12px;width:auto;top:120px}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <div>
-      <h1 id="title">Job matches</h1>
-      <p class="sub" id="window"></p>
-    </div>
-    <div class="daypick">
-      <label class="sub">Day <select id="day"></select></label>
-      <label class="sub">Group by <select id="groupby">
-        <option value="posted">Posted date</option><option value="found">Found date</option></select></label>
-      <span class="sub rangepick hidden" id="rangepick"><label>From <input type="date" id="rangefrom"></label>
-        <label>to <input type="date" id="rangeto"></label> <button class="btn" type="button" id="rangego">Show</button></span>
-    </div>
-  </header>
+  <div class="topbar">
+    <nav class="tabs" aria-label="Pages">
+      <button class="tab" type="button" id="tab-jobs" aria-current="page">Jobs</button>
+      <button class="tab" type="button" id="tab-apps">Applications <span class="n" id="tab-apps-n"></span></button>
+      <button class="tab" type="button" id="tab-files">Files <span class="n" id="tab-files-n"></span></button>
+      <a class="tab" id="openprefs" href="preferences.html" title="Skills, unwanted stacks, scoring and profiles">Preferences</a>
+    </nav>
+    <span class="spacer"></span>
+    <button class="btn tool hidden" id="openlog" type="button" aria-haspopup="dialog">To save<span class="badge warn" id="logcount"></span></button>
+    <button class="btn icon" id="openkeys" type="button" aria-haspopup="dialog" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
+  </div>
+  <div class="titlebar"><h1 id="title">Job matches</h1><p class="sub" id="window"></p></div>
   <div class="live hidden" id="live" role="status" aria-live="polite"><span class="dot"></span><span id="livetext"></span></div>
-  <div class="tiles" id="tiles" role="group" aria-label="Quick filters"></div>
-  <details class="rundetails" id="rundetails"><summary id="runsummary">Run details</summary><div id="runbody"></div></details>
 
   <div class="toolbar">
     <div class="tb-row">
+      <span class="calwrap" id="calwrap">
+        <button class="btn datebtn" id="datebtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="calpop"
+          title="Choose a day, a range or several days"><span class="ic" id="dateicon"></span><span class="dl" id="datelabel">Dates</span><span class="chev" aria-hidden="true">▾</span></button>
+        <div class="calpop hidden" id="calpop" role="dialog" aria-label="Choose dates"></div>
+        <select id="day" class="sr-only" aria-hidden="true" tabindex="-1"></select>
+      </span>
+      <label class="grp" id="groupwrap"><span class="lbl">Group by</span> <select id="groupby">
+        <option value="posted">Posted date</option><option value="found">Found date</option></select></label>
       <input id="q" type="search" placeholder="Filter by title, company, skill, location…  ( / )" aria-label="Search">
       <select id="sort" aria-label="Sort">
         <option value="score">Sort: Recommended</option><option value="salary">Sort: Salary</option>
@@ -334,9 +473,10 @@ button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-
       <button class="btn" id="openfilters" type="button" aria-haspopup="dialog">Filters<span class="badge hidden" id="fcount"></span></button>
       <button class="btn tool" id="openviews" type="button" aria-haspopup="dialog">Views</button>
       <button class="btn tool" id="opencompanies" type="button" aria-haspopup="dialog">Companies</button>
-      <button class="btn tool" id="openkeys" type="button" aria-haspopup="dialog" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
-      <a class="btn tool" id="openprefs" href="preferences.html" title="Skills, unwanted stacks, scoring and profiles">Preferences</a>
-      <button class="btn tool hidden" id="openlog" type="button" aria-haspopup="dialog">To save<span class="badge" id="logcount"></span></button>
+    </div>
+    <div class="meta-row">
+      <div class="counts" id="tiles" role="group" aria-label="Quick filters"></div>
+      <details class="rundetails" id="rundetails"><summary id="runsummary">Run details</summary><div id="runbody"></div></details>
     </div>
     <div class="active-row" id="active"></div>
   </div>
@@ -346,17 +486,18 @@ button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-
 
 <dialog id="filters" aria-labelledby="ftitle">
   <form method="dialog" id="fform" novalidate>
-    <div class="dlg-head"><h2 id="ftitle">Filters</h2><button class="btn" value="done" aria-label="Close">✕</button></div>
+    <div class="dlg-head"><h2 id="ftitle">Filters</h2><button class="x" value="done" aria-label="Close">✕</button></div>
     <div class="dlg-body">
-      <fieldset><legend>Fit</legend>
+      <p class="dlg-intro">Narrow down the cards. Filters stay in the page link, so a bookmark or a saved view keeps them.</p>
+      <details class="fsec" data-sec="fit" open><summary>Fit<span class="sumv" data-sumv="fit"></span></summary><fieldset>
         <div class="fgrid">
           <label>Score at least <select id="f-score">
             <option value="0">Any</option><option value="50">50</option><option value="60">60</option>
             <option value="70">70</option><option value="80">80</option></select></label>
           <label><input type="checkbox" id="f-group"> Group roles at the same company</label>
         </div>
-      </fieldset>
-      <fieldset><legend>Company</legend>
+      </fieldset></details>
+      <details class="fsec" data-sec="company" open><summary>Company<span class="sumv" data-sumv="company"></span></summary><fieldset>
         <div class="fgrid">
           <label>Overall rating at least <select id="f-rating">
             <option value="0">Any</option><option value="3">3.0</option><option value="3.5">3.5</option>
@@ -364,8 +505,8 @@ button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-
           <label><input type="checkbox" id="f-unrated"> Include companies without a rating</label>
         </div>
         <p class="hint">Overall = every saved rating for the company, weighted by its review count. Most companies aren't rated yet, so unrated ones stay in unless you untick the box.</p>
-      </fieldset>
-      <fieldset><legend>Salary</legend>
+      </fieldset></details>
+      <details class="fsec" data-sec="salary" open><summary>Salary<span class="sumv" data-sumv="salary"></span></summary><fieldset>
         <div class="fgrid">
           <label>Top of range at least <select id="f-minpay">
             <option value="0">Any</option><option value="120000">$120K</option><option value="150000">$150K</option>
@@ -375,8 +516,8 @@ button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-
             <option value="without">Only without a salary</option></select></label>
         </div>
         <p class="hint">Jobs without a listed salary stay in unless you pick “Only with a salary”.</p>
-      </fieldset>
-      <fieldset><legend>Where and when</legend>
+      </fieldset></details>
+      <details class="fsec" data-sec="where-and-when" open><summary>Where and when<span class="sumv" data-sumv="where-and-when"></span></summary><fieldset>
         <div class="fgrid">
           <label><input type="checkbox" id="f-remote"> Fully remote only</label>
           <label><select id="f-withinby" aria-label="Which date">
@@ -385,11 +526,11 @@ button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-
             <option value="4320">3 days</option><option value="10080">7 days</option></select></label>
           <label id="f-newwrap"><input type="checkbox" id="f-new"> New this run only</label>
         </div>
-      </fieldset>
-      <fieldset><legend>Level</legend>
+      </fieldset></details>
+      <details class="fsec" data-sec="level" open><summary>Level<span class="sumv" data-sumv="level"></span></summary><fieldset>
         <div class="fgrid" id="f-levels"></div>
-      </fieldset>
-      <fieldset><legend>Applications and marks</legend>
+      </fieldset></details>
+      <details class="fsec" data-sec="applications-and-marks"><summary>Applications and marks<span class="sumv" data-sumv="applications-and-marks"></span></summary><fieldset>
         <div class="fgrid">
           <label><input type="checkbox" id="f-applied"> Hide companies I've applied to</label>
           <label>Show <select id="f-marks">
@@ -400,8 +541,8 @@ button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-
           <button type="button" class="linkbtn" id="exportmarks">Export</button> ·
           <button type="button" class="linkbtn" id="importmarks">Import</button>
           <input type="file" id="importfile" accept="application/json,.json" class="hidden"></p>
-      </fieldset>
-      <fieldset><legend>Live run alerts</legend>
+      </fieldset></details>
+      <details class="fsec" data-sec="live-run-alerts"><summary>Live run alerts<span class="sumv" data-sumv="live-run-alerts"></span></summary><fieldset>
         <div class="fgrid">
           <label><input type="checkbox" id="a-on"> Alert me when a job scoring at least</label>
           <label><select id="a-min" aria-label="Alert score">
@@ -409,10 +550,10 @@ button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-
             <option value="90">90</option></select> turns up during a live run</label>
         </div>
         <p class="hint" id="a-hint">Off by default. A browser notification if you allow it, otherwise a message on this page and a count in the tab title. No sound.</p>
-      </fieldset>
-      <fieldset><legend>Keyboard</legend>
+      </fieldset></details>
+      <details class="fsec" data-sec="keyboard"><summary>Keyboard<span class="sumv" data-sumv="keyboard"></span></summary><fieldset>
         <div class="keys" id="filterkeys"></div>
-      </fieldset>
+      </fieldset></details>
     </div>
     <div class="dlg-foot">
       <button type="button" class="btn" id="resetfilters">Reset all</button>
@@ -425,7 +566,7 @@ button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-
 
 <dialog id="logdlg" class="wide" aria-labelledby="logtitle">
   <form method="dialog" novalidate>
-    <div class="dlg-head"><h2 id="logtitle">To save</h2><button class="btn" value="done" aria-label="Close">✕</button></div>
+    <div class="dlg-head"><h2 id="logtitle">To save</h2><button class="x" value="done" aria-label="Close">✕</button></div>
     <div class="dlg-body" id="logbody"></div>
     <div class="dlg-foot">
       <button type="button" class="btn" id="logcopyreq">Copy one request for Claude Code</button>
@@ -436,16 +577,10 @@ button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-
   </form>
 </dialog>
 
-<dialog id="filesdlg" class="wide" aria-labelledby="filestitle">
-  <form method="dialog" novalidate>
-    <div class="dlg-head"><h2 id="filestitle">Your files</h2><button class="btn" value="done" aria-label="Close">✕</button></div>
-    <div class="dlg-body" id="filesbody"></div>
-  </form>
-</dialog>
 
 <dialog id="codlg" class="wide" aria-labelledby="cotitle">
   <form method="dialog" novalidate>
-    <div class="dlg-head"><h2 id="cotitle">Companies</h2><button class="btn" value="done" aria-label="Close">✕</button></div>
+    <div class="dlg-head"><h2 id="cotitle">Companies</h2><button class="x" value="done" aria-label="Close">✕</button></div>
     <div class="dlg-body" id="cobody"></div>
     <div class="dlg-foot">
       <button type="button" class="btn" id="cocopy">Copy rating request for Claude Code</button>
@@ -457,7 +592,7 @@ button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-
 
 <dialog id="viewsdlg" aria-labelledby="vtitle">
   <form method="dialog" novalidate>
-    <div class="dlg-head"><h2 id="vtitle">Views</h2><button class="btn" value="done" aria-label="Close">✕</button></div>
+    <div class="dlg-head"><h2 id="vtitle">Views</h2><button class="x" value="done" aria-label="Close">✕</button></div>
     <div class="dlg-body">
       <div class="vsave">
         <label class="ff"><span>Save the current filters and sort as</span><input id="viewname" type="text" maxlength="60" placeholder="e.g. Remote frontend 60+"></label>
@@ -472,7 +607,7 @@ button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-
 
 <dialog id="keysdlg" aria-labelledby="keystitle">
   <form method="dialog" novalidate>
-    <div class="dlg-head"><h2 id="keystitle">Keyboard shortcuts</h2><button class="btn" value="done" aria-label="Close">✕</button></div>
+    <div class="dlg-head"><h2 id="keystitle">Keyboard shortcuts</h2><button class="x" value="done" aria-label="Close">✕</button></div>
     <div class="dlg-body" id="keysbody"></div>
     <div class="dlg-foot"><span class="spacer"></span><button class="btn primary" value="done">Done</button></div>
   </form>
@@ -480,7 +615,7 @@ button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-
 
 <dialog id="cmpdlg" class="wide" aria-labelledby="cmptitle">
   <form method="dialog" novalidate>
-    <div class="dlg-head"><h2 id="cmptitle">Compare jobs</h2><button class="btn" value="done" aria-label="Close">✕</button></div>
+    <div class="dlg-head"><h2 id="cmptitle">Compare jobs</h2><button class="x" value="done" aria-label="Close">✕</button></div>
     <div class="dlg-body" id="cmpbody"></div>
     <div class="dlg-foot">
       <span class="hint">Highlighted rows differ.</span>
@@ -595,6 +730,10 @@ const ICONS = {
   send: ["M5 12h14", "M13 6l6 6-6 6"],                                              // prepare application
   site: ["M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0", "M3 12h18", "M12 3a15 15 0 0 1 0 18", "M12 3a15 15 0 0 0 0 18"],  // company site
   snooze: ["M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"],                         // snooze company
+  open: ["M14 4h6v6", "M20 4l-9 9", "M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"],   // open the posting
+  more: ["M5 12h.01", "M12 12h.01", "M19 12h.01"],                                    // more actions
+  calendar: ["M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z", "M4 10h16", "M9 3v4", "M15 3v4"],
+  compare: ["M7 7h13", "M16 3l4 4-4 4", "M17 17H4", "M8 13l-4 4 4 4"],              // compare
 };
 function icon(name, size = 16) {
   const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
@@ -842,15 +981,20 @@ function setSnooze(name, kind) {
   lsSet("jobwatch.snooze", SNOOZE);
   return () => { if (before) SNOOZE[k] = before; else delete SNOOZE[k]; lsSet("jobwatch.snooze", SNOOZE); };
 }
-function snoozeMenu(name, after) {
+function snoozeMenu(name, after, {inMenu = false} = {}) {
   if (!name) return null;
   const pick = kind => e => {
-    const menu = e.target.closest("details"); if (menu) menu.open = false;
+    for (let d = e.target.closest("details"); d; d = d.parentElement && d.parentElement.closest("details")) d.open = false;
     const undo = setSnooze(name, kind);
     after();
     const s = snoozedUntil(name);
     toast(s ? `${name}: ${snoozeLabel(s).toLowerCase()}` : `${name} unsnoozed`, () => { undo(); after(); });
   };
+  if (inMenu) return h("details", {class: "snoozemenu"},
+    h("summary", {"aria-label": `Snooze ${name}`}, h("span", {class: "ic"}, icon("snooze", 15)),
+      snoozedUntil(name) ? snoozeLabel(snoozedUntil(name)) : "Snooze company…"),
+    h("div", {class: "pop"}, SNOOZES.map(([kind, label]) => h("button", {type: "button", onclick: pick(kind)}, "Snooze " + label.toLowerCase())),
+      h("button", {type: "button", onclick: pick(null)}, "Unsnooze")));
   return h("details", {class: "menu snoozemenu"},
     h("summary", {class: "ib" + (snoozedUntil(name) ? " on" : ""), "aria-label": `Snooze ${name}`,
       tip: () => { const s = snoozedUntil(name); return s ? `${snoozeLabel(s)}\nClick to change` : "Snooze this company\nHide its jobs for a while (scores don't change)"; }},
@@ -914,18 +1058,15 @@ function openCompanySite(j) {
   const u = companySite(j);
   if (u) window.open(u, "_blank", "noopener"); else toast("No company-site link for this job");
 }
-// The card's extra icon buttons: note, prepare, company site, snooze.
+// The card's labeled tools: Prepare (copies the fetch command; fetches nothing) and Note.
 function cardTools(j) {
-  const site = companySite(j);
   return [
-    h("button", {class: "ib notebtn" + (noteOf(j.id) ? " on" : ""), type: "button", "aria-label": "Note",
-      tip: "Add or edit your note (n)\nSaved in this browser only", onclick: e => editNote(j, e.currentTarget.closest(".card"))}, icon("note")),
-    h("button", {class: "ib prepbtn", type: "button", "aria-label": "Prepare application",
+    h("button", {class: "btn sm prepbtn", type: "button",
       tip: "Prepare application (p)\nCopies the ats fetch command, the saved posting path and a tailoring request.\nNothing is fetched.",
-      onclick: () => prepareApplication(j)}, icon("send")),
-    site ? h("a", {class: "ib sitebtn", href: site, target: "_blank", rel: "noopener", "aria-label": "Company site",
-      tip: "Open the company's application page (Shift+O)"}, icon("site")) : null,
-    snoozeMenu(j.company, apply),
+      onclick: () => prepareApplication(j)}, h("span", {class: "ic"}, icon("send", 14)), "Prepare"),
+    h("button", {class: "btn sm notebtn" + (noteOf(j.id) ? " on" : ""), type: "button",
+      tip: "Add or edit your note (n)\nSaved in this browser (and your page data file, if connected)",
+      onclick: e => editNote(j, e.currentTarget.closest(".card"))}, h("span", {class: "ic"}, icon("note", 14)), noteOf(j.id) ? "Note ✓" : "Note"),
   ];
 }
 
@@ -1104,21 +1245,29 @@ function scoreTip(j) {
   return [h("div", {class: "t-head"}, `Recommended score ${j.score ?? "–"} / 100`), h("table", {}, h("tbody", {}, rows))];
 }
 
-// The score's reasons, short: the biggest gains and every penalty.
-function whyLine(j) {
-  const parts = (j.score_why || []).map(r => {
+// The score's reasons, short: the biggest gains and every penalty, each label whole
+// (cut at its first "(" or ":", never mid-word); the full list folds behind "why".
+function reasonParts(j) {
+  return (j.score_why || []).map(r => {
     const m = /^([+\-−])\s*(\d+(?:\.\d+)?)\s+(.*)$/.exec(r);
     if (!m) return null;
     const pts = (m[1] === "+" ? 1 : -1) * +m[2];
-    const label = m[3].split(":")[0].replace(/\s*\([^)]*\)/g, "").trim();
+    const label = m[3].replace(/\s*\(.*$/, "").split(":")[0].trim();
     return pts ? {pts, label} : null;
   }).filter(Boolean);
-  const minus = parts.filter(p => p.pts < 0).sort((a, b) => a.pts - b.pts);
-  const plus = parts.filter(p => p.pts > 0).sort((a, b) => b.pts - a.pts).slice(0, Math.max(2, 5 - minus.length));
-  parts.length = 0; parts.push(...plus, ...minus);
+}
+function whyLine(j) {
+  const parts = reasonParts(j);
   if (!parts.length) return null;
-  return h("div", {class: "why", tip: () => scoreTip(j)},
-    parts.map((p, i) => [i ? " · " : "", h("span", {class: p.pts > 0 ? "p" : "m"}, (p.pts > 0 ? "+" : "−") + Math.abs(p.pts)), " " + p.label]));
+  const minus = parts.filter(p => p.pts < 0).sort((a, b) => a.pts - b.pts);
+  const plus = parts.filter(p => p.pts > 0).sort((a, b) => b.pts - a.pts);
+  const shown = [...plus.slice(0, Math.max(1, 3 - Math.min(minus.length, 2))), ...minus.slice(0, 2)];
+  const rest = parts.length - shown.length;
+  return h("div", {class: "why"},
+    shown.map(p => h("span", {class: "r"}, h("span", {class: p.pts > 0 ? "p" : "m"}, (p.pts > 0 ? "+" : "−") + Math.abs(p.pts)), " " + p.label)),
+    h("details", {class: "whymore"},
+      h("summary", {}, rest > 0 ? `why this score (+${rest})` : "why this score"),
+      h("div", {class: "full"}, scoreTip(j))));
 }
 
 // Skills: yours first (blue), then ones you lack (red) and flagged ones (amber);
@@ -1214,16 +1363,21 @@ function card(j) {
       "data-age": j.age_minutes, "data-found": j._found_min ?? "", "data-company": (j.company || "").toLowerCase(), "data-company-name": j.company || "",
       "data-score": j.score ?? 0, "data-applied": applied ? 1 : 0, "data-level": j.level || "",
       "data-rating": overallRating(j.signals) ?? ""},
-    salary,
-    h("h3", {}, h("a", {href: safeUrl(j.url), target: "_blank", rel: "noopener", class: "joblink"}, j.title)),
+    h("div", {class: "c-top"},
+      h("div", {class: "c-main"},
+        h("h3", {}, h("a", {href: safeUrl(j.url), target: "_blank", rel: "noopener", class: "joblink"}, j.title)),
+        h("div", {class: "company"}, j.company,
+          h("span", {class: "srcs"}, sourceChips(j)),
+          j.hq ? h("span", {}, " · HQ " + j.hq) : null,
+          j.employees ? h("span", {}, " · " + j.employees.toLocaleString("en-US") + " employees") : null,
+          ratingBadge(j.signals))),
+      h("div", {class: "c-side"},
+        j.score != null ? h("span", {class: "chip score scorebadge" + (j.score >= 70 ? " hi" : ""), tip: () => scoreTip(j),
+          "aria-label": `Recommended score ${j.score} out of 100`}, "★ " + j.score) : null,
+        salary)),
     noteLine(j),
-    h("div", {class: "company"}, j.company,
-      h("span", {class: "srcs"}, sourceChips(j)),
-      j.hq ? h("span", {}, " · HQ " + j.hq) : null,
-      j.employees ? h("span", {}, " · " + j.employees.toLocaleString("en-US") + " employees") : null,
-      ratingBadge(j.signals)),
-    h("div", {class: "chips"},
-      j.score != null && h("span", {class: "chip score" + (j.score >= 70 ? " hi" : ""), tip: () => scoreTip(j)}, "★ " + j.score),
+    // status: what changes what you do with the job
+    h("div", {class: "chips status"},
       j.is_new && h("span", {class: "chip new", qtip: "Found by the latest run today"}, "NEW"),
       arrived && h("span", {class: "chip arrived", qtip: "Found since you opened this page"}, "Just in"),
       j._day && h("a", {class: "chip", href: "#" + j._day, tip: "Open the day this job was found"}, "Found " + j._day),
@@ -1232,19 +1386,21 @@ function card(j) {
           (j.applied.history || []).length ? h("ul", {}, j.applied.history.map(x => h("li", {}, x))) : h("div", {class: "t-muted"}, "From your resume folders")]},
         j.applied.this_job ? ["✓ Applied to this job", j.applied.status].filter(Boolean).join(" · ")
           : ["Applied", j.applied.when, j.applied.status, j.applied.count > 1 ? `${j.applied.count}×` : ""].filter(Boolean).join(" · ")),
-      workplaceChip(j.workplace),
       h("span", {class: "chip snoozechip"}),
       (j.same_text || []).length ? h("span", {class: "chip", tip: () => [h("div", {class: "t-head"}, "The same description, word for word, also listed as:"),
         h("ul", {}, j.same_text.map(o => h("li", {}, [o.title, o.company, o.location].filter(Boolean).join(" · "))))]},
         `≡ Same text ×${j.same_text.length + 1}`) : null,
       j.repost_of ? h("span", {class: "chip", tip: `Word-for-word the same description as a job first shown ${j.repost_of.day}:\n${j.repost_of.title} — ${j.repost_of.company}`},
         `↺ Reposted (first shown ${j.repost_of.day})`) : null,
-      locationChip(j.location, placeNames(j)),
-      [j.level].filter(Boolean).map(x => h("span", {class: "chip"}, x)),
-      dateChip(j),
       laborCertChip(j),
       questionsChips(j),
       j.has_required_section ? null : h("span", {class: "chip warnchip", tip: "No clear required section.\nThe whole posting was checked for your stack (−3)."}, "⚠ no required section")),
+    // facts: quieter
+    h("div", {class: "chips facts"},
+      workplaceChip(j.workplace),
+      locationChip(j.location, placeNames(j)),
+      [j.level].filter(Boolean).map(x => h("span", {class: "chip"}, x)),
+      dateChip(j)),
     whyLine(j),
     skillChips(j),
     (j.less_preferred || []).map(r => h("p", {class: "note pref clip", tip: "Less preferred:\n" + r}, "☕ " + r)),
@@ -1255,17 +1411,11 @@ function card(j) {
     }),
   );
   const actions = h("div", {class: "actions"},
-    h("span", {class: "iconbar"},
-      j.description ? h("button", {class: "ib desc-toggle", type: "button", "aria-expanded": "false", "aria-label": "Description",
-        tip: "Show or hide the description (d)", onclick: () => toggleDesc(j, el)}, icon("text")) : null,
-      j.posting ? h("a", {class: "ib", href: j.posting, target: "_blank", "aria-label": "Saved posting",
-        tip: "Open the saved posting\n(the local copy, in case the listing goes away)"}, icon("file")) : null,
-      researchMenu(j),
-      compareButton(j),
-      h("button", {class: "ib", type: "button", "aria-label": "Copy tailoring request",
-        tip: "Copy a tailoring request (t)\nPaste it into Claude Code",
-        onclick: async () => toast(await copyText(tailorRequest(j)) ? "Tailoring request copied. Paste it into Claude Code." : "Couldn't reach the clipboard")}, icon("clipboard")),
-      cardTools(j)),
+    h("span", {class: "acts"},
+      h("a", {class: "btn sm openbtn", href: safeUrl(j.url), target: "_blank", rel: "noopener", tip: "Open the posting (o)"},
+        h("span", {class: "ic"}, icon("open", 14)), "Open"),
+      cardTools(j),
+      moreMenu(j, () => el)),
     markButtons(j));
   el.append(actions);
   if (OPEN_DESC.has(j.id) && j.description) {
@@ -1274,6 +1424,34 @@ function card(j) {
   }
   el.append(h("div", {class: "group hidden"}, h("button", {class: "linkbtn grouptoggle", type: "button"})));
   return el;
+}
+// The card's "More" menu: description, saved posting, company site, compare, the
+// tailoring request, research links and snooze. Every item keeps its shortcut.
+function moreMenu(j, cardEl) {
+  const site = companySite(j);
+  const close = e => { const d = e.target.closest("details.moremenu"); if (d) d.open = false; };
+  const links = (j.research || []).filter(([, url]) => httpsUrl(url));
+  const rated = ((j.signals && j.signals.ratings) || []).filter(r => httpsUrl(r.url)).map(r => [`${siteName(r.source)} rating page`, r.url]);
+  const research = [...rated, ...links];
+  const item = (ic, label, attrs) => h(attrs.href ? "a" : "button", {type: attrs.href ? null : "button", ...attrs},
+    h("span", {class: "ic"}, icon(ic, 15)), label);
+  return h("details", {class: "menu moremenu"},
+    h("summary", {class: "btn sm", "aria-label": "More actions", tip: "More: description, saved posting, compare, research, snooze"},
+      h("span", {class: "ic"}, icon("more", 16)), "More"),
+    h("div", {class: "pop"},
+      j.description ? item("text", "Description", {class: "desc-toggle", "aria-expanded": String(OPEN_DESC.has(j.id)),
+        onclick: e => { close(e); toggleDesc(j, cardEl()); }}) : null,
+      j.posting ? item("file", "Saved posting", {href: j.posting, target: "_blank",
+        tip: "The local copy, in case the listing goes away"}) : null,
+      site ? item("site", "Company application page", {class: "sitebtn", href: site, target: "_blank", rel: "noopener",
+        tip: "Shift+O"}) : null,
+      compareButton(j),
+      item("clipboard", "Copy tailoring request", {tip: "t · paste it into Claude Code",
+        onclick: async e => { close(e); toast(await copyText(tailorRequest(j)) ? "Tailoring request copied. Paste it into Claude Code." : "Couldn't reach the clipboard"); }}),
+      research.length ? [h("hr"), h("div", {class: "ph"}, "Research the company"),
+        research.map(([label, url]) => item("search", label, {href: url, target: "_blank", rel: "noopener"}))] : null,
+      h("hr"),
+      snoozeMenu(j.company, apply, {inMenu: true})));
 }
 
 function row(j, right) {
@@ -1302,9 +1480,9 @@ function renderTiles() {
     [cards.filter(j => !(j.applied && !j.applied.current) && markOf(j.id) !== "applied").length, "not applied yet", F.hideapplied, () => { F.hideapplied = !F.hideapplied; }],
     [cards.filter(j => markOf(j.id) === "interested").length, "marked interested", F.marks === "interested",
       () => { F.marks = F.marks === "interested" ? "open" : "interested"; }]);
-  box.replaceChildren(...tiles.map(([n, label, on, toggle]) => h("button", {class: "tile", type: "button", "aria-pressed": String(!!on),
+  box.replaceChildren(...tiles.map(([n, label, on, toggle]) => h("button", {class: "cnt" + (n ? "" : " zero"), type: "button", "aria-pressed": String(!!on),
     tip: on ? "Showing only these. Click to remove the filter." : "Click to show only these", onclick: () => { toggle(); syncDialog(); apply(); }},
-    h("span", {class: "n"}, n), h("span", {class: "l"}, label))));
+    h("b", {}, n), label)));
 }
 
 function renderRunDetails(d) {
@@ -1590,6 +1768,7 @@ function activeFilters() {
   return out;
 }
 function renderActive(msg) {
+  filterSummaries();
   const list = activeFilters();
   const badge = $("fcount");
   badge.textContent = list.length;
@@ -1612,6 +1791,22 @@ function syncDialog() {
   $("sort").value = F.sort;
   $("groupby").value = F.by;
   $("f-levels").querySelectorAll("input").forEach(i => { i.checked = !F.levelsoff.includes(i.dataset.level); });
+  filterSummaries();
+}
+// Each folded Filters section's summary says what it's set to.
+function filterSummaries() {
+  const k = n => n >= 1000 ? `$${Math.round(n / 1000)}K` : String(n);
+  const opt = id => { const o = $(id).selectedOptions[0]; return o ? o.textContent : ""; };
+  const sv = {
+    fit: F.score ? `score ${F.score}+` : "",
+    company: [F.minrating ? `rating ${F.minrating}+` : "", F.unrated ? "" : "rated only"].filter(Boolean).join(", "),
+    salary: [F.minpay ? `top ${k(F.minpay)}+` : "", F.pay === "with" ? "with a salary" : F.pay === "without" ? "no salary" : ""].filter(Boolean).join(", "),
+    "where-and-when": [F.remote ? "fully remote" : "", F.within < DEFAULTS.within ? `${F.withinby} within ${opt("f-within")}` : "",
+      F.newonly ? "new this run" : ""].filter(Boolean).join(", "),
+    level: F.levelsoff.length ? `${F.levelsoff.length} hidden` : "",
+    "applications-and-marks": [F.hideapplied ? "hide applied" : "", F.marks !== "open" ? opt("f-marks").toLowerCase() : ""].filter(Boolean).join(", "),
+  };
+  document.querySelectorAll("#filters [data-sumv]").forEach(el => { el.textContent = sv[el.dataset.sumv] || ""; });
 }
 for (const [id, k, kind] of BIND) {
   $(id).addEventListener("input", () => { F[k] = kind === "b" ? $(id).checked : kind === "n" ? +$(id).value : $(id).value; apply(); });
@@ -1735,9 +1930,9 @@ function section(kind, title, table, lines) {
 function renderLog() {
   const apps = toLog(), ratings = pend("rating"), layoffs = pend("layoff"), L = allLines();
   const saved = loggedMarks().length + PENDING.filter(p => p.saved).length;
-  const body = [h("p", {class: "hint"}, "Rows for your own files, waiting to be copied (or written, once a file is connected). " +
-    "Paste them into each file, or copy one request for Claude Code that covers them all, then mark them as saved. " +
-    "The next page rebuild picks them up."), fileModeNote()];
+  const body = [dlgIntro("Rows waiting for your own files.",
+    "Rows for your own files, waiting to be copied (or written, once a file is connected). Paste them into each file, " +
+    "or copy one request for Claude Code that covers them all, then mark them as saved. The next page rebuild picks them up."), fileModeNote()];
   if (apps.length) body.push(section("applications", "Applications",
     dtable(["Company", "Role", "Salary", "Applied", ""], apps.map(([id, m]) => h("tr", {},
       h("td", {}, m.company),
@@ -1770,6 +1965,8 @@ function renderLog() {
   renderLogFiles();
 }
 function openLog() { renderLog(); $("logdlg").showModal(); }
+// A dialog's one-line intro, the longer explanation behind ⓘ.
+const dlgIntro = (short, long) => h("p", {class: "dlg-intro"}, h("span", {}, short), long ? infoBtn(long, {label: "More about this"}) : null);
 $("openlog").addEventListener("click", openLog);
 $("logcopyreq").addEventListener("click", async () => {
   toast(await copyText(saveRequest()) ? "Request copied. Paste it into Claude Code." : "Couldn't reach the clipboard");
@@ -1798,7 +1995,11 @@ const DEFAULT_PATHS = {applications: "reference/applications.csv", rating: "refe
 const relPath = kind => (LOGDATA() && LOGDATA().files && LOGDATA().files[kind]) || DEFAULT_PATHS[kind];
 const LOG_COLS = FILES.applications.header.split(",");
 const OPT_COLS = ["follow_up", "stages"];  // optional log columns (Applied page: follow-ups, interview stages)
-const CONN = {home: null, applications: null, rating: null, layoff: null};  // file / folder handles
+const CONN = {home: null, applications: null, rating: null, layoff: null, config: null};  // file / folder handles
+// toolkit.toml: the preferences page edits it ("config" in the shared handle store, shared.js);
+// the Files page shows its connection and backups too.
+KIND_LABEL.config = "Your settings (toolkit.toml)";
+DEFAULT_PATHS.config = "toolkit.toml";
 const STATE = {};    // kind -> {s: "ok" | "missing" | "prompt" | "header" | "error" | "none", via, msg}
 const BACKUPS = {};  // kind -> [{at, text}], mirrors IndexedDB
 
@@ -1832,6 +2033,7 @@ function csvRecords(text) {
 }
 const records = text => csvRecords(text).filter(r => !r.blank);
 function headerProblem(kind, text) {
+  if (!FILES[kind]) return null;  // toolkit.toml, marks.json: not CSVs
   const recs = records(text);
   if (!recs.length) return null;  // empty: the header is added with the first row
   const cols = recs[0].fields.map(x => x.trim()), got = cols.join(","), want = FILES[kind].header;
@@ -1883,9 +2085,11 @@ async function changeFile(kind, edit) {
   const bad = headerProblem(kind, before);
   if (bad) throw new Error(`Not written: ${relPath(kind)} ${bad}`);
   const after = edit(before);
+  noteFile(kind, "read");
   if (after === before) return async () => {};
   await backup(kind, before, loc);
   await writeText(loc.file, after);
+  noteFile(kind, "written");
   return async () => {
     if (await readText(loc.file) !== after) throw new Error(`${relPath(kind)} changed since, so it wasn't undone. Its backup is under Files.`);
     await writeText(loc.file, before);
@@ -1914,6 +2118,7 @@ async function connState(kind) {
     msg: relPath(kind).startsWith("/") ? "outside the home folder: choose the file itself" : ""};
   try {
     const bad = headerProblem(kind, await readText(loc.file));
+    noteFile(kind, "read");
     return bad ? {s: "header", via, msg: bad, name: loc.name} : {s: "ok", via, name: loc.name};
   } catch (e) { return {s: "error", via, msg: String(e.message || e)}; }
 }
@@ -1924,7 +2129,8 @@ async function refreshConn() {
   await loadLog();
   updateLog();
   updateDayMenu();
-  if ($("filesdlg").open) renderFiles();
+  STATE.config = await connState("config");
+  if (DAY === FILES_VIEW) renderFiles();
   if (DAY === APPS) renderApps();
   pageDataRefresh();
 }
@@ -1952,8 +2158,9 @@ async function connectFolder() {
 }
 async function connectFile(kind) {
   let fh;
-  try { [fh] = await window.showOpenFilePicker({id: "rtk-" + kind, multiple: false,
-    types: [{description: "CSV file", accept: {"text/csv": [".csv"]}}]}); }
+  const types = kind === "config" ? [{description: "toolkit.toml", accept: {"application/toml": [".toml"]}}]
+    : [{description: "CSV file", accept: {"text/csv": [".csv"]}}];
+  try { [fh] = await window.showOpenFilePicker({id: "rtk-" + kind, multiple: false, types}); }
   catch (e) { if (e.name !== "AbortError") toast("Couldn't open the file: " + e.message); return; }
   if (!(await permitted(fh, true))) { toast("Permission not given, so the page stays in copy mode"); return; }
   const bad = headerProblem(kind, await readText(fh));
@@ -1961,53 +2168,159 @@ async function connectFile(kind) {
   await rememberHandle(kind, fh);
   toast(`Connected ${fh.name}`);
 }
-function downloadBackup(kind) {
-  const b = (BACKUPS[kind] || []).at(-1);
+function downloadBackup(kind, i) {
+  const list = BACKUPS[kind] || [], b = i == null ? list.at(-1) : list[i];
   if (!b) return;
   const a = h("a", {href: URL.createObjectURL(new Blob([b.text], {type: "text/csv"})),
-    download: `${relPath(kind).split("/").at(-1)}.backup-${b.at.slice(0, 19).replace(/[-:T]/g, "")}.csv`});
+    download: `${relPath(kind).split("/").at(-1)}.backup-${b.at.slice(0, 19).replace(/[-:T]/g, "")}${FILES[kind] ? ".csv" : ""}`});
   document.body.append(a); a.click(); a.remove();
 }
 
+// ---- Files page (#files): every file the pages read and write, with its connection,
+// when this browser last read and wrote it, the header check, and its backups.
+const FILE_ROWS = ["applications", "rating", "layoff", "pagedata", "config"];
+const fmtWhen = iso => { if (!iso) return "never"; const d = new Date(iso);
+  return d.toLocaleDateString("en-US", {month: "short", day: "numeric"}) + " " + d.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"}); };
+// Status of one file, for the page: {s, text, sub}
+function fileStatus(k) {
+  if (k === "pagedata") {
+    const st = PD.state || {s: "none"};
+    const via = st.via === "file" ? "via its own file" : "via the folder";
+    if (st.s === "none" || st.s === "unsupported") return {s: "none", text: "Not connected", sub: "kept in this browser only"};
+    if (st.s === "off") return {s: "none", text: "Off", sub: "folder saving turned off"};
+    if (st.s === "prompt") return {s: "prompt", text: "Permission needed", sub: via};
+    if (st.s === "error" || st.s === "conflict") return {s: "error", text: st.s === "conflict" ? "Needs a decision" : "Problem", sub: st.msg || ""};
+    return {s: "ok", text: "Connected", sub: via};
+  }
+  const st = STATE[k];
+  if (!st || st.s === "none") return {s: "none", text: "Not connected", sub: k === "config" ? "edit it from Preferences once connected" : "copy mode"};
+  const via = st.via === "file" ? `via its own file (${st.name || CONN[k] && CONN[k].name || "file"})` : "via the folder";
+  if (st.s === "ok") return {s: "ok", text: "Connected", sub: via};
+  if (st.s === "missing") return {s: "missing", text: st.via === "folder" ? "Missing" : "Not found", sub: st.via === "folder" ? "created with the first row" : via};
+  if (st.s === "prompt") return {s: "prompt", text: "Permission needed", sub: via};
+  if (st.s === "header") return {s: "header", text: "Not used", sub: st.msg};
+  return {s: "error", text: "Problem", sub: st.msg || ""};
+}
+function headerCheck(k) {
+  if (!FILES[k]) return k === "config" ? "TOML (checked on the Preferences page)" : "JSON page data";
+  const st = STATE[k];
+  if (!st || st.s === "none" || st.s === "prompt") return "–";
+  if (st.s === "header") return "✗ " + st.msg;
+  if (st.s === "missing") return "starts with the right header";
+  return "✓ header OK";
+}
+// The dated copies beside a file (<name>.bak-YYYYMMDD), when it's reached through the folder.
+const BAK_SEEN = {};
+async function scanDatedCopies(k) {
+  BAK_SEEN[k] = null;
+  if (CONN[k] || !CONN.home || !(await permitted(CONN.home, false))) return;
+  try {
+    const parts = relPath(k).split("/");
+    let dir = CONN.home;
+    for (const p of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(p);
+    const found = [];
+    if (dir.entries) for await (const [name] of dir.entries()) if (name.startsWith(parts.at(-1) + ".bak-")) found.push(name);
+    BAK_SEEN[k] = found.sort();
+  } catch (e) { BAK_SEEN[k] = null; }
+}
+async function restoreBackup(k, i) {
+  const b = (BACKUPS[k] || [])[i];
+  if (!b) return;
+  if (!confirm(`Restore ${relPath(k)} to the version from ${fmtWhen(b.at)}?\n\nThe file's current text is backed up first.`)) return;
+  const loc = await fileHandle(k, {ask: true});
+  if (!loc) { toast(`${KIND_LABEL[k] || relPath(k)} isn't connected`); return; }
+  try {
+    const now = await readText(loc.file);
+    await backup(k, now, loc);
+    await writeText(loc.file, b.text);
+    noteFile(k, "written");
+    toast(`Restored ${relPath(k)} (the text before is in its backups)`);
+  } catch (e) { toast("Not restored: " + (e.message || e)); }
+  await refreshConn();
+}
+function backupCell(k) {
+  const list = BACKUPS[k] || [], dated = BAK_SEEN[k];
+  const pick = list.length ? h("select", {class: "sm bksel", "aria-label": `Backup of ${relPath(k)}`},
+    list.map((b, i) => [b, i]).reverse().map(([b, i]) => h("option", {value: String(i)}, fmtWhen(b.at)))) : null;
+  return h("div", {class: "bk"},
+    h("div", {}, dated == null ? (CONN.home && !CONN[k] ? "dated copies: –" : "dated copies: only with the folder")
+      : dated.length ? `${plural(dated.length, "dated copy", "dated copies")} beside it (latest ${dated.at(-1).split(".bak-")[1]})` : "no dated copies yet"),
+    h("div", {}, list.length ? `${plural(list.length, "version")} in this browser` : "no versions in this browser"),
+    pick ? h("div", {class: "row", style: "margin-top:4px;gap:6px"}, pick,
+      h("button", {class: "btn sm", type: "button", "data-act": "download", onclick: () => downloadBackup(k, +pick.value)}, "Download"),
+      h("button", {class: "btn sm", type: "button", "data-act": "restore", onclick: () => restoreBackup(k, +pick.value)}, "Restore…")) : null);
+}
+function fileActions(k) {
+  const st = k === "pagedata" ? PD.state || {} : STATE[k] || {};
+  const own = CONN[k];
+  const choose = k === "pagedata" ? pdConnectFile : k === "config" ? () => connectFile("config") : () => connectFile(k);
+  return h("div", {class: "acts"},
+    h("button", {class: "btn sm", type: "button", "data-act": "choose", onclick: choose}, own ? "Choose again…" : "Choose file…"),
+    st.s === "prompt" ? h("button", {class: "btn sm primary", type: "button", "data-act": "allow",
+      onclick: async () => { await permitted(own || CONN.home, true); refreshConn(); }}, "Allow") : null,
+    own ? h("button", {class: "btn sm quiet", type: "button", "data-act": "disconnect", onclick: () => {
+      if (k === "pagedata") PD_HANDLE = null; rememberHandle(k, null); }}, "Disconnect") : null);
+}
 function renderFiles() {
-  const body = [h("p", {class: "hint"}, "Connect your CSV files and the page adds and updates their rows itself: ",
-    "applications you mark applied, ratings and notices from Companies, status changes on the Applied page. ",
-    "It backs up the file first and never touches other rows. Your browser remembers the connection and asks ",
-    "for permission again after a restart. Not connected, everything works as before: copy the rows and paste them.")];
+  if (DAY !== FILES_VIEW) return;
+  const main = $("main");
   if (!fsSupported()) {
-    body.push(h("p", {class: "errors"}, "This browser can't write files from a page. Chrome or Edge can; until then, copy and paste."));
-    $("filesbody").replaceChildren(...body);
+    main.replaceChildren(h("div", {class: "files-page", id: "filesbody"}, h("section", {class: "fcard"}, h("h2", {}, "Your files"),
+      h("p", {class: "errors"}, "This browser can't write files from a page. Chrome or Edge can; until then, copy and paste."))));
     return;
   }
-  const hs = CONN.home ? (STATE.applications && STATE.applications.via === "folder" && STATE.applications.s === "prompt" ? "needs permission" : "connected") : "not connected";
-  body.push(h("section", {class: "savesec"},
-    h("h3", {}, "Your home folder", h("span", {class: "t-muted"}, " (the one with toolkit.toml, usually user/)")),
-    h("p", {class: "hint"}, CONN.home ? `“${CONN.home.name}”: ${hs}. Reaches every file below at its path, creates a missing one, ` +
-      "and keeps a dated copy beside a file before its first change each day." : "Recommended: one connection for every file, with backups beside them."),
-    h("div", {class: "fgrid"},
-      h("button", {class: "btn" + (CONN.home ? "" : " primary"), type: "button", onclick: connectFolder}, CONN.home ? "Choose another folder…" : "Connect folder…"),
-      CONN.home && hs === "needs permission" ? h("button", {class: "btn", type: "button", onclick: async () => { await permitted(CONN.home, true); refreshConn(); }}, "Allow again") : null,
-      CONN.home ? h("button", {class: "linkbtn", type: "button", onclick: () => rememberHandle("home", null)}, "Disconnect") : null)));
-  const label = st => !st || st.s === "none" ? "Not connected" : st.s === "ok" ? `Connected (${st.via === "file" ? st.name : "folder"})`
-    : st.s === "missing" ? (st.via === "folder" ? "Created with the first row" : "Not found") : st.s === "prompt" ? "Needs permission"
-    : st.s === "header" ? `Not used: it ${st.msg}` : `Problem: ${st.msg}`;
-  body.push(dtable(["File", "Path", "Status", ""], KINDS.map(k => {
-    const st = STATE[k], n = (BACKUPS[k] || []).length;
-    return h("tr", {"data-kind": k},
-      h("td", {}, KIND_LABEL[k]), h("td", {class: "wrap"}, h("code", {}, relPath(k))),
-      h("td", {class: "wrap status"}, label(st)),
-      h("td", {class: "links"},
-        h("button", {class: "linkbtn", type: "button", onclick: () => connectFile(k)}, CONN[k] ? "Choose again…" : "Choose file…"),
-        st && st.s === "prompt" ? [" · ", h("button", {class: "linkbtn", type: "button",
-          onclick: async () => { await permitted(CONN[k] || CONN.home, true); refreshConn(); }}, "Allow")] : null,
-        CONN[k] ? [" · ", h("button", {class: "linkbtn", type: "button", onclick: () => rememberHandle(k, null)}, "Disconnect")] : null,
-        n ? [" · ", h("button", {class: "linkbtn", type: "button", tip: `${plural(n, "earlier version")} kept in this browser`,
-          onclick: () => downloadBackup(k)}, "Download backup")] : null));
-  })));
-  body.push(pageDataSection());
-  $("filesbody").replaceChildren(...body);
+  const hs = CONN.home ? (STATE.applications && STATE.applications.via === "folder" && STATE.applications.s === "prompt" ? "prompt" : "ok") : "none";
+  const home = h("section", {class: "fcard", id: "homecard"},
+    h("h2", {}, "Home folder"),
+    dlgIntro(CONN.home ? `“${CONN.home.name}” · ${hs === "prompt" ? "permission needed" : "connected"}` : "Not connected. One connection reaches every file below.",
+      "Connect your home folder (the one with toolkit.toml, usually user/) and both pages reach every file at its path, create a missing one, " +
+      "and keep a dated copy beside a file before its first change each day. Your browser remembers the connection and asks for " +
+      "permission again after a restart. Not connected, everything works as before: copy the rows and paste them."),
+    h("div", {class: "row"},
+      h("button", {class: "btn" + (CONN.home ? "" : " primary"), type: "button", id: "connectfolder", onclick: connectFolder}, CONN.home ? "Choose another folder…" : "Connect folder…"),
+      hs === "prompt" ? h("button", {class: "btn primary", type: "button", onclick: async () => { await permitted(CONN.home, true); refreshConn(); }}, "Allow again") : null,
+      CONN.home ? h("button", {class: "btn quiet", type: "button", onclick: () => rememberHandle("home", null)}, "Disconnect") : null));
+  const act = fileActivity();
+  const rows = FILE_ROWS.map(k => {
+    const st = fileStatus(k), a = act[k] || {};
+    const where = CONN[k] ? `its own file: ${CONN[k].name}` : CONN.home ? `${CONN.home.name}/${relPath(k)}` : relPath(k);
+    return h("tr", {"data-kind": k, "data-state": st.s},
+      h("td", {class: "fname"}, h("b", {}, k === "pagedata" ? "Page data (marks, notes, views)" : KIND_LABEL[k]), h("code", {}, where)),
+      h("td", {class: "status"}, h("span", {class: "fst", "data-s": st.s}, st.text), st.sub ? h("span", {class: "fsub"}, st.sub) : null),
+      h("td", {class: "times"}, h("div", {}, "read " + fmtWhen(a.read)), h("div", {}, "written " + fmtWhen(a.written))),
+      h("td", {class: "hdr"}, headerCheck(k)),
+      h("td", {}, backupCell(k)),
+      h("td", {}, fileActions(k)));
+  });
+  const n = FILE_ROWS.filter(k => fileStatus(k).s === "ok").length;
+  $("tab-files-n").textContent = n ? `(${n})` : "";
+  main.replaceChildren(h("div", {class: "files-page", id: "filesbody"}, home,
+    h("section", {class: "fcard"}, h("h2", {}, "Files"),
+      dlgIntro("Each file the pages read or write, from this browser's point of view.",
+        "“Read” and “written” are when this browser last read or changed the file. Versions kept in this browser are the file's text " +
+        "before each change (the last 20); Restore asks first and backs up the current text before writing."),
+      h("div", {class: "tablewrap"}, h("table", {class: "ftable"},
+        h("thead", {}, h("tr", {}, ["File", "Status", "Activity", "Check", "Backups", ""].map(t => h("th", {}, t)))),
+        h("tbody", {}, rows)))),
+    // page-data options (save now, allow, conflicts, folder on/off) only when they apply:
+    // not connected, the table's page-data row already says so and offers Choose file
+    PD.state.s && !["none", "unsupported"].includes(PD.state.s) && (CONN.pagedata || CONN.home)
+      ? h("section", {class: "fcard", id: "pdcard"}, pageDataSection()) : null));
+  for (const k of FILE_ROWS) if (BAK_SEEN[k] === undefined) scanDatedCopies(k).then(() => { if (DAY === FILES_VIEW) renderFiles(); });
 }
-function openFiles() { renderFiles(); $("filesdlg").showModal(); }
+async function showFilesPage() {
+  document.body.classList.add("files-view");
+  $("title").textContent = document.title = "Files";
+  $("window").textContent = "Connections are kept in this browser; nothing is uploaded.";
+  renderFiles();
+  refreshConn();
+}
+const FILES_VIEW = "files";
+function openFiles() {
+  document.querySelectorAll("dialog[open]").forEach(d => d.close());
+  history.replaceState(null, "", "#" + FILES_VIEW);
+  show(FILES_VIEW);
+}
 
 // The To save dialog: which mode it's in, and a "Write to files" button when it can.
 function fileModeNote() {
@@ -2155,7 +2468,16 @@ function appEditRequest() {
 // ---- applied page: every application in the log, with its status
 const DEFAULT_STATUSES = ["Pending", "Recruiter contact", "Interview request", "Interviewing", "Offer", "Rejected", "Withdrawn"];
 const INTERVIEW_STATUSES = ["Interviewing", "Interview request"];
-let APF = {q: "", status: "all", age: "any", follow: false, due: false, sort: "applied", dir: -1, ...lsGet("jobwatch.appsview", {})};
+let APF = {q: "", status: "all", group: "all", age: "any", follow: false, due: false, sort: "applied", dir: -1, ...lsGet("jobwatch.appsview", {})};
+// The log's status spellings, grouped: closed (rejected, withdrawn, ghosted, filled...),
+// interviewing (interviews, screens, an offer), active (pending and everything else).
+const GROUPS = [["active", "Active"], ["interviewing", "Interviewing"], ["closed", "Closed"]];
+function statusGroup(status) {
+  const t = (status || "").toLowerCase();
+  if (/reject|withdr|closed|ghost|filled|not continu|did not|declin|hired|passed over|no longer|cancel|not a fit|ended/.test(t)) return "closed";
+  if (/interview|screen|onsite|on-site|technical|offer|final round/.test(t)) return "interviewing";
+  return "active";
+}
 let APP_EDIT = null;
 function daysSince(d) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d || "")) return null;
@@ -2192,6 +2514,7 @@ function passesApp(r) {
   const term = APF.q.trim().toLowerCase();
   if (term && ![r.company, r.role, r.status].join(" ").toLowerCase().includes(term)) return false;
   if (APF.status !== "all" && (r.status || "").toLowerCase() !== APF.status.toLowerCase()) return false;
+  if (APF.group && APF.group !== "all" && statusGroup(r.status) !== APF.group) return false;
   if (APF.follow && !followUp(r)) return false;
   if (APF.due && !fuDue(r)) return false;
   const age = daysSince(r.applied);
@@ -2259,10 +2582,10 @@ function appsShell() {
         onchange: e => { APF.follow = e.target.checked; saveAPF(); renderApps(); }}), " Needs follow-up"),
       h("label", {}, h("input", {type: "checkbox", id: "apps-due", checked: APF.due,
         onchange: e => { APF.due = e.target.checked; saveAPF(); renderApps(); }}), " Follow-up due"),
-      h("button", {class: "btn", type: "button", id: "apps-ics", tip: "Download a calendar file (.ics) with a reminder for every follow-up due",
+      h("button", {class: "btn sm", type: "button", id: "apps-ics", tip: "Download a calendar file (.ics) with a reminder for every follow-up due",
         onclick: () => downloadIcs(shownLogRows().filter(fuDue))}, "📅 Due to calendar"),
       h("span", {class: "spacer"}),
-      h("button", {class: "btn", type: "button", id: "apps-files", onclick: openFiles}, "Files…")),
+      h("button", {class: "btn sm", type: "button", id: "apps-files", onclick: openFiles}, "Your files…")),
     h("div", {id: "apps-table"}));
   $("main").replaceChildren(box);
 }
@@ -2271,19 +2594,24 @@ function renderApps() {
   if (!$("apps")) appsShell();
   $("window").textContent = appsSourceLine();
   const all = shownLogRows(), rows = all.filter(passesApp).sort(cmpApp), statuses = statusList(all);
-  // summary: counts by status, and how many need a follow-up
-  const counts = new Map();
-  for (const r of all) { const s = r.status || "no status"; counts.set(s, (counts.get(s) || 0) + 1); }
+  // summary: the status groups (each one a filter), how many need a follow-up, how many are due
+  const byGroup = Object.fromEntries(GROUPS.map(([g]) => [g, 0]));
+  for (const r of all) byGroup[statusGroup(r.status)]++;
+  const spellings = g => [...new Set(all.filter(r => statusGroup(r.status) === g).map(r => r.status || "no status"))].join(", ");
   const stale = all.filter(followUp).length;
   $("apps-summary").replaceChildren(
-    h("div", {class: "chips"},
-      h("span", {class: "chip"}, plural(all.length, "application")),
-      [...counts].sort((a, b) => b[1] - a[1]).map(([s, n]) => h("button", {class: "chip linkchip", type: "button", "aria-pressed": String(APF.status === s),
-        onclick: () => { APF.status = APF.status === s ? "all" : s; saveAPF(); renderApps(); }}, `${s} ${n}`)),
-      stale ? h("button", {class: "chip warnchip", type: "button", "aria-pressed": String(APF.follow),
+    h("div", {class: "apps-groups", role: "group", "aria-label": "Status groups"},
+      h("button", {class: "agrp", type: "button", "data-g": "all", "aria-pressed": String(APF.group === "all" && !APF.follow),
+        onclick: () => { APF.group = "all"; APF.follow = false; saveAPF(); renderApps(); }}, "All ", h("b", {}, all.length)),
+      GROUPS.map(([g, label]) => h("button", {class: "agrp", type: "button", "data-g": g, "aria-pressed": String(APF.group === g),
+        tip: spellings(g) ? `Statuses in your log: ${spellings(g)}` : "None in your log",
+        onclick: () => { APF.group = APF.group === g ? "all" : g; saveAPF(); renderApps(); }}, h("i"), label, " ", h("b", {}, byGroup[g]))),
+      stale ? h("button", {class: "agrp", type: "button", "data-g": "follow", "aria-pressed": String(APF.follow),
         onclick: () => { APF.follow = !APF.follow; saveAPF(); renderApps(); }}, `${stale} need a follow-up`) : null,
-      dueChip(all)),
-    h("p", {class: "hint"}, "Counts come from your log, and statuses weren't always kept up to date, so read them as a rough picture, not outcomes."));
+      dueChip(all),
+      infoBtn("Counts come from your log, and statuses weren't always kept up to date, so read them as a rough picture, not outcomes.",
+        {label: "About these counts"})),
+    h("p", {class: "sr-only"}, "Counts come from your log, and statuses weren't always kept up to date, so read them as a rough picture, not outcomes."));
   $("apps-status-wrap").replaceChildren(h("label", {}, "Status ", h("select", {id: "apps-status",
     onchange: e => { APF.status = e.target.value; saveAPF(); renderApps(); }},
     h("option", {value: "all", selected: APF.status === "all"}, "all"),
@@ -2298,14 +2626,15 @@ function renderApps() {
   const keyText = r => [r._key.company, r._key.role, r._key.applied, r._key.url].join("|");
   const rowEl = r => {
     const fu = followUp(r), day = cardFor(r), editing = APP_EDIT === keyText(r);
-    const status = h("select", {class: "app-status", "aria-label": `Status for ${r.company}, ${r.role}`,
-      onchange: e => updateApp(r, {status: e.target.value})},
+    const status = h("select", {class: "app-status", "data-g": statusGroup(r.status), "aria-label": `Status for ${r.company}, ${r.role}`,
+      tip: "Click to change the status", onchange: e => updateApp(r, {status: e.target.value})},
       statusList([r, ...all]).map(s => h("option", {value: s, selected: s === r.status}, s)));
     if (!r.status) status.prepend(h("option", {value: "", selected: true}, "–"));
     if (editing) {
       const inp = (k, label) => h("input", {class: "app-edit", "data-field": k, value: r[k] || "", "aria-label": label});
       return h("tr", {class: "app-row editing", "data-key": keyText(r)},
-        h("td", {}, r.company), h("td", {class: "wrap"}, inp("role", "Role")), h("td", {}, r.applied || "–"), h("td", {}, r.updated || "–"),
+        h("td", {}, r.company), h("td", {class: "wrap"}, inp("role", "Role")),
+        h("td", {class: "dates"}, r.applied || "–", r.updated ? h("div", {class: "t-muted upd"}, "upd " + r.updated) : null),
         h("td", {}, status), followUpCell(r), h("td", {}, inp("salary", "Salary")), h("td", {class: "wrap"}, inp("url", "Link")),
         h("td", {class: "links"},
           h("button", {class: "linkbtn", type: "button", onclick: e => {
@@ -2318,21 +2647,21 @@ function renderApps() {
     return h("tr", {class: "app-row" + (r._pending ? " pending" : ""), "data-key": keyText(r)},
       h("td", {}, r.company),
       h("td", {class: "wrap"}, httpsUrl(r.url) ? h("a", {href: r.url, target: "_blank", rel: "noopener"}, r.role || "(no role)") : r.role || "(no role)"),
-      h("td", {}, r.applied || "–"), h("td", {}, r.updated || "–"),
+      h("td", {class: "dates"}, r.applied || "–", r.updated ? h("div", {class: "t-muted upd"}, "upd " + r.updated) : null),
       h("td", {}, status, fu ? h("div", {class: "t-muted followup"}, fu) : null,
         r._pending ? h("div", {class: "t-muted"}, "waiting in To save") : null, stageLine(r, keyText(r))),
       followUpCell(r),
-      h("td", {class: "num"}, r.salary || "–"),
+      h("td", {class: "pay"}, r.salary || "–"),
       h("td", {class: "links"}, day ? h("a", {href: "#" + day, tip: "The card, on the day it was found"}, "Card") : null),
-      h("td", {class: "links"}, h("button", {class: "linkbtn", type: "button", "aria-label": `Edit ${r.company}, ${r.role}`,
-        onclick: () => { APP_EDIT = keyText(r); renderApps(); }}, "Edit"), " · ",
-        h("button", {class: "linkbtn addstage", type: "button", "aria-label": `Add an interview stage for ${r.company}, ${r.role}`,
+      h("td", {class: "rowacts"}, h("button", {class: "btn sm quiet", type: "button", "aria-label": `Edit ${r.company}, ${r.role}`,
+        onclick: () => { APP_EDIT = keyText(r); renderApps(); }}, "Edit"),
+        h("button", {class: "btn sm quiet addstage", type: "button", "aria-label": `Add an interview stage for ${r.company}, ${r.role}`,
           onclick: () => { STAGE_EDIT = {key: keyText(r), i: -1}; renderApps(); }}, "+ Stage")));
   };
   $("apps-table").replaceChildren(rows.length ? h("table", {class: "dtable apps-table"},
-    h("thead", {}, h("tr", {}, th("company", "Company"), th("role", "Role"), th("applied", "Applied"), th("updated", "Updated"),
+    h("thead", {}, h("tr", {}, th("company", "Company"), th("role", "Role"), th("applied", "Applied"),
       th("status", "Status"), th("follow_up", "Follow up"), th("salary", "Salary"), h("th", {}, "Card"), h("th", {}, ""))),
-    h("tbody", {}, rows.map(r => [rowEl(r), stageFormRow(r, keyText(r), 9)])))
+    h("tbody", {}, rows.map(r => [rowEl(r), stageFormRow(r, keyText(r), 8)])))
     : h("p", {class: "empty"}, all.length ? "No applications match these filters." : appsSourceLine()));
 }
 async function showApps() {
@@ -2342,15 +2671,10 @@ async function showApps() {
   await loadLog();
   renderApps();
 }
-function appsMenuOption(sel) {
-  let opt = sel.querySelector(`option[value="${APPS}"]`);
-  if (!opt) {
-    opt = h("option", {value: APPS});
-    const marked = sel.querySelector(`option[value="${SAVED}"]`);
-    if (marked) marked.after(opt); else sel.prepend(opt);
-  }
+// The Applications tab shows how many applications the log has.
+function appsMenuOption() {
   const n = LOG.rows.length || (LOGDATA() ? LOGDATA().rows.length : 0);
-  opt.textContent = `📋 Applications${n ? ` (${n})` : ""}`;
+  $("tab-apps-n").textContent = n ? `(${n})` : "";
 }
 
 // ---- follow-ups: a date to follow up on per application, a Due filter, calendar reminders
@@ -2385,16 +2709,21 @@ function dueChip(all) {
 function followUpCell(r) {
   const v = ISO_RE.test(r.follow_up || "") ? r.follow_up : "", sug = v ? null : suggestFollowUp(r);
   const set = val => updateApp(r, {follow_up: val}, {touch: false});
+  const due = v && fuDue(r);
+  const chipText = v ? (due ? (v < today() ? "overdue" : "due today") : `Follow up ${shortDay(v)}`) : sug ? "Set follow-up" : "–";
   return h("td", {class: "followcell"},
-    h("input", {type: "date", class: "app-follow", value: v, "aria-label": `Follow up on (${r.company}, ${r.role})`,
-      onchange: e => set(e.target.value)}),
-    v ? [fuDue(r) ? h("span", {class: "chip warnchip duechip"}, v < today() ? "overdue" : "due today") : null,
-      h("button", {class: "linkbtn icsone", type: "button", "aria-label": `Calendar reminder for ${r.company}`,
-        tip: "Download a calendar reminder (.ics)", onclick: () => downloadIcs([r])}, "📅"),
-      h("button", {class: "linkbtn fuclear", type: "button", "aria-label": `Clear the follow-up date for ${r.company}`,
-        onclick: () => set("")}, "✕")]
-      : sug ? h("button", {class: "linkbtn fusuggest", type: "button", "data-date": sug,
-        tip: "Suggested from your follow-up rules ([plugins.applied])", onclick: () => set(sug)}, `Set ${sug}`) : null);
+    h("details", {class: "fuedit"},
+      h("summary", {"aria-label": `Follow-up for ${r.company}, ${r.role}: ${v || "not set"}`},
+        h("span", {class: "fuchip" + (v ? " set" : "") + (due ? " due duechip" : ""), tip: v ? `Follow up on ${v}` : sug ? `Suggested: ${sug}` : null}, chipText)),
+      h("div", {class: "fupop"},
+        h("input", {type: "date", class: "app-follow sm", value: v, "aria-label": `Follow up on (${r.company}, ${r.role})`,
+          onchange: e => set(e.target.value)}),
+        v ? [h("button", {class: "btn sm icsone", type: "button", "aria-label": `Calendar reminder for ${r.company}`,
+            tip: "Download a calendar reminder (.ics)", onclick: () => downloadIcs([r])}, "📅"),
+          h("button", {class: "btn sm danger fuclear", type: "button", "aria-label": `Clear the follow-up date for ${r.company}`,
+            onclick: () => set("")}, "Clear")]
+          : sug ? h("button", {class: "btn sm fusuggest", type: "button", "data-date": sug,
+            tip: "Suggested from your follow-up rules ([plugins.applied])", onclick: () => set(sug)}, `Use ${shortDay(sug)}`) : null)));
 }
 
 // Calendar file (RFC 5545): one all-day event per follow-up, CRLF lines folded at 75 octets.
@@ -2633,11 +2962,13 @@ function renderCompanies() {
   $("cobody").replaceChildren(
     h("div", {class: "fgrid", style: "margin:8px 0"}, h("label", {}, "Companies ", scope),
       h("span", {class: "t-muted"}, `${plural(list.length, "company")} · ${todo.length} unrated or stale`)),
-    h("p", {class: "hint"}, "Ratings come from user/reference/company-ratings.csv and layoff notices from the files in " +
-      "user/reference/layoffs/; nothing here is fetched. Open a research link, then use Add… to record what you saw " +
-      "(it waits in To save). Or copy a request and Claude looks the ratings up (a few companies at a time)."),
+    dlgIntro("Ratings and layoff notices for the companies in view. Nothing here is fetched.",
+      "Ratings come from user/reference/company-ratings.csv and layoff notices from the files in user/reference/layoffs/. " +
+      "Open a research link, then use Add… to record what you saw (it waits in To save). Or copy a request and Claude " +
+      "looks the ratings up (a few companies at a time)."),
+    h("div", {class: "tablewrap"},
     list.length ? dtable(["Company", "Roles", "Best", "Rating", "Layoffs", "Research", ""], rows)
-      : h("p", {class: "empty"}, "No companies in this view."));
+      : h("p", {class: "empty"}, "No companies in this view.")));
   $("cocopy").disabled = !todo.length;
   $("cobody").append(snoozedList());
   if (JUST_ADDED) {
@@ -2734,6 +3065,10 @@ async function poll() {
 // age but below "Any time" (99999999), so undated jobs sort last and show only under Any time.
 const POSTED_LOOKBACK = 7, UNKNOWN_AGE = 99999, NO_DATE = 99999990, LAST7 = "last7", CUSTOM = "custom";
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/, RANGE_RE = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/;
+const LIST_RE = /^\d{4}-\d{2}-\d{2}(,\d{4}-\d{2}-\d{2})+$/;
+// "2026-12-19,2026-12-21" -> the days, sorted and once each (a list of one is just that day)
+const listOf = key => LIST_RE.test(key || "") ? [...new Set(key.split(","))].sort() : null;
+const listKey = days => { const d = [...new Set(days)].sort(); return d.length === 1 ? d[0] : d.join(","); };
 const localDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 function addDays(day, n) { const d = new Date(day + "T12:00:00"); d.setDate(d.getDate() + n); return localDay(d); }
 const shortDay = day => new Date(day + "T12:00:00").toLocaleDateString("en-US", {month: "short", day: "numeric"});
@@ -2786,19 +3121,21 @@ function dateChip(j) {
 const latestDay = () => (JOBWATCH.days || []).filter(d => DAY_RE.test(d)).sort().at(-1) || null;
 function rangeOf(key) {
   if (key === LAST7) { const last = latestDay(); return last ? [addDays(last, -6), last] : null; }
+  const list = listOf(key);
+  if (list) return [list[0], list.at(-1)];
   const m = RANGE_RE.exec(key || "");
   return m ? (m[1] <= m[2] ? [m[1], m[2]] : [m[2], m[1]]) : null;
 }
-// A view built from several day files: a range, or one day grouped by posting date.
-const isComposite = key => !!rangeOf(key) || (F.by === "posted" && DAY_RE.test(key || ""));
+// A view built from several day files: a range, a list of days, or one day grouped by posting date.
+const isComposite = key => !!rangeOf(key) || (DAY_RE.test(key || "") && (F.by === "posted" || !(JOBWATCH.days || []).includes(key)));
 // The found-day files that can hold jobs for from..to (posted: up to POSTED_LOOKBACK days later).
 function filesFor(from, to) {
   const last = F.by === "posted" ? addDays(to, POSTED_LOOKBACK) : to;
   return (JOBWATCH.days || []).filter(d => DAY_RE.test(d) && d >= from && d <= last).sort();
 }
 async function composeView(key) {
-  const [from, to] = rangeOf(key) || [key, key];
-  for (const d of filesFor(from, to)) {
+  const [from, to] = rangeOf(key) || [key, key], list = listOf(key);
+  for (const d of list ? [...new Set(list.flatMap(x => filesFor(x, x)))] : filesFor(from, to)) {
     const c = JOBWATCH[d];
     if (!c || (c.live && c.live.running)) { try { await loadScript(`data/${d}.js?t=${Date.now()}`); } catch (e) { /* that day is gone */ } }
   }
@@ -2808,21 +3145,23 @@ async function composeView(key) {
 // "Home" is the file whose runs and live progress the page shows: the day itself, or
 // the newest day in a range; only its jobs keep their "new this run" flag.
 function composeFrom(key, from, to) {
-  const range = !!rangeOf(key), files = filesFor(from, to).filter(d => JOBWATCH[d]);
+  const list = listOf(key), pick = list ? new Set(list) : null;
+  const range = !!rangeOf(key);
+  const files = (list ? [...new Set(list.flatMap(d => filesFor(d, d)))].sort() : filesFor(from, to)).filter(d => JOBWATCH[d]);
   const home = range ? files.filter(d => d <= to).at(-1) || null : (JOBWATCH[key] ? key : null);
   const seen = new Set(), jobs = [];
   for (const fd of files) {
     const d = prepDay(JOBWATCH[fd]);
     for (const j of d.jobs) {
       const k = F.by === "posted" ? j._post_day : j._found_day;
-      if (k < from || k > to || seen.has(j.id)) continue;
+      if (k < from || k > to || (pick && !pick.has(k)) || seen.has(j.id)) continue;
       seen.add(j.id);
       jobs.push(fd === home ? j : {...j, is_new: false});
     }
   }
   const by = F.by === "posted" ? "by posting date" : "by day found";
   const H = home && JOBWATCH[home];
-  return {day: key, label: range ? `${shortDay(from)} – ${shortDay(to)} · ${by}` : `${key} · ${by}`, composite: true,
+  return {day: key, label: list ? `${dayLabel(key)} · ${by}` : range ? `${shortDay(from)} – ${shortDay(to)} · ${by}` : `${key} · ${by}`, composite: true,
     jobs, runs: H ? H.runs : [], errors: H ? H.errors : [], error_jobs: H ? H.error_jobs || [] : [],
     live: H ? H.live : null, _home: home, _range: [from, to]};
 }
@@ -2832,6 +3171,9 @@ const recompose = day => DATA && DATA._range ? composeFrom(day, ...DATA._range) 
 function dayLabel(key) {
   if (key === LAST7) return "Last 7 days";
   if (key === CUSTOM) return "Custom range…";
+  if (key === SAVED) return "★ Marked, all days";
+  const list = listOf(key);
+  if (list) return list.length <= 3 ? list.map(shortDay).join(", ") : `${list.length} days (${shortDay(list[0])} – ${shortDay(list.at(-1))})`;
   const r = RANGE_RE.test(key) && rangeOf(key);
   return r ? `${shortDay(r[0])} – ${shortDay(r[1])}` : key;
 }
@@ -2839,40 +3181,238 @@ function dayLabel(key) {
 // grouping by posting date), newest first. "Marked" is added by updateDayMenu().
 let EXTRA_KEYS = [];
 function buildDayOptions(extra = []) {
-  EXTRA_KEYS = [...new Set([...EXTRA_KEYS, ...extra.filter(k => k && k !== SAVED && k !== APPS && k !== LAST7 && k !== CUSTOM)])];
+  EXTRA_KEYS = [...new Set([...EXTRA_KEYS, ...extra.filter(k => k && k !== SAVED && k !== APPS && k !== FILES_VIEW && k !== LAST7 && k !== CUSTOM)])];
+  if (typeof renderCal === "function" && CAL.open) renderCal();
   const found = (JOBWATCH.days || []).filter(d => DAY_RE.test(d));
   const posted = F.by === "posted" ? Object.values(JOBWATCH.posted || {}).flatMap(o => Object.keys(o)) : [];
-  const days = [...new Set([...found, ...posted, ...EXTRA_KEYS.filter(k => DAY_RE.test(k) || !RANGE_RE.test(k))])].sort().reverse();
-  const ranges = EXTRA_KEYS.filter(k => RANGE_RE.test(k));
+  const days = [...new Set([...found, ...posted, ...EXTRA_KEYS.filter(k => DAY_RE.test(k) || !(RANGE_RE.test(k) || LIST_RE.test(k)))])].sort().reverse();
+  const ranges = EXTRA_KEYS.filter(k => RANGE_RE.test(k) || LIST_RE.test(k));
   const sel = $("day"), keep = sel.value;
   sel.replaceChildren(...[LAST7, ...ranges, CUSTOM, ...days].map(k => h("option", {value: k}, dayLabel(k))));
   updateDayMenu();
   if (keep && [...sel.options].some(o => o.value === keep)) sel.value = keep;
 }
 function onDayPick(key) {
-  const pick = $("rangepick");
-  if (key === CUSTOM) {
-    const r = rangeOf(DAY) || [addDays(latestDay() || localDay(new Date()), -6), latestDay() || localDay(new Date())];
-    $("rangefrom").value = r[0]; $("rangeto").value = r[1];
-    pick.classList.remove("hidden");
-    $("rangefrom").focus();
-    return;
-  }
-  pick.classList.add("hidden");
+  if (key === CUSTOM) { openCal(); return; }
   show(key);
 }
-$("rangego").addEventListener("click", () => {
-  const from = $("rangefrom").value, to = $("rangeto").value;
-  if (!DAY_RE.test(from) || !DAY_RE.test(to)) { toast("Pick both dates"); return; }
-  const key = from <= to ? `${from}..${to}` : `${to}..${from}`;
-  buildDayOptions([key]);
-  $("rangepick").classList.add("hidden");
-  show(key);
-});
 $("groupby").addEventListener("input", () => {
   F.by = $("groupby").value;
   buildDayOptions();
+  if (CAL.open) renderCal();
   if (DAY && DAY !== SAVED) show(DAY); else apply();
+});
+
+// ---- the date calendar: a month view in place of the Day menu. A dot under each date
+// with data (found days, and posting days from data/dates.json when grouping by posting
+// date), sized by how many jobs; the newest run's days marked apart. Click: one day;
+// click another: the range between; Cmd/Ctrl-click: add or remove days; drag: a range.
+// Keyboard: arrows, PageUp/PageDown (month), Home/End (week), Enter/Space (pick),
+// Shift+Enter (range to here), Ctrl/Cmd+Enter (add/remove), Escape. The pick becomes the
+// page's key: a day, "from..to" or a list "a,b,c" (in the URL, saved views keep it).
+const CAL = {open: false, month: null, focus: null, sel: [], anchor: null, drag: null};
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const monthOf = day => day.slice(0, 7);
+function addMonths(ym, n) { const [y, m] = ym.split("-").map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }
+// {day: {n: jobs or null (not counted), fresh: bool}} for the current grouping
+function calDays() {
+  const out = {}, posted = JOBWATCH.posted || {}, latest = latestDay();
+  const add = (d, n, fresh) => {
+    const o = out[d] || (out[d] = {n: null, fresh: false});
+    if (n != null) o.n = (o.n || 0) + n;
+    if (fresh) o.fresh = true;
+  };
+  const found = (JOBWATCH.days || []).filter(d => DAY_RE.test(d));
+  if (F.by === "posted") {
+    for (const fd of found) {
+      const idx = posted[fd];
+      if (!idx) { add(fd, null, fd === latest); continue; }  // an older day without the index: its found day
+      for (const [pd, n] of Object.entries(idx)) add(pd, n, fd === latest);
+    }
+  } else {
+    for (const fd of found) {
+      const idx = posted[fd];
+      add(fd, idx ? Object.values(idx).reduce((a, b) => a + b, 0) : null, fd === latest);
+    }
+  }
+  return out;
+}
+// The days a key selects (for highlighting), in order.
+function keyDays(key) {
+  const list = listOf(key);
+  if (list) return list;
+  const r = rangeOf(key);
+  if (r) { const out = []; for (let d = r[0]; d <= r[1]; d = addDays(d, 1)) out.push(d); return out; }
+  return DAY_RE.test(key || "") ? [key] : [];
+}
+function calSelKey() {
+  const sel = [...new Set(CAL.sel)].sort();
+  if (!sel.length) return null;
+  if (sel.length === 1) return sel[0];
+  // contiguous: a range key; otherwise a list
+  let run = true;
+  for (let i = 1; i < sel.length; i++) if (addDays(sel[i - 1], 1) !== sel[i]) { run = false; break; }
+  return run ? `${sel[0]}..${sel.at(-1)}` : listKey(sel);
+}
+function calSelText() {
+  const key = calSelKey();
+  if (!key) return "Pick a day";
+  const days = calDays(), sel = keyDays(key);
+  const n = sel.reduce((a, d) => a + ((days[d] && days[d].n) || 0), 0), withData = sel.filter(d => days[d]).length;
+  return `${DAY_RE.test(key) ? longDay(key) : dayLabel(key)} · ${plural(withData, "day")} with data` + (n ? ` · ${plural(n, "job")}` : "");
+}
+const monthBounds = () => {
+  const have = Object.keys(calDays()).sort(), now = monthOf(localDay(new Date()));
+  const first = have.length ? monthOf(have[0]) : now, last = have.length ? monthOf(have.at(-1)) : now;
+  return [first < now ? first : now, last > now ? last : now];
+};
+function calDayLabel(d, info) {
+  const dt = new Date(d + "T12:00:00").toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"});
+  const what = !info ? "no data" : info.n == null ? "has data" : plural(info.n, "job");
+  return `${dt}, ${what}` + (info && info.fresh ? ", newest run" : "") + (CAL.sel.includes(d) ? ", selected" : "");
+}
+function renderCal() {
+  const pop = $("calpop"), days = calDays(), [minM, maxM] = monthBounds();
+  if (!CAL.month) CAL.month = monthOf(CAL.focus || CAL.sel[0] || latestDay() || localDay(new Date()));
+  if (CAL.month < minM) CAL.month = minM;
+  if (CAL.month > maxM) CAL.month = maxM;
+  const [y, m] = CAL.month.split("-").map(Number);
+  const first = new Date(y, m - 1, 1), start = (first.getDay() + 6) % 7, nDays = new Date(y, m, 0).getDate();
+  const sel = new Set(CAL.sel), sorted = [...sel].sort(), lo = sorted[0], hi = sorted.at(-1);
+  const contiguous = calSelKey() && !LIST_RE.test(calSelKey());
+  const today = localDay(new Date());
+  if (!CAL.focus || monthOf(CAL.focus) !== CAL.month) CAL.focus = (lo && monthOf(lo) === CAL.month) ? lo : `${CAL.month}-01`;
+  const cells = [];
+  for (let i = 0; i < start; i++) cells.push(h("span", {class: "cal-day out", "aria-hidden": "true"}));
+  for (let n = 1; n <= nDays; n++) {
+    const d = `${CAL.month}-${String(n).padStart(2, "0")}`, info = days[d];
+    const lvl = info && info.n != null ? (info.n >= 40 ? " l3" : info.n >= 12 ? " l2" : "") : "";
+    const cls = ["cal-day", info ? "" : "empty", info && info.fresh ? "new" : "", d === today ? "today" : "",
+      sel.has(d) ? "sel" : "", contiguous && lo && d > lo && d < hi ? "inrange" : ""].filter(Boolean).join(" ");
+    cells.push(h("button", {type: "button", class: cls, "data-day": d, role: "gridcell", tabIndex: d === CAL.focus ? 0 : -1,
+      "aria-selected": String(sel.has(d)), "aria-label": calDayLabel(d, info)},
+      h("span", {class: "dn"}, String(n)),
+      h("span", {class: "dots"}, info ? h("span", {class: "dot" + lvl + (info.n == null ? " unknown" : "")}) : null),
+      info && info.n ? h("span", {class: "cn"}, info.n > 99 ? "99+" : String(info.n)) : null));
+  }
+  const presets = [["Today", () => [latestDay() || today]], ["Last 7 days", () => keyDays(LAST7)],
+    ["This week", () => { const t = new Date(today + "T12:00:00"), mon = addDays(today, -((t.getDay() + 6) % 7)); return keyDays(`${mon}..${addDays(mon, 6)}`); }]];
+  pop.replaceChildren(
+    h("div", {class: "cal-presets", role: "group", "aria-label": "Quick picks"},
+      presets.map(([label, f]) => h("button", {class: "btn sm", type: "button", "data-preset": label, onclick: () => {
+        const picked = f(); CAL.sel = picked; CAL.anchor = picked[0]; CAL.month = monthOf(picked.at(-1)); calApply(label === "Last 7 days" ? LAST7 : null); }}, label)),
+      h("button", {class: "btn sm quiet", type: "button", "data-preset": "Marked", onclick: () => { calClose(); show(SAVED); }}, "★ Marked")),
+    h("div", {class: "cal-head"},
+      h("button", {class: "btn sm icon", type: "button", "aria-label": "Previous month", disabled: CAL.month <= minM,
+        onclick: () => { CAL.month = addMonths(CAL.month, -1); CAL.focus = null; renderCal(); }}, "‹"),
+      h("span", {class: "m", id: "calmonth", "aria-live": "polite"}, `${MONTHS[m - 1]} ${y}`),
+      h("button", {class: "btn sm icon", type: "button", "aria-label": "Next month", disabled: CAL.month >= maxM,
+        onclick: () => { CAL.month = addMonths(CAL.month, 1); CAL.focus = null; renderCal(); }}, "›")),
+    h("div", {class: "cal-grid", role: "grid", "aria-labelledby": "calmonth"},
+      ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map(w => h("span", {class: "wd", "aria-hidden": "true"}, w)), cells),
+    h("div", {class: "cal-legend"},
+      h("span", {}, h("i"), F.by === "posted" ? "jobs posted that day" : "jobs found that day"),
+      h("span", {}, h("i", {class: "n"}), "newest run"),
+      h("span", {}, "Cmd/Ctrl-click: several days · drag: a range")),
+    h("div", {class: "cal-foot"},
+      h("span", {class: "seltext", id: "calsel"}, calSelText()),
+      h("button", {class: "btn sm", type: "button", onclick: calClose}, "Cancel"),
+      h("button", {class: "btn sm primary", type: "button", id: "calgo", disabled: !calSelKey(), onclick: () => calApply()}, "Show")));
+}
+function calPick(d, {add = false, extend = false} = {}) {
+  if (add) {
+    CAL.sel = CAL.sel.includes(d) ? CAL.sel.filter(x => x !== d) : [...CAL.sel, d];
+    CAL.anchor = d;
+  } else if (extend || (CAL.anchor && CAL.sel.length === 1 && CAL.sel[0] === CAL.anchor && d !== CAL.anchor && CAL.pending)) {
+    const a = CAL.anchor || d, [lo, hi] = a <= d ? [a, d] : [d, a];
+    CAL.sel = keyDays(`${lo}..${hi}`);
+    CAL.pending = false;
+  } else {
+    CAL.sel = [d]; CAL.anchor = d; CAL.pending = true;
+  }
+  CAL.focus = d;
+  renderCal();
+  const b = $("calpop").querySelector(`[data-day="${d}"]`); if (b) b.focus({preventScroll: true});
+}
+function calApply(key) {
+  key = key || calSelKey();
+  if (!key) return;
+  calClose();
+  if (RANGE_RE.test(key) || LIST_RE.test(key)) buildDayOptions([key]);
+  show(key);
+}
+function openCal() {
+  CAL.open = true;
+  CAL.sel = DAY && DAY !== SAVED && DAY !== APPS && DAY !== FILES_VIEW ? keyDays(DAY) : [];
+  CAL.anchor = CAL.sel[0] || null; CAL.pending = false;
+  CAL.month = null; CAL.focus = CAL.sel.at(-1) || null;
+  renderCal();
+  $("calpop").classList.remove("hidden");
+  $("datebtn").setAttribute("aria-expanded", "true");
+  const b = $("calpop").querySelector('.cal-day[tabindex="0"]'); if (b) b.focus({preventScroll: true});
+}
+function calClose() {
+  CAL.open = false; CAL.drag = null;
+  $("calpop").classList.add("hidden");
+  $("datebtn").setAttribute("aria-expanded", "false");
+}
+const longDay = d => new Date(d + "T12:00:00").toLocaleDateString("en-US", {weekday: "short", month: "short", day: "numeric"});
+function setDateLabel() {
+  const key = DAY === APPS || DAY === FILES_VIEW ? null : DAY;
+  $("datelabel").textContent = key ? (DAY_RE.test(key) ? longDay(key) : dayLabel(key)) : "Dates";
+}
+$("dateicon").replaceChildren(icon("calendar", 16));
+$("datebtn").addEventListener("click", () => CAL.open ? calClose() : openCal());
+$("calpop").addEventListener("pointerdown", e => {
+  const b = e.target.closest(".cal-day[data-day]"); if (!b || e.button) return;
+  CAL.drag = {from: b.dataset.day, moved: false};
+});
+$("calpop").addEventListener("pointerover", e => {
+  const b = e.target.closest(".cal-day[data-day]"); if (!b || !CAL.drag || b.dataset.day === CAL.drag.from) return;
+  CAL.drag.moved = true;
+  const [lo, hi] = CAL.drag.from <= b.dataset.day ? [CAL.drag.from, b.dataset.day] : [b.dataset.day, CAL.drag.from];
+  CAL.sel = keyDays(`${lo}..${hi}`); CAL.anchor = CAL.drag.from; CAL.pending = false;
+  CAL.focus = b.dataset.day; renderCal();
+});
+document.addEventListener("pointerup", () => { if (CAL.drag) setTimeout(() => { CAL.drag = null; }, 0); });
+$("calpop").addEventListener("click", e => {
+  const b = e.target.closest(".cal-day[data-day]"); if (!b) return;
+  if (CAL.drag && CAL.drag.moved) return;  // the drag already picked the range
+  calPick(b.dataset.day, {add: e.metaKey || e.ctrlKey, extend: e.shiftKey});
+});
+$("calpop").addEventListener("dblclick", e => {
+  const b = e.target.closest(".cal-day[data-day]"); if (!b) return;
+  CAL.sel = [b.dataset.day]; calApply();
+});
+$("calpop").addEventListener("keydown", e => {
+  if (e.key === "Escape") { e.preventDefault(); calClose(); $("datebtn").focus(); return; }
+  const b = e.target.closest(".cal-day[data-day]"); if (!b) return;
+  const d = b.dataset.day, wd = (new Date(d + "T12:00:00").getDay() + 6) % 7;
+  const step = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, Home: -wd, End: 6 - wd}[e.key];
+  let next = null;
+  if (step != null) next = addDays(d, step);
+  else if (e.key === "PageUp" || e.key === "PageDown") {
+    const [yy, mm, dd] = d.split("-").map(Number), t = new Date(yy, mm - 1 + (e.key === "PageUp" ? -1 : 1), 1);
+    const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+    next = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(Math.min(dd, last)).padStart(2, "0")}`;
+  } else if (e.key === " " || e.key === "Enter") {
+    e.preventDefault();
+    const add = e.metaKey || e.ctrlKey;
+    if (e.key === "Enter" && !add && !e.shiftKey && CAL.sel.includes(d)) { calApply(); return; }
+    calPick(d, {add, extend: e.shiftKey});
+    return;
+  }
+  if (!next) return;
+  e.preventDefault();
+  const [minM, maxM] = monthBounds();
+  if (monthOf(next) < minM || monthOf(next) > maxM) return;
+  CAL.focus = next; CAL.month = monthOf(next); renderCal();
+  const nb = $("calpop").querySelector(`[data-day="${next}"]`); if (nb) nb.focus({preventScroll: true});
+});
+// A click outside closes it. (A day re-renders when picked, so its button may be gone from
+// the page by now: the event's path, kept from when it fired, still says where it was.)
+document.addEventListener("click", e => {
+  if (CAL.open && !e.composedPath().includes($("calwrap"))) calClose();
 });
 
 // ---- days, including the "Marked" view across all days
@@ -2882,7 +3422,7 @@ function updateDayMenu() {
   let opt = sel.querySelector(`option[value="${SAVED}"]`);
   if (!opt) { opt = h("option", {value: SAVED}); sel.prepend(opt); }
   opt.textContent = `★ Marked, all days (${n})`;
-  appsMenuOption(sel);
+  appsMenuOption();
 }
 
 async function loadSaved() {
@@ -2902,10 +3442,27 @@ async function loadSaved() {
   return {day: SAVED, saved: true, jobs, runs: [], errors: [], live: null, missing};
 }
 
+let LAST_JOBS = null;  // the jobs view to go back to from Applications
+function setTabs(which) {
+  for (const [id, w] of [["tab-jobs", "jobs"], ["tab-apps", "apps"], ["tab-files", "files"]])
+    $(id).setAttribute("aria-current", which === w ? "page" : "false");
+}
+$("tab-files").addEventListener("click", () => { if (DAY !== FILES_VIEW) openFiles(); });
+$("tab-jobs").addEventListener("click", () => {
+  if (DAY !== APPS && DAY !== FILES_VIEW) return;
+  const back = LAST_JOBS || latestDay();
+  if (back) { history.replaceState(null, "", "#" + back); show(back); }
+});
+$("tab-apps").addEventListener("click", () => { if (DAY !== APPS) { history.replaceState(null, "", "#" + APPS); show(APPS); } });
 async function show(day) {
   stopPolling();
+  if (CAL.open) calClose();
   document.body.classList.toggle("apps-view", day === APPS);
-  if (day === APPS) { DAY = APPS; CURSOR = null; $("day").value = APPS; await showApps(); return; }
+  document.body.classList.toggle("files-view", day === FILES_VIEW);
+  setTabs(day === APPS ? "apps" : day === FILES_VIEW ? "files" : "jobs");
+  if (day === APPS) { DAY = APPS; CURSOR = null; setDateLabel(); await showApps(); return; }
+  if (day === FILES_VIEW) { DAY = FILES_VIEW; CURSOR = null; setDateLabel(); await showFilesPage(); return; }
+  LAST_JOBS = day;
   try {
     if (day === SAVED) {
       DATA = await loadSaved();
@@ -2925,6 +3482,7 @@ async function show(day) {
     CURSOR = null;
     if (![...$("day").options].some(o => o.value === day)) buildDayOptions([day]);
     $("day").value = day;
+    setDateLabel();
     syncDialog();
     render();
     schedulePoll();
@@ -3019,7 +3577,7 @@ toTop.addEventListener("click", () => {
 });
 // One research menu open at a time; a click elsewhere closes it.
 document.addEventListener("click", e => {
-  document.querySelectorAll("details.menu[open]").forEach(m => { if (!m.contains(e.target)) m.open = false; });
+  document.querySelectorAll("details.menu[open], details.fuedit[open]").forEach(m => { if (!m.contains(e.target)) m.open = false; });
 });
 
 // ---- saved views: named filters + sort + grouping, kept on this browser.
@@ -3128,8 +3686,10 @@ const COMPARE = new Map();  // id -> job
 const COMPARE_MAX = 3;
 function compareButton(j) {
   const on = COMPARE.has(j.id);
-  return h("button", {class: "ib cmp", type: "button", "aria-pressed": String(on), "aria-label": "Compare",
-    tip: `Compare with other jobs (up to ${COMPARE_MAX})`, onclick: () => toggleCompare(j)}, "⇄");
+  return h("button", {class: "cmp", type: "button", "aria-pressed": String(on),
+    tip: `Compare with other jobs (up to ${COMPARE_MAX})`, onclick: e => {
+      const d = e.target.closest("details.moremenu"); if (d) d.open = false; toggleCompare(j); }},
+    h("span", {class: "ic"}, icon("compare", 15)), on ? "Comparing ✓" : "Compare");
 }
 function toggleCompare(j) {
   if (COMPARE.has(j.id)) COMPARE.delete(j.id);
@@ -3140,7 +3700,8 @@ function toggleCompare(j) {
 function clearCompare() { COMPARE.clear(); refreshCompare(); if ($("cmpdlg").open) $("cmpdlg").close(); }
 function refreshCompare() {
   document.querySelectorAll("#main .card.job").forEach(el => {
-    const b = el.querySelector(".cmp"); if (b) b.setAttribute("aria-pressed", String(COMPARE.has(el.dataset.id)));
+    const b = el.querySelector(".cmp"), j = JOBS.get(el.dataset.id);
+    if (b && j) b.replaceWith(compareButton(j));
   });
   const n = COMPARE.size;
   $("comparebar").classList.toggle("hidden", !n);
@@ -3470,7 +4031,7 @@ async function pdSync({ask = false} = {}) {
   } finally {
     PD.busy = false;
     PD.runs++;
-    if ($("filesdlg").open) renderFiles();
+    if (DAY === FILES_VIEW) renderFiles();
     if (PD.again) { PD.again = false; pdSchedule(); }
   }
 }
@@ -3487,7 +4048,7 @@ async function pageDataRefresh() {
   const st = await pdStatus(), handle = CONN.pagedata || (pdOff() ? null : CONN.home);
   if (st.s !== "ready") { PD.state = st; PD_HANDLE = null; }
   else if (handle !== PD_HANDLE) { PD_HANDLE = handle; PD.state = st; await pdSync(); return; }
-  if ($("filesdlg").open) renderFiles();
+  if (DAY === FILES_VIEW) renderFiles();
 }
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && (PD.state.s === "ok" || PD.state.s === "ready")) pdSync();
@@ -3513,9 +4074,9 @@ function pageDataSection() {
     : st.s === "off" ? "Not saved to the folder (turned off)" : st.s === "conflict" ? `Not saved: ${plural(st.n, "entry")} to decide`
     : st.s === "error" ? `Problem: ${st.msg}` : st.s === "unsupported" ? "This browser can't write files" : "Not connected: kept in this browser only";
   return h("section", {class: "savesec", id: "pdsec"},
-    h("h3", {}, "Your page data", h("span", {class: "t-muted"}, " (marks, notes, snoozed companies, saved views, alert settings)")),
-    h("p", {class: "hint"}, "Saved automatically to a file of yours, so clearing this browser or using another one doesn't lose them. ",
-      "Connecting the home folder uses ", h("code", {}, path), "; or choose a file. Another browser connected to the same file picks up the changes."),
+    h("h3", {}, "Page data options", h("span", {class: "t-muted"}, " (marks, notes, snoozed companies, saved views, alert settings)")),
+    h("p", {class: "hint"}, "Saved automatically to ", h("code", {}, path),
+      " or the file you chose; another browser connected to the same file picks up the changes."),
     h("p", {class: "pdstatus", "data-state": st.s}, label),
     h("div", {class: "fgrid"},
       st.s === "prompt" ? h("button", {class: "btn primary", type: "button", onclick: () => pdSync({ask: true})}, "Allow") : null,
