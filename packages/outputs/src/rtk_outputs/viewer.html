@@ -24,6 +24,9 @@ button{font:inherit;color:inherit}
 a{color:var(--accent)}
 header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;justify-content:space-between}
 header h1{margin:0 0 2px;font-size:24px}
+.daypick{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.rangepick{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rangepick.hidden{display:none}
 .sub{color:var(--muted);margin:0}
 select,input[type=search]{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -298,7 +301,13 @@ button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-
       <h1 id="title">Job matches</h1>
       <p class="sub" id="window"></p>
     </div>
-    <label class="sub">Day <select id="day"></select></label>
+    <div class="daypick">
+      <label class="sub">Day <select id="day"></select></label>
+      <label class="sub">Group by <select id="groupby">
+        <option value="posted">Posted date</option><option value="found">Found date</option></select></label>
+      <span class="sub rangepick hidden" id="rangepick"><label>From <input type="date" id="rangefrom"></label>
+        <label>to <input type="date" id="rangeto"></label> <button class="btn" type="button" id="rangego">Show</button></span>
+    </div>
   </header>
   <div class="live hidden" id="live" role="status" aria-live="polite"><span class="dot"></span><span id="livetext"></span></div>
   <div class="tiles" id="tiles" role="group" aria-label="Quick filters"></div>
@@ -309,7 +318,8 @@ button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-
       <input id="q" type="search" placeholder="Filter by title, company, skill, location…  ( / )" aria-label="Search">
       <select id="sort" aria-label="Sort">
         <option value="score">Sort: Recommended</option><option value="salary">Sort: Salary</option>
-        <option value="age">Sort: Newest</option><option value="company">Sort: Company</option>
+        <option value="posted">Sort: Posted (newest)</option><option value="found">Sort: Found (newest)</option>
+        <option value="company">Sort: Company</option>
       </select>
       <button class="btn" id="openfilters" type="button" aria-haspopup="dialog">Filters<span class="badge hidden" id="fcount"></span></button>
       <button class="btn tool" id="openviews" type="button" aria-haspopup="dialog">Views</button>
@@ -358,7 +368,8 @@ button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-
       <fieldset><legend>Where and when</legend>
         <div class="fgrid">
           <label><input type="checkbox" id="f-remote"> Fully remote only</label>
-          <label>Posted within <select id="f-within">
+          <label><select id="f-withinby" aria-label="Which date">
+            <option value="posted">Posted</option><option value="found">Found</option></select> within <select id="f-within">
             <option value="99999999">Any time</option><option value="1440">24 hours</option>
             <option value="4320">3 days</option><option value="10080">7 days</option></select></label>
           <label id="f-newwrap"><input type="checkbox" id="f-new"> New this run only</label>
@@ -639,11 +650,13 @@ function lsSet(key, value) { try { localStorage.setItem(key, JSON.stringify(valu
 
 // ---- filters: state, URL hash, saved defaults
 const DEFAULTS = {sort: "score", within: 99999999, minpay: 0, pay: "all", score: 0, remote: false,
-                  hideapplied: false, newonly: false, levelsoff: [], marks: "open", group: true, minrating: 0, unrated: true};
+                  hideapplied: false, newonly: false, levelsoff: [], marks: "open", group: true, minrating: 0, unrated: true,
+                  by: "posted", withinby: "posted"};
 // URL key -> [state key, kind]
 const PARAMS = {sort: ["sort", "s"], within: ["within", "n"], minpay: ["minpay", "n"], pay: ["pay", "s"], score: ["score", "n"],
                 remote: ["remote", "b"], applied: ["hideapplied", "b"], new: ["newonly", "b"], levels: ["levelsoff", "l"],
-                marks: ["marks", "s"], group: ["group", "b"], rating: ["minrating", "n"], unrated: ["unrated", "b"]};
+                marks: ["marks", "s"], group: ["group", "b"], rating: ["minrating", "n"], unrated: ["unrated", "b"],
+                by: ["by", "s"], wby: ["withinby", "s"]};
 let F = {...DEFAULTS, levelsoff: []};
 
 function filtersFrom(params) {
@@ -654,7 +667,7 @@ function filtersFrom(params) {
     f[k] = kind === "n" ? (+v || 0) : kind === "b" ? v === "1" : kind === "l" ? v.split("|").filter(x => x !== "") : v;
   }
   if (!f.within) f.within = DEFAULTS.within;
-  return f;
+  return normalizeFilters(f);
 }
 function filtersTo(f) {
   const p = new URLSearchParams();
@@ -684,7 +697,7 @@ const markOf = id => (MARKS[id] && MARKS[id].mark) || null;
 function setMark(j, mark) {
   const before = MARKS[j.id] ? {...MARKS[j.id]} : null;
   if (!mark) delete MARKS[j.id];
-  else MARKS[j.id] = {mark, day: j._day || DAY, title: j.title, company: j.company, url: j.url,
+  else MARKS[j.id] = {mark, day: j._day || j._found_day || DAY, title: j.title, company: j.company, url: j.url,
                       salary_low: j.salary_low || 0, salary_high: j.salary_high || 0, at: today(), logged: false};
   lsSet("jobwatch.marks", MARKS);
   return () => { if (before) MARKS[j.id] = before; else delete MARKS[j.id]; lsSet("jobwatch.marks", MARKS); refreshMarks(); apply(); updateLog(); };
@@ -1165,7 +1178,7 @@ function card(j) {
       "data-text": [j.title, j.company, j.location, j.workplace, j.level, (j.skills || []).join(" "), noteOf(j.id)].join(" ").toLowerCase(),
       "data-low": j.salary_low || 0, "data-high": j.salary_high || 0, "data-has-salary": j.salary ? 1 : 0,
       "data-remote": /^remote$/i.test((j.workplace || "").trim()) ? 1 : 0, "data-new": j.is_new ? 1 : 0,
-      "data-age": j.age_minutes, "data-company": (j.company || "").toLowerCase(), "data-company-name": j.company || "",
+      "data-age": j.age_minutes, "data-found": j._found_min ?? "", "data-company": (j.company || "").toLowerCase(), "data-company-name": j.company || "",
       "data-score": j.score ?? 0, "data-applied": applied ? 1 : 0, "data-level": j.level || "",
       "data-rating": overallRating(j.signals) ?? ""},
     salary,
@@ -1194,7 +1207,8 @@ function card(j) {
       j.repost_of ? h("span", {class: "chip", tip: `Word-for-word the same description as a job first shown ${j.repost_of.day}:\n${j.repost_of.title} — ${j.repost_of.company}`},
         `↺ Reposted (first shown ${j.repost_of.day})`) : null,
       locationChip(j.location),
-      [j.level, j.posted].filter(Boolean).map(x => h("span", {class: "chip"}, x)),
+      [j.level].filter(Boolean).map(x => h("span", {class: "chip"}, x)),
+      dateChip(j),
       laborCertChip(j),
       j.has_required_section ? null : h("span", {class: "chip warnchip", tip: "No clear required section.\nThe whole posting was checked for your stack (−3)."}, "⚠ no required section")),
     whyLine(j),
@@ -1232,7 +1246,7 @@ function row(j, right) {
   return h("tr", {class: "job" + (ARRIVED.has(j.id) ? " arrived" : ""), "data-id": j.id, "data-text": [j.title, j.company, j.location].join(" ").toLowerCase(),
       "data-low": j.salary_low || 0, "data-high": j.salary_high || 0, "data-has-salary": j.salary ? 1 : 0,
       "data-remote": /^remote$/i.test((j.workplace || "").trim()) ? 1 : 0, "data-new": j.is_new ? 1 : 0,
-      "data-age": j.age_minutes},
+      "data-age": j.age_minutes, "data-found": j._found_min ?? ""},
     h("td", {}, h("a", {href: safeUrl(j.url), target: "_blank", rel: "noopener"}, j.title), h("br"), j.company),
     h("td", {}, right));
 }
@@ -1279,7 +1293,7 @@ function render(keep = false) {
   JOBS = new Map(d.jobs.map(j => [j.id, j]));
   setSourceLabels(d.jobs);
   autoLogged(d);
-  const title = d.saved ? "Marked jobs · all days" : "Job matches · " + d.day;
+  const title = d.saved ? "Marked jobs · all days" : "Job matches · " + (d.label || d.day);
   $("title").textContent = title;
   document.title = alertPrefix() + title;
   $("f-newwrap").classList.toggle("hidden", d.saved || d.runs.length <= 1);
@@ -1368,8 +1382,9 @@ function passes(el, term) {
   if (F.minpay && has && +d.high < F.minpay) return false;
   if (F.remote && d.remote !== "1") return false;
   if (F.newonly && multiRun() && d.new !== "1") return false;
-  // "Yesterday" is stored as 24h; unknown ages (99999) only show under "Any time".
-  if (d.age != null && d.age !== "" && +d.age > F.within) return false;
+  // "Yesterday" is stored as 24h; unknown ages (NO_DATE) only show under "Any time".
+  const age = F.withinby === "found" ? d.found : d.age;
+  if (age != null && age !== "" && +age > F.within) return false;
   if (!el.matches(".card")) return true;
   if (!SHOW_SNOOZED && snoozedUntil(d.companyName)) return false;
   const m = d.mark;
@@ -1391,7 +1406,9 @@ function compare(a, b) {
   return key === "score" ? (+b.dataset.score - +a.dataset.score) || (+b.dataset.high - +a.dataset.high)
     : key === "salary" ? (+b.dataset.high - +a.dataset.high)
     : key === "company" ? a.dataset.company.localeCompare(b.dataset.company) || (+b.dataset.score - +a.dataset.score)
-    : (+a.dataset.age - +b.dataset.age);
+    : key === "found" ? (+a.dataset.found - +b.dataset.found) || (+a.dataset.age - +b.dataset.age)
+    // posted (newest): undated jobs (age 99999) after dated ones, newest found first among them
+    : (+a.dataset.age - +b.dataset.age) || (+a.dataset.found - +b.dataset.found);
 }
 
 // Same-company roles sit under the best-placed one, folded behind "+N more".
@@ -1508,10 +1525,12 @@ function resetAll() { F = {...DEFAULTS, levelsoff: []}; syncDialog(); apply(); }
 // Dialog inputs <-> F
 const BIND = [["f-score", "score", "n"], ["f-minpay", "minpay", "n"], ["f-pay", "pay", "s"], ["f-within", "within", "n"],
               ["f-remote", "remote", "b"], ["f-new", "newonly", "b"], ["f-applied", "hideapplied", "b"], ["f-marks", "marks", "s"],
-              ["f-group", "group", "b"], ["f-rating", "minrating", "n"], ["f-unrated", "unrated", "b"]];
+              ["f-group", "group", "b"], ["f-rating", "minrating", "n"], ["f-unrated", "unrated", "b"],
+              ["f-withinby", "withinby", "s"]];
 function syncDialog() {
   for (const [id, k, kind] of BIND) { if (kind === "b") $(id).checked = !!F[k]; else $(id).value = String(F[k]); }
   $("sort").value = F.sort;
+  $("groupby").value = F.by;
   $("f-levels").querySelectorAll("input").forEach(i => { i.checked = !F.levelsoff.includes(i.dataset.level); });
 }
 for (const [id, k, kind] of BIND) {
@@ -2449,14 +2468,14 @@ function schedulePoll() {
 }
 
 async function poll() {
-  const day = DAY;
+  const day = DAY, file = (DATA && DATA._home) || day;
   try {
-    await loadScript(`data/${day}.js?t=${Date.now()}`);
+    await loadScript(`data/${file}.js?t=${Date.now()}`);
   } catch (e) {
     // mid-write or briefly missing; try again on the next tick
   }
   if (day !== DAY) return;  // the user switched days meanwhile
-  const next = JOBWATCH[day];
+  const next = recompose(day);
   if (next && next.live && DATA.live && next.live.updated !== DATA.live.updated) {
     const fresh = next.jobs.filter(j => !KNOWN.has(j.id) && !ARRIVED.has(j.id));
     for (const j of next.jobs) if (!KNOWN.has(j.id)) ARRIVED.add(j.id);
@@ -2468,6 +2487,157 @@ async function poll() {
   }
   schedulePoll();
 }
+
+// ---- dates and ranges (#47, #16)
+// Every job carries posted_at / found_at (local "YYYY-MM-DDTHH:MM:SS"). Older data
+// files lack them: found_at is then the day's first run, and posted_at that minus the
+// listing's "N days ago". Ages on the page are minutes from now. Grouping by posting
+// date files a job under the day it was posted, within POSTED_LOOKBACK days before it
+// was found (the longest listing window); older or odd dates, and undated jobs, stay
+// on the day they were found. Day-menu keys: a day, "last7", or "from..to".
+// UNKNOWN_AGE: the data files' "no age" (99999 minutes); NO_DATE: the page's, above any real
+// age but below "Any time" (99999999), so undated jobs sort last and show only under Any time.
+const POSTED_LOOKBACK = 7, UNKNOWN_AGE = 99999, NO_DATE = 99999990, LAST7 = "last7", CUSTOM = "custom";
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/, RANGE_RE = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/;
+const localDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function addDays(day, n) { const d = new Date(day + "T12:00:00"); d.setDate(d.getDate() + n); return localDay(d); }
+const shortDay = day => new Date(day + "T12:00:00").toLocaleDateString("en-US", {month: "short", day: "numeric"});
+function parseLocal(s) {
+  if (!s) return null;
+  const t = new Date(s.length === 10 ? s + "T00:00:00" : s).getTime();
+  return Number.isNaN(t) ? null : t;
+}
+function normalizeFilters(f) {
+  if (f.sort === "age") f.sort = "posted";  // "Sort: Newest" links and saved filters from before
+  if (!["posted", "found"].includes(f.by)) f.by = DEFAULTS.by;
+  if (!["posted", "found"].includes(f.withinby)) f.withinby = DEFAULTS.withinby;
+  return f;
+}
+function postDay(j) {
+  const f = j._found_day;
+  if (j._posted_ms == null || !f) return f;
+  const p = j.posted_at && DAY_RE.test(j.posted_at.slice(0, 10)) ? j.posted_at.slice(0, 10) : localDay(new Date(j._posted_ms));
+  return p > f || p < addDays(f, -POSTED_LOOKBACK) ? f : p;
+}
+// Dates on every job of a loaded day file (once per file object).
+function prepDay(d) {
+  if (!d || d._dated) return d;
+  const runAt = (d.runs || []).map(r => r.at).find(Boolean) || "";
+  const fallback = DAY_RE.test(d.day || "") ? `${d.day}T${/^\d\d:\d\d$/.test(runAt) ? runAt : "00:00"}:00` : "";
+  const now = Date.now();
+  for (const j of d.jobs || []) {
+    const found = parseLocal(j.found_at) ?? parseLocal(fallback);
+    let posted = parseLocal(j.posted_at);
+    if (posted == null && found != null && j.age_minutes != null && j.age_minutes < UNKNOWN_AGE) posted = found - j.age_minutes * 60000;
+    j._found_ms = found;
+    j._posted_ms = posted;
+    j._found_day = DAY_RE.test(d.day || "") ? d.day : found != null ? localDay(new Date(found)) : "";
+    j._post_day = postDay(j);
+    j.age_minutes = posted != null ? Math.max(0, Math.round((now - posted) / 60000)) : NO_DATE;
+    j._found_min = found != null ? Math.max(0, Math.round((now - found) / 60000)) : NO_DATE;
+  }
+  d._dated = true;
+  return d;
+}
+function dateChip(j) {
+  const p = j._posted_ms != null ? localDay(new Date(j._posted_ms)) : "", f = j._found_day || "";
+  if (!p && !f) return j.posted ? h("span", {class: "chip"}, j.posted) : null;
+  const text = !p ? `Found ${shortDay(f)} · no posting date` : !f || p === f ? `Posted ${shortDay(p)}` : `Posted ${shortDay(p)} · found ${shortDay(f)}`;
+  const tip = [j.posted && `The listing said “${j.posted}”`, j.posted_at && `Posted ${j.posted_at.replace("T", " ")}`,
+    j.found_at && `Found ${j.found_at.replace("T", " ")}`].filter(Boolean).join("\n");
+  return h("span", {class: "chip dates", tip: tip || null}, text);
+}
+
+const latestDay = () => (JOBWATCH.days || []).filter(d => DAY_RE.test(d)).sort().at(-1) || null;
+function rangeOf(key) {
+  if (key === LAST7) { const last = latestDay(); return last ? [addDays(last, -6), last] : null; }
+  const m = RANGE_RE.exec(key || "");
+  return m ? (m[1] <= m[2] ? [m[1], m[2]] : [m[2], m[1]]) : null;
+}
+// A view built from several day files: a range, or one day grouped by posting date.
+const isComposite = key => !!rangeOf(key) || (F.by === "posted" && DAY_RE.test(key || ""));
+// The found-day files that can hold jobs for from..to (posted: up to POSTED_LOOKBACK days later).
+function filesFor(from, to) {
+  const last = F.by === "posted" ? addDays(to, POSTED_LOOKBACK) : to;
+  return (JOBWATCH.days || []).filter(d => DAY_RE.test(d) && d >= from && d <= last).sort();
+}
+async function composeView(key) {
+  const [from, to] = rangeOf(key) || [key, key];
+  for (const d of filesFor(from, to)) {
+    const c = JOBWATCH[d];
+    if (!c || (c.live && c.live.running)) { try { await loadScript(`data/${d}.js?t=${Date.now()}`); } catch (e) { /* that day is gone */ } }
+  }
+  return composeFrom(key, from, to);
+}
+// Cards from the loaded files whose posting (or found) day is in from..to, each once.
+// "Home" is the file whose runs and live progress the page shows: the day itself, or
+// the newest day in a range; only its jobs keep their "new this run" flag.
+function composeFrom(key, from, to) {
+  const range = !!rangeOf(key), files = filesFor(from, to).filter(d => JOBWATCH[d]);
+  const home = range ? files.filter(d => d <= to).at(-1) || null : (JOBWATCH[key] ? key : null);
+  const seen = new Set(), jobs = [];
+  for (const fd of files) {
+    const d = prepDay(JOBWATCH[fd]);
+    for (const j of d.jobs) {
+      const k = F.by === "posted" ? j._post_day : j._found_day;
+      if (k < from || k > to || seen.has(j.id)) continue;
+      seen.add(j.id);
+      jobs.push(fd === home ? j : {...j, is_new: false});
+    }
+  }
+  const by = F.by === "posted" ? "by posting date" : "by day found";
+  const H = home && JOBWATCH[home];
+  return {day: key, label: range ? `${shortDay(from)} – ${shortDay(to)} · ${by}` : `${key} · ${by}`, composite: true,
+    jobs, runs: H ? H.runs : [], errors: H ? H.errors : [], live: H ? H.live : null, _home: home, _range: [from, to]};
+}
+// After a live reload: the same view, rebuilt from the files now loaded.
+const recompose = day => DATA && DATA._range ? composeFrom(day, ...DATA._range) : prepDay(JOBWATCH[day]);
+
+function dayLabel(key) {
+  if (key === LAST7) return "Last 7 days";
+  if (key === CUSTOM) return "Custom range…";
+  const r = RANGE_RE.test(key) && rangeOf(key);
+  return r ? `${shortDay(r[0])} – ${shortDay(r[1])}` : key;
+}
+// Day menu: ranges, then every day with results (found days, plus posting days when
+// grouping by posting date), newest first. "Marked" is added by updateDayMenu().
+let EXTRA_KEYS = [];
+function buildDayOptions(extra = []) {
+  EXTRA_KEYS = [...new Set([...EXTRA_KEYS, ...extra.filter(k => k && k !== SAVED && k !== APPS && k !== LAST7 && k !== CUSTOM)])];
+  const found = (JOBWATCH.days || []).filter(d => DAY_RE.test(d));
+  const posted = F.by === "posted" ? Object.values(JOBWATCH.posted || {}).flatMap(o => Object.keys(o)) : [];
+  const days = [...new Set([...found, ...posted, ...EXTRA_KEYS.filter(k => DAY_RE.test(k) || !RANGE_RE.test(k))])].sort().reverse();
+  const ranges = EXTRA_KEYS.filter(k => RANGE_RE.test(k));
+  const sel = $("day"), keep = sel.value;
+  sel.replaceChildren(...[LAST7, ...ranges, CUSTOM, ...days].map(k => h("option", {value: k}, dayLabel(k))));
+  updateDayMenu();
+  if (keep && [...sel.options].some(o => o.value === keep)) sel.value = keep;
+}
+function onDayPick(key) {
+  const pick = $("rangepick");
+  if (key === CUSTOM) {
+    const r = rangeOf(DAY) || [addDays(latestDay() || localDay(new Date()), -6), latestDay() || localDay(new Date())];
+    $("rangefrom").value = r[0]; $("rangeto").value = r[1];
+    pick.classList.remove("hidden");
+    $("rangefrom").focus();
+    return;
+  }
+  pick.classList.add("hidden");
+  show(key);
+}
+$("rangego").addEventListener("click", () => {
+  const from = $("rangefrom").value, to = $("rangeto").value;
+  if (!DAY_RE.test(from) || !DAY_RE.test(to)) { toast("Pick both dates"); return; }
+  const key = from <= to ? `${from}..${to}` : `${to}..${from}`;
+  buildDayOptions([key]);
+  $("rangepick").classList.add("hidden");
+  show(key);
+});
+$("groupby").addEventListener("input", () => {
+  F.by = $("groupby").value;
+  buildDayOptions();
+  if (DAY && DAY !== SAVED) show(DAY); else apply();
+});
 
 // ---- days, including the "Marked" view across all days
 const SAVED = "marked";
@@ -2485,6 +2655,7 @@ async function loadSaved() {
   const days = [...new Set(want.map(([, m]) => m.day).filter(Boolean))];
   for (const day of days) {
     if (!JOBWATCH[day]) { try { await loadScript(`data/${day}.js`); } catch (e) { /* that day is gone */ } }
+    prepDay(JOBWATCH[day]);
   }
   const jobs = [];
   let missing = 0;
@@ -2502,11 +2673,13 @@ async function show(day) {
   try {
     if (day === SAVED) {
       DATA = await loadSaved();
+    } else if (isComposite(day)) {
+      DATA = await composeView(day);
     } else {
       // A day with a run in progress is always re-read; others are cached.
       const cached = JOBWATCH[day];
       if (!cached || (cached.live && cached.live.running)) await loadScript(`data/${day}.js?t=${Date.now()}`);
-      DATA = JOBWATCH[day];
+      DATA = prepDay(JOBWATCH[day]);
       if (!DATA) throw new Error("no data for " + day);
     }
     DAY = day;
@@ -2514,6 +2687,7 @@ async function show(day) {
     ARRIVED = new Set();
     WATCHED = false;
     CURSOR = null;
+    if (![...$("day").options].some(o => o.value === day)) buildDayOptions([day]);
     $("day").value = day;
     syncDialog();
     render();
@@ -2523,11 +2697,12 @@ async function show(day) {
   }
 }
 
-$("day").addEventListener("change", e => show(e.target.value));
+$("day").addEventListener("change", e => onDayPick(e.target.value));
 window.addEventListener("hashchange", () => {
-  const {day, params} = parseHash();
+  const {day, params} = parseHash(), by = F.by;
   if ([...params.keys()].length) F = filtersFrom(params);
-  if (day && day !== DAY) show(day); else { syncDialog(); apply(); }
+  if (F.by !== by) buildDayOptions();
+  if (day && (day !== DAY || F.by !== by)) show(day); else { syncDialog(); apply(); }
 });
 
 // ---- keyboard, jump to top, menus
@@ -2870,12 +3045,11 @@ syncAlerts();
 Promise.all([loadScript("data/index.js").catch(() => {}), loadScript("data/applications.js").catch(() => {})]).then(() => {
   const days = (JOBWATCH.days || []).slice().sort().reverse();
   const {day, params} = parseHash();
-  F = [...params.keys()].length ? filtersFrom(params) : (defaultViewFilters() || {...DEFAULTS, ...lsGet("jobwatch.filters", {})});
+  F = [...params.keys()].length ? filtersFrom(params)
+    : normalizeFilters(defaultViewFilters() || {...DEFAULTS, ...lsGet("jobwatch.filters", {})});
   if (!Array.isArray(F.levelsoff)) F.levelsoff = [];
   const want = day || days[0];
-  if (want && want !== SAVED && want !== APPS && !days.includes(want)) days.unshift(want);   // e.g. dry-run
-  $("day").replaceChildren(...days.map(d => h("option", {value: d}, d)));
-  updateDayMenu();
+  buildDayOptions([want]);   // a range, a posting-only day or e.g. dry-run joins the menu
   updateLog();
   restoreConnections();
   if (want) show(want); else $("main").replaceChildren(h("p", {class: "empty"}, "No results yet. Run scripts/jobwatch.sh."));

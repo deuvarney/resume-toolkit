@@ -26,7 +26,7 @@ from typing import Any
 from rtk_core.api import DROP, NON_US, Filters, RateLimited, empty_check
 from rtk_core.config import ConfigError
 from rtk_core.plugins import create
-from rtk_core.util import age_minutes, days_between, load_json, salary_range, skill_list, write_atomic
+from rtk_core.util import age_minutes, days_between, job_dates, load_json, salary_range, skill_list, write_atomic
 
 log = logging.getLogger("jobwatch")
 EMPTY_STATE: dict[str, Any] = {"matches": {}, "rejected": {}, "non_us": {}, "runs": []}
@@ -40,6 +40,7 @@ class Pipeline:
         self.sources = {s.name: s for s in sources}
         self.checks, self.scorers, self.outputs = list(checks), list(scorers), list(outputs)
         self.profile_name, self.jobs_dir = profile_name, jobs_dir
+        self._day, self._runs = "", []  # the day being viewed (views()), for backfilling dates
         # saved jobs from before jobs carried a "source" ([jobwatch] default_source)
         self.default_source = "unknown"
 
@@ -149,6 +150,7 @@ class Pipeline:
             applied=None,
             repost_of=j.get("repost_of"),
         )
+        v["posted_at"], v["found_at"] = job_dates(j, self._day, self._runs)
         return v
 
     def score(self, v, j):
@@ -169,8 +171,9 @@ class Pipeline:
             v["blocker_line"] = r["blockers"][0][1]
         return v
 
-    def views(self, state):
+    def views(self, state, day=""):
         runs = state["runs"]
+        self._day, self._runs = day, runs  # older day files: dates backfilled from the run records
         last_n = runs[-1]["n"] if runs else 0
         fresh = lambda j: len(runs) > 1 and j.get("run") == last_n  # noqa: E731
         pairs = (
@@ -186,13 +189,13 @@ class Pipeline:
         return [self.score(v, j) for v, j in cards]
 
     def publish(self, label, day, state, live):
-        views, url = self.views(state), None
+        views, url = self.views(state, day), None
         for o in self.outputs:
             url = o.publish(label, day, state, views, live) or url
         return url
 
     def finish(self, label, day, state):
-        views = self.views(state)
+        views = self.views(state, day)
         for o in self.outputs:
             o.finish(label, day, state, views)
 
@@ -480,6 +483,7 @@ def run(ctx, pipe, days, max_pages, no_open=False, forget_after_days=120):
         "n": len(state["runs"]) + 1,
         "days": days,
         "at": dt.datetime.now().strftime("%H:%M"),
+        "started_at": dt.datetime.now().isoformat(timespec="seconds"),
         "new": 0,
         "seen_before": 0,
         "earlier_today": 0,
@@ -627,6 +631,9 @@ def check_jobs(ctx, pipe, day, state, seen, run, publish, save, days, max_pages)
             run["earlier_today"] += 1
             continue
         j["run"] = run["n"]
+        # absolute dates (#47): when this run first saw it, and when it was posted
+        j["found_at"] = run.get("started_at") or dt.datetime.now().isoformat(timespec="seconds")
+        j["posted_at"] = job_dates(j)[0]
         if pre == NON_US:
             state["non_us"][j["id"]] = j
             run["new"] += 1

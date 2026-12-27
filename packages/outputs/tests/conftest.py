@@ -83,7 +83,7 @@ def job(**over):
         "workplace": "Remote",
         "level": "Senior",
         "salary": "",
-        "posted": "2 Days Ago",
+        "posted": "1 Hours Ago",  # posted the day it was found: grouping by posting date keeps it there
         "source": "boards",
         "industries": [],
         "hq": "",
@@ -92,7 +92,7 @@ def job(**over):
         "is_new": False,
         "salary_low": 0,
         "salary_high": 0,
-        "age_minutes": 2880,
+        "age_minutes": 60,
         "skills": ["React", "TypeScript"],
         "lacking_skills": [],
         "my_skills": ["React", "TypeScript"],

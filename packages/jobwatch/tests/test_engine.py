@@ -339,7 +339,8 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 @pytest.mark.slow
 @pytest.mark.skipif(not Path(CHROME).exists(), reason="needs Google Chrome")
 def test_page_renders_in_chrome(ctx):
-    url = go(ctx, FakeSource(ctx, fake_jobs()))
+    # by found date: the fake jobs say "2 Hours Ago", which is yesterday when this runs just after midnight
+    url = go(ctx, FakeSource(ctx, fake_jobs())) + "&by=found"
 
     def dom(u):
         return subprocess.run(
@@ -380,3 +381,31 @@ def test_card_carries_the_company_application_link(ctx):
     views = {v["id"]: v for v in page_data(ctx, ctx.today.isoformat())["jobs"]}
     assert views["1000"]["apply_url"] == "https://careers.example.com/apply/1"
     assert views["1001"]["apply_url"] == ""
+
+
+def test_jobs_get_absolute_posted_and_found_dates(ctx):
+    """#47: found_at = the run's start; posted_at from the listing's "2 Hours Ago"."""
+    import datetime as dt
+
+    go(ctx, FakeSource(ctx, fake_jobs()))
+    s = state_of(ctx)
+    run_start = dt.datetime.fromisoformat(s["runs"][-1]["started_at"])
+    for j in s["matches"].values():
+        assert j["found_at"] == s["runs"][-1]["started_at"]
+        assert dt.datetime.fromisoformat(j["posted_at"]) == run_start - dt.timedelta(hours=2)
+    cards = {v["id"]: v for v in page_data(ctx, ctx.today.isoformat())["jobs"]}
+    assert cards["1000"]["posted_at"] and cards["1000"]["found_at"] == s["runs"][-1]["started_at"]
+    index = (ctx.paths.jobs / "data" / "index.js").read_text()
+    assert "JOBWATCH.posted = " in index and ctx.today.isoformat() in index
+
+
+def test_old_day_files_get_dates_backfilled(ctx):
+    """A day saved before #47 (no found_at / posted_at): dates come from its run record."""
+    pipe = pipeline(ctx)
+    old = {"id": "1", "title": "Engineer", "company": "Acme", "posted": "1 Days Ago", "run": 1, "check": {}}
+    state = {"matches": {"1": old}, "rejected": {}, "non_us": {}, "runs": [{"n": 1, "at": "09:30"}]}
+    (v,) = pipe.views(state, "2026-01-05")
+    assert v["found_at"] == "2026-01-05T09:30:00"
+    assert v["posted_at"] == "2026-01-04T09:30:00"
+    (v,) = pipe.views(state)  # no day known: nothing to backfill from, and no crash
+    assert v["found_at"] == "" and v["posted_at"] == ""
