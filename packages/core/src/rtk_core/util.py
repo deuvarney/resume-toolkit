@@ -5,6 +5,7 @@ import html
 import json
 import os
 import re
+import urllib.parse
 
 
 def write_atomic(path, text):
@@ -346,3 +347,33 @@ def help_formatter():
         import argparse
 
         return argparse.RawDescriptionHelpFormatter
+
+
+# Query parameters that only say where a click came from; the same posting with or
+# without them is the same posting (#20).
+TRACKING_PARAMS = re.compile(
+    r"(?i)^(utm_\w+|gh_src|source|src|ref|referrer|lever-source(\[\])?|lever-origin|trk|trackingid|"
+    r"gclid|fbclid|msclkid|mc_cid|mc_eid|_ga|_gl|campaign|medium|share_id|li_fat_id)$"
+)
+
+
+def norm_url(url):
+    """A posting URL in one form, for comparing: no scheme, lowercase host without
+    "www.", no trailing slash, no fragment, tracking parameters dropped, the rest
+    sorted. "" for an empty or unreadable URL."""
+    url = (url or "").strip()
+    if not url:
+        return ""
+    try:
+        parts = urllib.parse.urlsplit(url if "//" in url else "//" + url)
+    except ValueError:
+        return ""
+    host = (parts.hostname or "").lower()
+    host = host[4:] if host.startswith("www.") else host
+    if parts.port and parts.port not in (80, 443):
+        host += f":{parts.port}"
+    path = urllib.parse.unquote(parts.path).rstrip("/")
+    query = sorted(
+        (k, v) for k, v in urllib.parse.parse_qsl(parts.query, keep_blank_values=True) if not TRACKING_PARAMS.match(k)
+    )
+    return host + path + ("?" + urllib.parse.urlencode(query) if query else "")

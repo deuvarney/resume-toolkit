@@ -6,6 +6,7 @@ config works; `sandbox(tmp_path)` puts the home folder in a temp directory.
 """
 
 import logging
+import os
 
 from .api import Context
 from .config import Config
@@ -13,6 +14,20 @@ from .paths import Paths, repo_root
 
 REPO = repo_root()
 SAMPLE_CONFIG = REPO / "examples" / "user" / "toolkit.toml"
+
+
+def isolate(monkeypatch, home):
+    """Point the toolkit at an empty home and no local plugin folders, so a test never
+    reads the developer's user/ folder or loads their private plugins (#6). The root
+    conftest.py applies it to every package test; baselines and the privacy guard
+    (tests/) keep using the real files on purpose."""
+    from . import plugins
+    from .paths import HOME_ENV
+
+    os.makedirs(home, exist_ok=True)
+    monkeypatch.setenv(HOME_ENV, str(home))
+    monkeypatch.delenv(plugins.LOCAL_ENV, raising=False)
+    plugins.reset()
 
 
 def sample_config():

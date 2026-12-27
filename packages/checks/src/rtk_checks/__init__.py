@@ -46,12 +46,32 @@ class Title(Check):
 class USLocation(Check):
     name = "us_location"
     description = "Sends jobs outside the US to their own section (listed, not checked)"
-    defaults = {"us_patterns": [r"\b(USA|US|United States)\b", r"\bU\.S\.(A\.?)?", r"(?i)\d+ Locations"]}
+    defaults = {
+        "us_patterns": [r"\b(USA|US|United States)\b", r"\bU\.S\.(A\.?)?", r"(?i)\d+ Locations"],
+        # a job with several places (`locations` from the source): US if "any" place is in
+        # the US, or only if "all" of them are
+        "require": "any",
+    }
 
     def setup(self):
         self.patterns = [re.compile(x) for x in self.settings["us_patterns"]]
+        # for a single place, a "N Locations" count pattern means nothing
+        self.place_patterns = [rx for rx in self.patterns if not rx.search("3 Locations")]
+        if self.settings["require"] not in ("any", "all"):
+            raise PluginError('[plugins.us_location] require: use "any" or "all"')
+
+    def place_is_us(self, place):
+        if isinstance(place, dict):
+            if place.get("us") is not None:  # the source read the place
+                return bool(place["us"])
+            place = place.get("name", "")
+        return any(rx.search(place or "") for rx in self.place_patterns)
 
     def is_us(self, job):
+        locs = job.get("locations") or []
+        if locs:  # the places themselves (#19); a count like "8 Locations" decides nothing
+            us = [self.place_is_us(p) for p in locs]
+            return any(us) if self.settings["require"] == "any" else all(us)
         if job.get("is_us") is not None:  # a source that knows (job boards) says so
             return bool(job["is_us"])
         loc = job.get("location", "")

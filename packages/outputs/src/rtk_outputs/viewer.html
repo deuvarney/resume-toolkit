@@ -118,6 +118,10 @@ button.chip{cursor:pointer}
 .chip.arrived{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
 .chip.warnchip{border-color:transparent;background:var(--warn-soft);color:var(--warn);cursor:help}
 .chip.multi{cursor:help;border-style:dashed}
+.errjobs li{margin:.35rem 0}
+.errjobs .errtitle{font-weight:600}
+.errjobs .errmsg{color:var(--muted);font-size:.85em;overflow-wrap:anywhere}
+.errjobs.fixed .errtitle{font-weight:normal}
 .why{font-size:12.5px;color:var(--muted);margin:2px 0 4px;font-variant-numeric:tabular-nums}
 .why .p{color:var(--good)} .why .m{color:var(--bad)}
 .note{font-size:13px;margin:5px 0 0;padding:4px 10px;border-radius:8px}
@@ -1039,12 +1043,22 @@ function workplaceChip(w) {
   if (/^remote$/i.test(w.trim())) return h("span", {class: "chip remote"}, "Fully remote");
   return h("span", {class: "chip partial"}, w.replace(/^In-Office/, "In-office").replace(/ or Hybrid$/, " or hybrid").replace(/ or Remote$/, " or remote"));
 }
-function locationChip(loc) {
-  if (!loc) return null;
-  if (/^\d+ Locations$/i.test(loc)) {
-    return h("span", {class: "chip multi", tip: "The listing only gives a count.\nThe places are on the posting."}, loc.replace("Locations", "locations"));
+// The job's place(s). With the places themselves (#19): the first two, then "+N" with
+// the whole list in the tooltip; with only a count ("8 Locations"): "places unknown".
+function placeNames(j) { return (j.locations || []).map(p => typeof p === "string" ? p : (p && p.name) || "").filter(Boolean); }
+function locationChip(loc, places) {
+  const names = places || [];
+  if (names.length > 1) {
+    const shown = names.slice(0, 2).join(" · ") + (names.length > 2 ? ` +${names.length - 2}` : "");
+    return h("span", {class: "chip multi places", tip: () => [h("div", {class: "t-head"}, `${names.length} places`),
+      h("ul", {}, names.map(n => h("li", {}, n)))]}, shown);
   }
-  return h("span", {class: "chip"}, loc);
+  if (!loc && !names.length) return null;
+  if (!names.length && /^\d+ Locations$/i.test(loc)) {
+    return h("span", {class: "chip multi", tip: "The listing only gives a count of places, not the places.\nThey're on the posting."},
+      loc.replace("Locations", "locations") + " · places unknown");
+  }
+  return h("span", {class: "chip"}, names[0] || loc);
 }
 
 // Saved description: "## " lines are headings, "- " / "• " lines are bullets.
@@ -1215,7 +1229,7 @@ function card(j) {
         `≡ Same text ×${j.same_text.length + 1}`) : null,
       j.repost_of ? h("span", {class: "chip", tip: `Word-for-word the same description as a job first shown ${j.repost_of.day}:\n${j.repost_of.title} — ${j.repost_of.company}`},
         `↺ Reposted (first shown ${j.repost_of.day})`) : null,
-      locationChip(j.location),
+      locationChip(j.location, placeNames(j)),
       [j.level].filter(Boolean).map(x => h("span", {class: "chip"}, x)),
       dateChip(j),
       laborCertChip(j),
@@ -1288,7 +1302,7 @@ function renderRunDetails(d) {
   box.classList.toggle("hidden", !!d.saved);
   if (d.saved) return;
   const by = s => d.jobs.filter(j => j.status === s).length;
-  $("runsummary").textContent = `Run details: ${by("match")} matches · ${by("less")} less preferred · ${by("rejected")} rejected on stack · ${by("non_us")} outside the US`;
+  $("runsummary").textContent = `Run details: ${by("match")} matches · ${by("less")} less preferred · ${by("rejected")} rejected on stack · ${by("non_us")} outside the US` + errorCount(d);
   const how = r => r.status === "running" ? "in progress" : r.status === "stopped" ? `stopped early after ${dur(r.seconds)}` : dur(r.seconds);
   $("runbody").replaceChildren(h("ul", {}, d.runs.map(r => h("li", {},
     `${r.at} (${win(r.days)}): ${r.pages ?? "?"} pages, ${r.listed ?? "?"} listings, ${how(r)}; ${r.new} new, ${r.seen_before} already shown on earlier days`
@@ -1303,6 +1317,44 @@ function retryText(t) {
   if (t.tried || t.gave_up) out += `; retried ${t.tried || 0}` + (parts.length ? ` (${parts.join(", ")})` : "");
   if (t.queued) out += `; ${t.queued} queued for the next run`;
   return out;
+}
+
+// ---- errors (#4): job pages that couldn't be read, named and linked, with what
+// happened since (the retry list, #3). Older day files have text-only errors.
+const LOG_TIP = "Details with tracebacks: jobs/logs/errors.log";
+function errorStatus(e) {
+  if (e.status === "fixed") return e.by ? `read by the ${e.by} run` : e.day ? `read on ${e.day}` : "read since";
+  if (e.status === "retrying") return `retrying next run (attempt ${e.attempt || 1} of ${e.attempts_max || 3})`;
+  if (e.status === "gave_up") return `gave up after ${e.attempts_max || 3} tries`;
+  return "not retried (dry run)";
+}
+function errorRow(e) {
+  return h("li", {class: "errjob"},
+    h("span", {class: "errtitle"}, [e.title || "A job page", e.company ? ` — ${e.company}` : ""].join("")),
+    " · ", h("span", {class: "errstatus " + (e.status || "")}, errorStatus(e)),
+    e.url ? [" · ", h("a", {href: safeUrl(e.url), target: "_blank", rel: "noopener"}, "Open posting")] : null,
+    h("div", {class: "errmsg", tip: (e.text || "") + "\n\n" + LOG_TIP}, `${e.at}: ${e.message}`));
+}
+function errorsSection(d, main) {
+  const jobs = d.error_jobs || [];
+  const covered = new Set(jobs.map(e => e.text));
+  const other = (d.errors || []).filter(t => !covered.has(t));  // listing errors, rate limits, older days
+  const open = jobs.filter(e => e.status !== "fixed"), fixed = jobs.filter(e => e.status === "fixed");
+  if (!open.length && !other.length && !fixed.length) return;
+  if (open.length || other.length) {
+    main.append(h("h2", {class: "section", tip: LOG_TIP}, "Errors"));
+    if (open.length) main.append(h("ul", {class: "errors errjobs"}, open.map(errorRow)));
+    if (other.length) main.append(h("ul", {class: "errors"}, other.map(t => h("li", {tip: LOG_TIP}, t))));
+  }
+  if (fixed.length) {
+    main.append(h("details", {class: "fold", "data-key": "fixed-errors"},
+      h("summary", {}, `Fixed since: ${plural(fixed.length, "job page")} that couldn't be read at first`),
+      h("ul", {class: "errors errjobs fixed"}, fixed.map(errorRow))));
+  }
+}
+function errorCount(d) {
+  const open = (d.error_jobs || []).filter(e => e.status !== "fixed").length;
+  return open ? ` · ${plural(open, "job page")} couldn't be read` : "";
 }
 
 // ---- the page
@@ -1351,10 +1403,7 @@ function render(keep = false) {
     main.append(h("details", {class: "fold", "data-key": "nonus"}, h("summary", {}, `Outside the US: title match only (${nonUs.length})`),
       nonUs.length ? h("table", {}, h("tbody", {}, nonUs.map(j => row(j, [j.location, h("br"), j.salary || "",
         avgLine(j) ? [" (", avgLine(j).textContent, ")"] : null])))) : h("p", {class: "empty"}, "None.")));
-    if (d.errors.length) {
-      main.append(h("h2", {class: "section"}, "Errors"), h("ul", {class: "errors"}, d.errors.map(e => h("li", {}, e))),
-        h("p", {class: "section-note"}, "Details with tracebacks: jobs/logs/errors.log"));
-    }
+    errorsSection(d, main);
   }
   main.querySelectorAll("details[data-key]").forEach(el => { if (open.has(el.dataset.key)) el.open = true; });
   apply();
@@ -2071,8 +2120,24 @@ async function loadLog() {
 const normCo = s => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ")
   .replace(/\b(the|inc|llc|ltd|corp|corporation|co|company)\b/g, " ").replace(/\s+/g, " ").trim();
 const normRole = s => (s || "").toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+// A posting URL in one form (rtk_core.util.norm_url, #20): no scheme, no "www.", no
+// trailing slash or fragment, tracking parameters (utm_*, gh_src, source, ref, ...) dropped.
+const TRACKING = /^(utm_\w+|gh_src|source|src|ref|referrer|lever-source(\[\])?|lever-origin|trk|trackingid|gclid|fbclid|msclkid|mc_cid|mc_eid|_ga|_gl|campaign|medium|share_id|li_fat_id)$/i;
+function normUrl(u) {
+  u = (u || "").trim();
+  if (!u) return "";
+  let x;
+  try { x = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(u) ? u : "https://" + u.replace(/^\/\//, "")); } catch (e) { return ""; }
+  const host = x.host.toLowerCase().replace(/^www\./, "").replace(/:(80|443)$/, "");
+  let path = x.pathname;
+  try { path = decodeURIComponent(path); } catch (e) { /* keep it */ }
+  const q = [...x.searchParams.entries()].filter(([k]) => !TRACKING.test(k)).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : 1);
+  return host + path.replace(/\/+$/, "") + (q.length ? "?" + new URLSearchParams(q).toString() : "");
+}
+const jobUrls = j => [j.url, j.apply_url, ...(j.also_on || []).map(a => a.url)].map(normUrl).filter(Boolean);
 function findLogged(j) {
-  return LOG.rows.find(r => r.url && j.url && r.url.trim() === j.url) ||
+  const mine = jobUrls(j);
+  return LOG.rows.find(r => r.url && mine.includes(normUrl(r.url))) ||
     LOG.rows.find(r => normCo(r.company) === normCo(j.company) && normRole(r.role) === normRole(j.title));
 }
 // A card marked applied (doMark): already in the log → say so instead of queueing a
@@ -2160,7 +2225,7 @@ function shownLogRows() {
   });
 }
 function cardFor(r) {
-  const hit = Object.entries(MARKS).find(([, m]) => (r.url && m.url === r.url) ||
+  const hit = Object.entries(MARKS).find(([, m]) => (r.url && m.url && normUrl(m.url) === normUrl(r.url)) ||
     (normCo(m.company) === normCo(r.company) && normRole(m.title) === normRole(r.role)));
   return hit && hit[1].day ? hit[1].day : null;
 }
@@ -2799,7 +2864,8 @@ function composeFrom(key, from, to) {
   const by = F.by === "posted" ? "by posting date" : "by day found";
   const H = home && JOBWATCH[home];
   return {day: key, label: range ? `${shortDay(from)} – ${shortDay(to)} · ${by}` : `${key} · ${by}`, composite: true,
-    jobs, runs: H ? H.runs : [], errors: H ? H.errors : [], live: H ? H.live : null, _home: home, _range: [from, to]};
+    jobs, runs: H ? H.runs : [], errors: H ? H.errors : [], error_jobs: H ? H.error_jobs || [] : [],
+    live: H ? H.live : null, _home: home, _range: [from, to]};
 }
 // After a live reload: the same view, rebuilt from the files now loaded.
 const recompose = day => DATA && DATA._range ? composeFrom(day, ...DATA._range) : prepDay(JOBWATCH[day]);
@@ -3152,7 +3218,7 @@ const COMPARE_ROWS = [
   ["Warnings", j => listOrNull((j.warnings || []).map(w => `${(w.stacks || []).join("/")} ${w.reason}`)), "none"],
   ["Salary", j => j.salary || null],
   ["Workplace", j => j.workplace || null],
-  ["Location", j => j.location || null],
+  ["Location", j => placeNames(j).length > 1 ? placeNames(j).join(" · ") : j.location || null],
   ["Location check", j => eligibilityText(j), "no limits found"],
   ["Level", j => j.level || null],
   ["Company rating", j => ratingText(j)],

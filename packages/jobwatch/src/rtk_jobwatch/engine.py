@@ -130,6 +130,9 @@ class Pipeline:
         v["industries"] = j.get("industries", [])
         v["hq"], v["employees"] = j.get("hq", ""), j.get("employees")
         v["apply_url"] = j.get("apply_url", "")  # the company's application page, when the source gives one
+        v["locations"] = [  # every place, when the source gives them (#19)
+            p if isinstance(p, dict) else {"name": str(p), "us": None} for p in j.get("locations") or []
+        ]
         v.update(
             status=status,
             is_new=is_new,
@@ -345,9 +348,28 @@ class Progress:
             sys.stderr.write("\n")
 
 
-def run_error(run, msg, exc=None):
-    """Record an error on the day's page and in errors.log (with traceback)."""
-    run["errors"].append(f"{run['at']}: {msg}")
+def run_error(run, msg, exc=None, job=None, kind="", attempt=0):
+    """Record an error on the day's page and in errors.log (with traceback). A job page
+    that couldn't be read is also recorded as a structured record in run["error_jobs"]
+    (#4), so the page can name the job, link it and say what happened since; the
+    text in run["errors"] stays for older pages and for errors that aren't about a job."""
+    text = f"{run['at']}: {msg}"
+    run["errors"].append(text)
+    if job is not None:
+        run.setdefault("error_jobs", []).append(
+            {
+                "at": run["at"],
+                "kind": kind,  # "retry" (queued for the next run), "gave_up", or "failed" (a dry run)
+                "attempt": attempt,
+                "job_id": job.get("id", ""),
+                "title": job.get("title", ""),
+                "company": job.get("company", ""),
+                "source": job.get("source", ""),
+                "url": job.get("url", ""),
+                "message": str(exc) if exc is not None else msg,
+                "text": text,
+            }
+        )
     if exc is not None and not isinstance(exc, (RateLimited, urllib.error.HTTPError)):
         log.error(msg, exc_info=exc)
     else:
@@ -766,20 +788,32 @@ def check_jobs(ctx, pipe, day, state, seen, run, publish, save, days, max_pages,
         except Exception as e:
             was_retry = j["id"] in retry  # failed before (a retry, or listed again)
             if ctx.dry_run:
-                run_error(run, f"{j['url']}: {e}", e)
+                run_error(run, f"{j['url']}: {e}", e, job=j, kind="failed")
             else:
                 entry = queue_retry(retry, j, e, day=day)
                 if entry["attempts"] >= RETRY_ATTEMPTS:
                     del retry[j["id"]]
                     run["retry"]["gave_up"] += 1
-                    run_error(run, f"{j['url']}: {e} (gave up after {entry['attempts']} attempts)", e)
+                    run_error(
+                        run,
+                        f"{j['url']}: {e} (gave up after {entry['attempts']} attempts)",
+                        e,
+                        job=j,
+                        kind="gave_up",
+                        attempt=entry["attempts"],
+                    )
                 else:
                     if was_retry:
                         run["retry"]["still_failing"] += 1
                     else:
                         run["retry"]["queued"] += 1
                     run_error(
-                        run, f"{j['url']}: {e} (queued for retry, attempt {entry['attempts']} of {RETRY_ATTEMPTS})", e
+                        run,
+                        f"{j['url']}: {e} (queued for retry, attempt {entry['attempts']} of {RETRY_ATTEMPTS})",
+                        e,
+                        job=j,
+                        kind="retry",
+                        attempt=entry["attempts"],
                     )
             bar.step()
             save()
@@ -788,6 +822,17 @@ def check_jobs(ctx, pipe, day, state, seen, run, publish, save, days, max_pages,
         if j["id"] in retry:  # failed in an earlier run, loaded now
             del retry[j["id"]]
             run["retry"]["loaded"] += 1
+        if (info or {}).get("locations") and pipe.prefilter(j) == NON_US:
+            # the job page listed its places and none is in the US (#19): the listing only
+            # said "N Locations"
+            state["non_us"][j["id"]] = j
+            run["new"] += 1
+            seen["ids"][j["id"]] = day
+            log.debug(f"outside the US by its places: {j['title']} — {j['company']}")
+            bar.step(j["company"])
+            save()
+            publish("checking", done=n + 1)
+            continue
         if not lines:
             log.warning(f"{j['url']}: empty description (layout change?)")
         pipe.run_checks(j, lines)

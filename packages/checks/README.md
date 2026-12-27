@@ -38,6 +38,7 @@ Settings, with their defaults, in `user/toolkit.toml`:
 ```toml
 [plugins.us_location]
 us_patterns = ['\b(USA|US|United States)\b', '\bU\.S\.(A\.?)?', '(?i)\d+ Locations']
+require = 'any'
 ```
 
 #### `check.stack`

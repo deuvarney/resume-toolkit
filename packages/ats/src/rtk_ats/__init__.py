@@ -163,6 +163,8 @@ def gh_job(http, board, jid):
         "questions": qs,
         "html": html.unescape(d.get("content", "")),
         "updated": d.get("updated_at", ""),
+        # the job's offices, as the job page lists them (#19)
+        "locations": [o.get("location") or o.get("name") or "" for o in d.get("offices") or [] if isinstance(o, dict)],
     }
 
 
@@ -185,6 +187,9 @@ def ashby_jobs(http, org):
             "id": j["id"],
             "title": j["title"],
             "location": j.get("location", "") + (" (remote)" if j.get("isRemote") else ""),
+            # the primary place and the others the board lists (#19)
+            "locations": [j.get("location", "")]
+            + [x.get("location", "") for x in j.get("secondaryLocations") or [] if isinstance(x, dict)],
         }
         for j in jobs
     ]
@@ -256,6 +261,7 @@ def lever_jobs(http, co):
             + "".join(f"<h3>{ln.get('text', '')}</h3><ul>{ln.get('content', '')}</ul>" for ln in j.get("lists", []))
             + (j.get("additional") or ""),
             "workplace": j.get("workplaceType", ""),
+            "locations": list((j.get("categories") or {}).get("allLocations") or []),  # #19
         }
         for j in d
     ]

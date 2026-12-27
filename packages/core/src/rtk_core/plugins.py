@@ -88,12 +88,13 @@ class LocalPlugin:
         return obj
 
 
-def local_dirs():
-    """Folders from RTK_PLUGIN_DIRS and [toolkit] plugin_dirs in the user's config."""
+def local_dirs(paths=None):
+    """Folders from RTK_PLUGIN_DIRS and [toolkit] plugin_dirs in the config of `paths`
+    (default: the user's home, RESUME_TOOLKIT_HOME or <repo>/user)."""
     from .paths import Paths
 
     dirs = [d for d in os.environ.get(LOCAL_ENV, "").split(os.pathsep) if d]
-    paths = Paths()
+    paths = paths or Paths()
     try:
         if paths.config.exists():
             dirs += tomllib.loads(paths.config.read_text()).get("toolkit", {}).get("plugin_dirs", [])

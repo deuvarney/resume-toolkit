@@ -27,6 +27,7 @@ def test_greenhouse_list_and_job():
                     "absolute_url": "https://a/7",
                     "content": "&lt;p&gt;Hi&lt;/p&gt;",
                     "location": {"name": "Remote"},
+                    "offices": [{"name": "NYC", "location": "New York, NY"}, {"name": "Berlin"}],
                     "questions": [{"label": "Why us?", "required": True, "fields": [{"type": "textarea"}]}],
                 },
             ),
@@ -36,20 +37,34 @@ def test_greenhouse_list_and_job():
     assert gh_jobs(http, "acme")[0]["id"] == "7"
     job = gh_job(http, "acme", "7")
     assert job["lines"] == ["Hi"] and job["questions"][0]["type"] == "long text" and job["html"] == "<p>Hi</p>"
+    assert job["locations"] == ["New York, NY", "Berlin"]  # the job's offices (#19)
     assert gh_jobs(http, "missing") is None
 
 
 def test_ashby_and_lever_lists():
     http = Http(
         {
-            "job-board/acme": (200, {"jobs": [{"id": "a1", "title": "Engineer", "location": "NYC", "isRemote": True}]}),
+            "job-board/acme": (
+                200,
+                {
+                    "jobs": [
+                        {
+                            "id": "a1",
+                            "title": "Engineer",
+                            "location": "NYC",
+                            "isRemote": True,
+                            "secondaryLocations": [{"location": "Toronto, Canada"}],
+                        }
+                    ]
+                },
+            ),
             "postings/acme": (
                 200,
                 [
                     {
                         "id": "l1",
                         "text": "Engineer",
-                        "categories": {"location": "Remote"},
+                        "categories": {"location": "Remote", "allLocations": ["Remote", "London, UK"]},
                         "descriptionPlain": "Hi",
                         "lists": [],
                         "additionalPlain": "",
@@ -59,7 +74,9 @@ def test_ashby_and_lever_lists():
         }
     )
     assert ashby_jobs(http, "acme")[0]["location"] == "NYC (remote)"
+    assert ashby_jobs(http, "acme")[0]["locations"] == ["NYC", "Toronto, Canada"]  # every place listed (#19)
     assert lever_jobs(http, "acme")[0]["title"] == "Engineer"
+    assert lever_jobs(http, "acme")[0]["locations"] == ["Remote", "London, UK"]
 
 
 def test_find_board_tries_platforms_and_slugs():

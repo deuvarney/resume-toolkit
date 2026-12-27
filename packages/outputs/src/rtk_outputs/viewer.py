@@ -71,6 +71,51 @@ def _shown(home, path):
         return str(path)
 
 
+RETRY_ATTEMPTS = 3  # the engine's page loads per job before it gives up (#3)
+
+
+def error_jobs(state, jobs_dir):
+    """The day's job pages that couldn't be read (#4), each with what happened since:
+    "fixed" (read by a later run: `by` = its time, or the day it was read), "retrying"
+    (on the retry list: `attempt` of 3), "gave_up", or "failed" (a dry run). Older day
+    files have none of these records; their errors stay text only."""
+    runs = {r.get("n"): r for r in state.get("runs", [])}
+    read = {jid: j for b in ("matches", "rejected", "non_us") for jid, j in state.get(b, {}).items()}
+    retry = load_json_file(jobs_dir / "retry.json") or {}
+    retry = retry.get("jobs", retry) if isinstance(retry, dict) else {}  # {"jobs": {id: entry}} (#3)
+    seen = (load_json_file(jobs_dir / "seen.json") or {}).get("ids", {})
+    latest: dict[str, dict[str, Any]] = {}
+    for r in state.get("runs", []):
+        for rec in r.get("error_jobs") or []:
+            latest[rec.get("job_id") or rec.get("url", "")] = rec  # a later failure replaces an earlier one
+    out = []
+    for rec in latest.values():
+        item = {k: rec.get(k, "") for k in ("at", "job_id", "title", "company", "source", "url", "message", "text")}
+        item["attempt"] = rec.get("attempt", 0)
+        jid = rec.get("job_id", "")
+        if jid in read:
+            found = runs.get(read[jid].get("run"), {})
+            item.update(status="fixed", by=found.get("at", ""))
+        elif jid in retry and isinstance(retry[jid], dict):
+            item.update(status="retrying", attempt=retry[jid].get("attempts", item["attempt"]))
+        elif rec.get("kind") == "gave_up":
+            item.update(status="gave_up")
+        elif jid in seen:
+            item.update(status="fixed", by="", day=seen[jid])  # read on another day
+        else:
+            item.update(status=rec.get("kind") or "failed")
+        item["attempts_max"] = RETRY_ATTEMPTS
+        out.append(item)
+    return out
+
+
+def load_json_file(path):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
 def application_log(ctx):
     """{"rows", "header", "exists", "files", "rules", "generated"} for data/applications.js."""
     cfg = ctx.config
@@ -195,6 +240,7 @@ class Viewer(Output):
                 for r in runs
             ],
             "errors": [e for r in runs for e in r["errors"]],
+            "error_jobs": error_jobs(state, out),
             "live": live,
         }
         write_atomic(

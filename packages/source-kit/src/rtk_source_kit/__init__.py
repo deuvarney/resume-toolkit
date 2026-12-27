@@ -52,6 +52,53 @@ OTHER_COUNTRY = re.compile(
 STATE_NAMES = re.compile(r"\b(" + "|".join(re.escape(s) for s in STATES) + r")\b")
 STATE_CODE = re.compile(r",\s*(" + "|".join(sorted(CODES)) + r")\b")
 WORLDWIDE = re.compile(r"(?i)\b(worldwide|anywhere|global(ly)?)\b")
+# Non-US cities boards write with their own country or region code, where that code
+# is also a US state code ("Berlin, DE", "Bangalore, IN", "Milan, MI", "Toronto, CA"):
+# the city decides, before the code is read as a state (#84). A US city with the same
+# name and its own state ("Paris, TX", "Ann Arbor, MI") is unaffected.
+ABROAD_CITY_CODES = {
+    "berlin": "DE",
+    "munich": "DE|BY",
+    "hamburg": "DE",
+    "frankfurt": "DE|HE",
+    "bangalore": "IN|KA",
+    "bengaluru": "IN|KA",
+    "hyderabad": "IN|TG|TS",
+    "pune": "IN|MH",
+    "mumbai": "IN|MH",
+    "chennai": "IN|TN",
+    "gurgaon": "IN|HR",
+    "gurugram": "IN|HR",
+    "noida": "IN",
+    "delhi": "IN|DL",
+    "milan": "IT|MI",
+    "rome": "IT|RM",
+    "paris": "FR",
+    "toronto": "CA|ON",
+    "vancouver": "CA|BC",
+    "montreal": "CA|QC",
+    "amsterdam": "NL",
+    "madrid": "ES|MD",
+    "barcelona": "ES",
+    "lisbon": "PT",
+    "warsaw": "PL",
+    "krakow": "PL",
+    "tel aviv": "IL",
+    "sao paulo": "BR|SP",
+    "são paulo": "BR|SP",
+    "mexico city": "MX",
+    "singapore": "SG",
+    "sydney": "AU",
+    "melbourne": "AU",
+}
+ABROAD_CITY = re.compile(
+    r"(?i)\b(?:"
+    + "|".join(rf"{re.escape(city)},\s*(?-i:(?:{codes}))\b" for city, codes in ABROAD_CITY_CODES.items())
+    + r")"
+)
+# Latin / South / Central America: "Americas" there isn't the US unless the US is named too
+LATAM = re.compile(r"(?i)\b(LATAM|Latin America|South America|Central America)\b")
+US_NAMED = re.compile(r"(?i)\bUnited States\b|\bUSA?\b|\bU\.S\.")
 
 
 def is_us(location: str, worldwide: bool = True) -> bool:
@@ -60,11 +107,26 @@ def is_us(location: str, worldwide: bool = True) -> bool:
     loc = location or ""
     if worldwide and WORLDWIDE.search(loc):
         return True
+    if ABROAD_CITY.search(loc) and not US_NAMED.search(loc):
+        return False
+    if LATAM.search(loc) and not US_NAMED.search(loc):
+        return False
     if US_WORDS.search(loc) or STATE_CODE.search(loc) or STATE_NAMES.search(loc):
         return True
     if OTHER_COUNTRY.search(loc):
         return False
     return not loc.strip() or bool(re.fullmatch(r"(?i)\W*(remote|anywhere)\W*", loc))
+
+
+def places(names, worldwide: bool = False) -> list[dict[str, Any]]:
+    """A job's places as the `locations` field the us_location check reads (#19):
+    [{"name": "Toronto, Canada", "us": False}, ...], blanks and repeats dropped."""
+    out: list[dict[str, Any]] = []
+    for name in names or []:
+        name = " ".join(str(name or "").split())
+        if name and all(p["name"] != name for p in out):
+            out.append({"name": name, "us": is_us(name, worldwide=worldwide)})
+    return out
 
 
 def workplace(location: str, kind: str = "") -> str:
