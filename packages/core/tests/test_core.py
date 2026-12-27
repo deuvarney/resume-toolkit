@@ -110,7 +110,8 @@ def test_settings_override_defaults():
         ("$180,000 - $220,000", (180000, 220000)),
         ("$50-$70 Hourly", (104000, 145600)),
         ("150K Annually", (150000, 150000)),
-        ("2M-5M Annually", (2000000, 5000000)),
+        ("2M-5M Annually", (0, 0)),  # millions read right, but not a believable US salary: not listed
+        ("$1.2M-$1.4M Annually", (1200000, 1400000)),
         ("$1.2M", (1200000, 1200000)),
         ("$5,000 Monthly", (5000, 5000)),  # "M" of a word is not millions
         ("$5,000 MONTHLY", (5000, 5000)),

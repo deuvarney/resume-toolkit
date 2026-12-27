@@ -285,23 +285,25 @@ def money_numbers(salary):
     return [float(n) * MONEY_MULT.get(k.upper(), 1) for n, k in MONEY.findall((salary or "").replace(",", ""))]
 
 
+# Above this an annual figure isn't a believable US salary (often another currency,
+# e.g. "2M-5M Annually" in rupees): treated as not listed rather than scored.
+MAX_PLAUSIBLE_SALARY = 1_500_000
+
+
 def salary_range(salary):
     """(low, high) annual dollars from e.g. '110K-160K Annually', '$50-$70 Hourly' or
-    '2M-5M Annually'; (0, 0) if none."""
+    '2M-5M Annually'; (0, 0) if none, or if the top is above MAX_PLAUSIBLE_SALARY."""
     nums = money_numbers(salary)
     if not nums:
         return 0, 0
     mult = 2080 if re.search(r"hour", salary, re.I) else 1
-    return int(min(nums) * mult), int(max(nums) * mult)
+    low, high = int(min(nums) * mult), int(max(nums) * mult)
+    return (0, 0) if high > MAX_PLAUSIBLE_SALARY else (low, high)
 
 
 def salary_top(salary):
-    """Top of the listed range as annual dollars, or 0 if not listed/parseable."""
-    nums = money_numbers(salary)
-    if not nums:
-        return 0
-    top = max(nums)
-    return top * 2080 if re.search(r"hour", salary, re.I) else top
+    """Top of the listed range as annual dollars, or 0 if not listed/parseable/implausible."""
+    return salary_range(salary)[1]
 
 
 def age_minutes(posted):

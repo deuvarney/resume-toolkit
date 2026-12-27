@@ -19,3 +19,5 @@
 - **Ages and salaries** (#85): "A Minute Ago", "a day ago", "N weeks ago" and
   "N months ago" are read; "2M-5M" is millions (an "M" that starts a word, as in
   "Monthly", isn't).
+  Annual figures above $1.5M (`MAX_PLAUSIBLE_SALARY`, often another currency) count as
+  not listed, so they score neutral instead of earning the top salary points.
