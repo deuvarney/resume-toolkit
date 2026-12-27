@@ -1,6 +1,6 @@
 [project]
 name = "rtk-checks"
-version = "0.0.1"
+version = "0.0.2"
 description = "Job checks: title filter, US location, required stack."
 readme = "README.md"
 requires-python = ">=3.11"

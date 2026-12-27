@@ -67,7 +67,7 @@ Job watcher outputs:
 
 ## Reference
 
-- **Distribution:** `rtk-outputs` 0.0.1 · import `rtk_outputs` · Python >=3.11
+- **Distribution:** `rtk-outputs` 0.0.2 · import `rtk_outputs` · Python >=3.11
 - **Depends on:** `rtk-core`
 - **Tests:** `uv run pytest packages/outputs`
 

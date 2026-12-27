@@ -17,7 +17,7 @@ employer" chip instead, read from your applicant profile.
 
 ## Reference
 
-- **Distribution:** `rtk-scoring` 0.0.1 · import `rtk_scoring` · Python >=3.11
+- **Distribution:** `rtk-scoring` 0.0.2 · import `rtk_scoring` · Python >=3.11
 - **Depends on:** `rtk-core`
 - **Tests:** `uv run pytest packages/scoring`
 

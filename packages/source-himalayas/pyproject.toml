@@ -1,6 +1,6 @@
 [project]
 name = "rtk-source-himalayas"
-version = "0.0.1"
+version = "0.0.2"
 description = "Job source: Himalayas remote jobs through its public API."
 readme = "README.md"
 requires-python = ">=3.11"

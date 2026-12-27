@@ -13,7 +13,7 @@ soft "based in" only warns. Without the profile the check is skipped, never gues
 
 ## Reference
 
-- **Distribution:** `rtk-eligibility` 0.0.1 · import `rtk_eligibility` · Python >=3.11
+- **Distribution:** `rtk-eligibility` 0.0.2 · import `rtk_eligibility` · Python >=3.11
 - **Depends on:** `rtk-core`
 - **Tests:** `uv run pytest packages/eligibility`
 

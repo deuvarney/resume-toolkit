@@ -14,7 +14,7 @@ engine links the two cards ("Also on").
 
 ## Reference
 
-- **Distribution:** `rtk-source-boards` 0.0.1 · import `rtk_source_boards` · Python >=3.11
+- **Distribution:** `rtk-source-boards` 0.0.2 · import `rtk_source_boards` · Python >=3.11
 - **Depends on:** `rtk-core`, `rtk-ats`, `rtk-source-kit`
 - **Tests:** `uv run pytest packages/source-boards`
 

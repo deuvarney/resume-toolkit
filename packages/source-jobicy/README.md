@@ -16,7 +16,7 @@ source, `workplace` and `max_jobs` by the engine.
 
 ## Reference
 
-- **Distribution:** `rtk-source-jobicy` 0.0.1 · import `rtk_source_jobicy` · Python >=3.11
+- **Distribution:** `rtk-source-jobicy` 0.0.2 · import `rtk_source_jobicy` · Python >=3.11
 - **Depends on:** `rtk-core`, `rtk-source-kit`
 - **Tests:** `uv run pytest packages/source-jobicy`
 

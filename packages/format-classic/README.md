@@ -14,7 +14,7 @@ override them in `[plugins.classic]`.
 
 ## Reference
 
-- **Distribution:** `rtk-format-classic` 0.0.1 · import `rtk_format_classic` · Python >=3.11
+- **Distribution:** `rtk-format-classic` 0.0.2 · import `rtk_format_classic` · Python >=3.11
 - **Depends on:** `rtk-core`, `rtk-documents`
 - **Tests:** `uv run pytest packages/format-classic`
 

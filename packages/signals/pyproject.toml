@@ -1,6 +1,6 @@
 [project]
 name = "rtk-signals"
-version = "0.0.1"
+version = "0.0.2"
 description = "Company signals: employee ratings, layoff notices, research links (local files only)."
 readme = "README.md"
 requires-python = ">=3.11"
