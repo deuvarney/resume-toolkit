@@ -11,6 +11,10 @@ It also writes data/applications.js: the application log's rows as they are now
 (a read-only snapshot for the page's Applied view when the log isn't connected),
 the paths of your CSV files, and the follow-up rules of [plugins.applied].
 
+And data/forms.js: the application forms read with `uv run ats fetch`
+(<jobs>/applications/<board>_<id8>/), so a card can link its questions and drafted
+answers ("questions ready"); cards of the day being written carry `forms` themselves.
+
 Every card carries `posted_at` and `found_at` (local "YYYY-MM-DDTHH:MM:SS"). The page
 can group days by posting date: `data/dates.json` (mirrored as `JOBWATCH.posted` in
 `data/index.js`) records which posting days each found day holds, for the Day menu.
@@ -105,6 +109,62 @@ def application_log(ctx):
     }
 
 
+def _norm_url(u):
+    """A URL compared loosely: no scheme, www., query, fragment or trailing slash;
+    an Ashby/Lever "/application" (apply) page counts as its posting."""
+    u = (u or "").strip().lower()
+    u = re.sub(r"^[a-z]+://", "", u).split("#")[0].split("?")[0]
+    u = re.sub(r"^www\.", "", u).rstrip("/")
+    return re.sub(r"/(application|apply)$", "", u)
+
+
+def _tokens(*values):
+    out: set[str] = set()
+    for v in values:
+        out.update(t for t in re.split(r"[/:?=&#]+", _norm_url(v) if "/" in (v or "") else (v or "").lower()) if t)
+    return out
+
+
+def application_forms(ctx):
+    """Forms read with `uv run ats fetch`: one entry per <jobs>/applications/<board>_<id8>/
+    folder, with paths relative to the jobs folder (where index.html is) for data/forms.js."""
+    base = ctx.paths.jobs / "applications"
+    forms = []
+    for f in sorted(base.glob("*/form.json")) if base.is_dir() else []:
+        try:
+            form = json.loads(f.read_text())
+        except (OSError, ValueError):
+            continue
+        folder = f.parent
+        rel = folder.relative_to(ctx.paths.jobs).as_posix()
+        questions, answers = folder / "questions.md", folder / "answers.md"
+        forms.append(
+            {
+                "dir": rel,
+                "url": form.get("url", ""),
+                "platform": form.get("platform", ""),
+                "board": form.get("board", ""),
+                "id": str(form.get("id", "")),
+                "title": form.get("title", ""),
+                "questions": f"{rel}/questions.md" if questions.exists() else "",
+                "answers": f"{rel}/answers.md" if answers.exists() else "",
+                "count": len(form.get("questions") or []),
+            }
+        )
+    return forms
+
+
+def match_form(card, forms):
+    """The fetched form for a card: the same posting/apply URL, or the form's job ID as
+    one segment of the card's URLs or ID (a company-board card's ID embeds it)."""
+    urls = {_norm_url(card.get("url")), _norm_url(card.get("apply_url"))} - {""}
+    tokens = _tokens(card.get("url"), card.get("apply_url"), card.get("id"))
+    for f in forms:
+        if _norm_url(f["url"]) in urls or (len(f["id"]) >= 6 and f["id"].lower() in tokens):
+            return f
+    return None
+
+
 class Viewer(Output):
     name = "viewer"
     description = "Results page with filters, live progress during a run, day picker"
@@ -119,6 +179,11 @@ class Viewer(Output):
         data_dir = out / "data"
         data_dir.mkdir(parents=True, exist_ok=True)
         runs = state["runs"]
+        forms = application_forms(self.ctx)
+        for v in views:  # "questions ready" chips (#67); the page also matches older days itself
+            f = match_form(v, forms) if forms else None
+            if f:
+                v["forms"] = {k: f[k] for k in ("dir", "questions", "answers", "count")}
         data = {
             "day": day,
             "jobs": views,
@@ -149,6 +214,10 @@ class Viewer(Output):
             data_dir / "applications.js",
             "window.JOBWATCH = window.JOBWATCH || {};\n"
             f"JOBWATCH.applications = {json.dumps(log, ensure_ascii=False)};\n",
+        )
+        write_atomic(
+            data_dir / "forms.js",
+            f"window.JOBWATCH = window.JOBWATCH || {{}};\nJOBWATCH.forms = {json.dumps(forms, ensure_ascii=False)};\n",
         )
         viewer = out / "index.html"
         template = self.template.read_text()

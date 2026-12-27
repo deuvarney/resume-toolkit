@@ -295,6 +295,9 @@ button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-
 .cmptable ul{margin:0;padding-left:16px}
 .cmptable .t-muted{color:var(--muted);font-style:italic}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.chip.qready{border-color:var(--accent);color:var(--accent)}
+.pdstatus{margin:.3em 0;font-weight:600}
+.pdstatus[data-state=error],.pdstatus[data-state=conflict]{color:var(--warn)}
 </style>
 </head>
 <body>
@@ -649,7 +652,10 @@ const money = n => n >= 1000 ? "$" + Math.round(n / 1000) + "K" : "$" + n;
 function lsGet(key, fallback) {
   try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); } catch (e) { return fallback; }
 }
-function lsSet(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* not saved */ } }
+function lsSet(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* not saved */ }
+  pageDataChanged(key);  // saved to your page data file too, when one is connected (#66)
+}
 
 // ---- filters: state, URL hash, saved defaults
 const DEFAULTS = {sort: "score", within: 99999999, minpay: 0, pay: "all", score: 0, remote: false,
@@ -1213,6 +1219,7 @@ function card(j) {
       [j.level].filter(Boolean).map(x => h("span", {class: "chip"}, x)),
       dateChip(j),
       laborCertChip(j),
+      questionsChips(j),
       j.has_required_section ? null : h("span", {class: "chip warnchip", tip: "No clear required section.\nThe whole posting was checked for your stack (−3)."}, "⚠ no required section")),
     whyLine(j),
     skillChips(j),
@@ -1911,6 +1918,7 @@ async function refreshConn() {
   updateDayMenu();
   if ($("filesdlg").open) renderFiles();
   if (DAY === APPS) renderApps();
+  pageDataRefresh();
 }
 async function restoreConnections() {
   for (const [k, v] of await idbEntries("handles")) if (k in CONN) CONN[k] = v;
@@ -1988,6 +1996,7 @@ function renderFiles() {
         n ? [" · ", h("button", {class: "linkbtn", type: "button", tip: `${plural(n, "earlier version")} kept in this browser`,
           onclick: () => downloadBackup(k)}, "Download backup")] : null));
   })));
+  body.push(pageDataSection());
   $("filesbody").replaceChildren(...body);
 }
 function openFiles() { renderFiles(); $("filesdlg").showModal(); }
@@ -3243,8 +3252,294 @@ $("a-on").addEventListener("change", () => {
 $("a-min").addEventListener("change", () => { ALERTS.min = +$("a-min").value || 70; lsSet(ALERTS_KEY, ALERTS); syncAlerts(); });
 syncAlerts();
 
+// ---- page data file (#66): marks, notes, snoozes, saved views and alert settings in a
+// JSON file of your own (jobs/marks.json in the home folder, or a file you choose),
+// saved automatically a moment after each change and read when the page opens or comes
+// back into view. Same backups as the CSVs (a dated copy beside the file before the
+// day's first change when the folder is connected; the last 20 versions in this
+// browser). The file has the Export format, so Import reads it too.
+// Merging, per entry (a job's mark or note, a snoozed company, a view by name):
+// three-way against the copy this browser last synced, so a change on either side wins
+// and a removal sticks; changed on both sides, the newer `at` date wins; still
+// undecided, you're asked. Without a connected file nothing changes.
+STORED.push({key: ALERTS_KEY, label: "alert setting", value: () => ALERTS, merge: got => {
+  if (!got || typeof got !== "object") return 0;
+  ALERTS = {on: !!got.on, min: +got.min || 70};
+  lsSet(ALERTS_KEY, ALERTS);
+  if (typeof syncAlerts === "function") syncAlerts();
+  return 1;
+}});
+DEFAULT_PATHS.pagedata = "jobs/marks.json";
+KIND_LABEL.pagedata = "Page data";
+CONN.pagedata = null;   // a file chosen for it; else jobs/marks.json under the home folder
+const PD_BASE_KEY = "jobwatch.pagedata.base", PD_OFF_KEY = "jobwatch.pagedata.off";
+// How each stored kind becomes {entry key: entry} and back.
+const PD_KINDS = {
+  "jobwatch.marks": {get: () => MARKS, set: v => { MARKS = v; }},
+  "jobwatch.notes": {get: () => NOTES, set: v => { NOTES = v; }},
+  "jobwatch.snooze": {get: () => SNOOZE, set: v => { SNOOZE = v; }},
+  [VIEWS_KEY]: {get: () => VIEWS, set: v => { VIEWS = v; },
+    toMap: v => Object.fromEntries((Array.isArray(v) ? v : []).filter(x => x && x.name).map(x => [x.name, x])),
+    fromMap: m => Object.values(m)},
+  [ALERTS_KEY]: {get: () => ALERTS, set: v => { ALERTS = {on: false, min: 70, ...v}; },
+    toMap: v => (v && typeof v === "object" ? {settings: v} : {}), fromMap: m => m.settings || {}},
+};
+const PD_LABEL = {"jobwatch.marks": "Mark", "jobwatch.notes": "Note", "jobwatch.snooze": "Snoozed company",
+  [VIEWS_KEY]: "Saved view", [ALERTS_KEY]: "Alert setting"};
+const pdToMap = (k, v) => (PD_KINDS[k].toMap ? PD_KINDS[k].toMap(v) : (v && typeof v === "object" && !Array.isArray(v) ? v : {}));
+const pdFromMap = (k, m) => (PD_KINDS[k].fromMap ? PD_KINDS[k].fromMap(m) : m);
+const PD = {state: {s: "none"}, timer: null, busy: false, again: false, applying: false, saved: "", synced: null, runs: 0};
+var PD_READY = false;  // var: lsSet can run before this section (pageDataChanged checks it)
+
+function stable(v) {
+  if (Array.isArray(v)) return "[" + v.map(stable).join(",") + "]";
+  if (v && typeof v === "object") return "{" + Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + stable(v[k])).join(",") + "}";
+  return JSON.stringify(v === undefined ? null : v);
+}
+const pdCollect = () => Object.fromEntries(Object.keys(PD_KINDS).map(k => [k, {...pdToMap(k, PD_KINDS[k].get())}]));
+// One kind's maps: base (last synced, or null), mine (this browser), theirs (the file).
+function pdMerge(kind, base, mine, theirs) {
+  const out = {}, conflicts = [];
+  const keys = [...new Set([...Object.keys(mine), ...Object.keys(theirs), ...Object.keys(base || {})])];
+  for (const id of keys) {
+    const m = mine[id], t = theirs[id], b = base ? base[id] : undefined;
+    const sm = stable(m), st = stable(t);
+    let pick;
+    if (sm === st) pick = m;
+    else if (base && sm === stable(b)) pick = t;        // only the file changed (or removed it)
+    else if (base && st === stable(b)) pick = m;        // only this browser changed it
+    else if (m === undefined || t === undefined) pick = m === undefined ? t : m;  // added on one side, or removed vs changed: keep it
+    else if (m && t && m.at && t.at && m.at !== t.at) pick = m.at > t.at ? m : t;  // changed on both: the newer one
+    else { conflicts.push({kind, id, mine: m, theirs: t}); pick = m; }
+    if (pick !== undefined) out[id] = pick;
+  }
+  return {out, conflicts};
+}
+function pdDescribe(kind, v) {
+  if (v === undefined) return "(removed)";
+  if (kind === "jobwatch.marks") return [v.mark, v.title, v.company].filter(Boolean).join(" · ");
+  if (kind === "jobwatch.notes") return `“${v.text || ""}”`;
+  if (kind === "jobwatch.snooze") return v.until ? `until ${v.until}` : "until turned off";
+  if (kind === VIEWS_KEY) return describeQs(v.qs || "");
+  if (kind === ALERTS_KEY) return v.on ? `on, ${v.min}+` : "off";
+  return JSON.stringify(v);
+}
+const pdName = (c) => (c.kind === "jobwatch.marks" || c.kind === "jobwatch.notes")
+  ? [(c.mine || c.theirs || {}).title, (c.mine || c.theirs || {}).company].filter(Boolean).join(" — ") || c.id
+  : c.kind === "jobwatch.snooze" ? ((c.mine || c.theirs || {}).name || c.id) : c.kind === ALERTS_KEY ? "Live-run alerts" : c.id;
+// Ask which side to keep for entries changed in both places. Resolves to the picks
+// ([{...conflict, keep: "mine" | "theirs"}]) or null ("Decide later": nothing written).
+function pdAsk(conflicts) {
+  return new Promise(resolve => {
+    let dlg = $("pddlg");
+    if (!dlg) { dlg = h("dialog", {id: "pddlg", class: "wide", "aria-labelledby": "pdtitle"}); document.body.append(dlg); }
+    const choice = conflicts.map(() => "mine");
+    const rows = conflicts.map((c, i) => h("tr", {"data-i": String(i)},
+      h("td", {}, PD_LABEL[c.kind]), h("td", {class: "wrap"}, pdName(c)),
+      ["mine", "theirs"].map(side => h("td", {class: "wrap"}, h("label", {},
+        h("input", {type: "radio", name: "pd" + i, value: side, checked: side === "mine",
+          onchange: () => { choice[i] = side; }}), " ", pdDescribe(c.kind, c[side]))))));
+    const done = keep => { dlg.close(); resolve(keep ? conflicts.map((c, i) => ({...c, keep: choice[i]})) : null); };
+    dlg.replaceChildren(h("form", {method: "dialog", novalidate: true},
+      h("div", {class: "dlg-head"}, h("h2", {id: "pdtitle"}, "This browser and your page data file disagree"),
+        h("button", {class: "btn", type: "button", "aria-label": "Close", onclick: () => done(false)}, "✕")),
+      h("div", {class: "dlg-body"},
+        h("p", {class: "hint"}, `${plural(conflicts.length, "entry")} changed in both places since this browser last saved the file. Pick the one to keep.`),
+        dtable(["", "", "This browser", "The file"], rows)),
+      h("div", {class: "dlg-foot"},
+        h("button", {class: "btn", type: "button", id: "pdallfile", onclick: () => { choice.fill("theirs"); done(true); }}, "Keep the file's"),
+        h("button", {class: "btn", type: "button", id: "pdallmine", onclick: () => { choice.fill("mine"); done(true); }}, "Keep this browser's"),
+        h("span", {class: "spacer"}),
+        h("button", {class: "btn", type: "button", id: "pdlater", onclick: () => done(false)}, "Decide later"),
+        h("button", {class: "btn primary", type: "button", id: "pdkeep", onclick: () => done(true)}, "Keep these"))));
+    dlg.addEventListener("cancel", e => { e.preventDefault(); done(false); }, {once: true});
+    dlg.showModal();
+  });
+}
+function pdApply(merged) {
+  let changed = false;
+  PD.applying = true;
+  try {
+    for (const k of Object.keys(PD_KINDS)) {
+      const raw = pdFromMap(k, merged[k] || {});
+      if (stable(raw) === stable(PD_KINDS[k].get())) continue;
+      PD_KINDS[k].set(raw);
+      lsSet(k, PD_KINDS[k].get());
+      changed = true;
+    }
+  } finally { PD.applying = false; }
+  if (!changed) return;
+  // as after Import: cards redrawn (notes and snoozes are part of them), marks and counts updated
+  for (const f of [DAY === APPS ? renderApps : () => render(true), refreshMarks, updateLog, updateViewsButton, syncAlerts]) {
+    try { f(); } catch (e) { /* not on this page yet */ }
+  }
+}
+// Nothing stored yet (no marks, notes, snoozes or views; alerts as they start): no file needed.
+const pdEmpty = m => Object.keys(PD_KINDS).every(k => k === ALERTS_KEY
+  ? stable(pdFromMap(k, m[k])) === stable({on: false, min: 70}) : !Object.keys(m[k] || {}).length);
+const pdOff = () => !!lsGet(PD_OFF_KEY, false);
+async function pdLocation({create = false, ask = false} = {}) {
+  if (!CONN.pagedata && (!CONN.home || pdOff())) return null;
+  return fileHandle("pagedata", {create, ask});
+}
+async function pdStatus() {
+  if (!fsSupported()) return {s: "unsupported"};
+  const via = CONN.pagedata ? "file" : "folder", handle = CONN.pagedata || CONN.home;
+  if (!handle) return {s: "none"};
+  if (!CONN.pagedata && pdOff()) return {s: "off", via};
+  if (!(await permitted(handle, false))) return {s: "prompt", via};
+  return {s: "ready", via};
+}
+// Read the file, merge, apply here, write back if it differs. One at a time.
+async function pdSync({ask = false} = {}) {
+  if (PD.busy) { PD.again = true; return; }
+  PD.busy = true;
+  try {
+    const st = await pdStatus();
+    if (st.s !== "ready") { if (!(st.s === "prompt" && ask)) { PD.state = st; return; } }
+    let loc = await pdLocation({ask});
+    if (!loc && pdEmpty(pdCollect())) { PD.state = {s: "ready", via: st.via, empty: true}; return; }  // created with the first entry
+    if (!loc) loc = await pdLocation({create: true, ask});
+    if (!loc) { PD.state = {...st, s: st.s === "ready" ? "error" : st.s, msg: "the file can't be reached"}; return; }
+    let text = "";
+    try { text = await readText(loc.file); } catch (e) { if (e.name !== "NotFoundError") throw e; }  // a new file: empty
+    let file = null;
+    if (text.trim()) {
+      try { file = JSON.parse(text); } catch (e) { file = undefined; }
+      if (!file || typeof file !== "object" || file.kind !== "jobwatch-export") {
+        PD.state = {s: "error", via: st.via, msg: `${loc.name} isn't a page data file, so it wasn't changed`}; return;
+      }
+    }
+    const base = lsGet(PD_BASE_KEY, null), mine = pdCollect();
+    let merged = mine, conflicts = [];
+    if (file) {
+      merged = {};
+      for (const k of Object.keys(PD_KINDS)) {
+        const r = pdMerge(k, base && base[k], mine[k], pdToMap(k, file[k]));
+        merged[k] = r.out; conflicts.push(...r.conflicts);
+      }
+    }
+    if (conflicts.length) {
+      const picks = await pdAsk(conflicts);
+      if (!picks) { PD.state = {s: "conflict", via: st.via, n: conflicts.length}; return; }
+      for (const c of picks) {
+        const v = c.keep === "mine" ? c.mine : c.theirs;
+        if (v === undefined) delete merged[c.kind][c.id]; else merged[c.kind][c.id] = v;
+      }
+    }
+    pdApply(merged);
+    const doc = {...(file || {}), kind: "jobwatch-export", version: 2, exported: today()};
+    for (const k of Object.keys(PD_KINDS)) doc[k] = pdFromMap(k, merged[k]);
+    const same = file && Object.keys(PD_KINDS).every(k => stable(file[k]) === stable(doc[k]));
+    if (!same) {
+      doc.saved = new Date().toISOString();
+      if (text) await backup("pagedata", text, loc);
+      await writeText(loc.file, JSON.stringify(doc, null, 1) + "\n");
+      PD.saved = doc.saved;
+    }
+    lsSet(PD_BASE_KEY, merged);
+    PD.synced = new Date().toISOString();
+    PD.state = {s: "ok", via: st.via, name: loc.name, wrote: !same};
+  } catch (e) {
+    PD.state = {s: "error", msg: String((e && e.message) || e)};
+  } finally {
+    PD.busy = false;
+    PD.runs++;
+    if ($("filesdlg").open) renderFiles();
+    if (PD.again) { PD.again = false; pdSchedule(); }
+  }
+}
+function pdSchedule(ms = 1200) { clearTimeout(PD.timer); PD.timer = setTimeout(() => pdSync(), ms); }
+// lsSet calls this for every key it writes; a stored kind changed here → save soon.
+function pageDataChanged(key) {
+  if (!PD_READY || PD.applying || !(key in PD_KINDS)) return;
+  if (PD.state.s === "ok" || PD.state.s === "ready") pdSchedule();
+}
+let PD_HANDLE = null;  // the connection last synced, so a new one syncs at once
+// After any connection change: a new file or folder syncs at once; otherwise the last
+// sync's status (saved, a conflict to decide, a problem) stays.
+async function pageDataRefresh() {
+  const st = await pdStatus(), handle = CONN.pagedata || (pdOff() ? null : CONN.home);
+  if (st.s !== "ready") { PD.state = st; PD_HANDLE = null; }
+  else if (handle !== PD_HANDLE) { PD_HANDLE = handle; PD.state = st; await pdSync(); return; }
+  if ($("filesdlg").open) renderFiles();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && (PD.state.s === "ok" || PD.state.s === "ready")) pdSync();
+});
+async function pdConnectFile() {
+  let fh;
+  const types = [{description: "Page data (JSON)", accept: {"application/json": [".json"]}}];
+  try {
+    if (typeof window.showSaveFilePicker === "function") fh = await window.showSaveFilePicker({id: "rtk-pagedata", suggestedName: "marks.json", types});
+    else [fh] = await window.showOpenFilePicker({id: "rtk-pagedata", multiple: false, types});
+  } catch (e) { if (e.name !== "AbortError") toast("Couldn't open the file: " + e.message); return; }
+  if (!(await permitted(fh, true))) { toast("Permission not given, so page data stays in this browser only"); return; }
+  PD_HANDLE = null;
+  await rememberHandle("pagedata", fh);
+  toast(`Page data saved to ${fh.name}`);
+}
+function pageDataSection() {
+  const st = PD.state, n = (BACKUPS.pagedata || []).length, path = relPath("pagedata");
+  const time = iso => iso ? new Date(iso).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) : "";
+  const where = CONN.pagedata ? CONN.pagedata.name : CONN.home ? `${path} in “${CONN.home.name}”` : path;
+  const label = st.s === "ok" ? `Saved to ${where}${PD.synced ? " · checked " + time(PD.synced) : ""}`
+    : st.s === "ready" ? `Connected: ${where}${st.empty ? " (created with your first mark, note or view)" : ""}` : st.s === "prompt" ? "Needs permission"
+    : st.s === "off" ? "Not saved to the folder (turned off)" : st.s === "conflict" ? `Not saved: ${plural(st.n, "entry")} to decide`
+    : st.s === "error" ? `Problem: ${st.msg}` : st.s === "unsupported" ? "This browser can't write files" : "Not connected: kept in this browser only";
+  return h("section", {class: "savesec", id: "pdsec"},
+    h("h3", {}, "Your page data", h("span", {class: "t-muted"}, " (marks, notes, snoozed companies, saved views, alert settings)")),
+    h("p", {class: "hint"}, "Saved automatically to a file of yours, so clearing this browser or using another one doesn't lose them. ",
+      "Connecting the home folder uses ", h("code", {}, path), "; or choose a file. Another browser connected to the same file picks up the changes."),
+    h("p", {class: "pdstatus", "data-state": st.s}, label),
+    h("div", {class: "fgrid"},
+      st.s === "prompt" ? h("button", {class: "btn primary", type: "button", onclick: () => pdSync({ask: true})}, "Allow") : null,
+      st.s === "conflict" ? h("button", {class: "btn primary", type: "button", onclick: () => pdSync()}, "Decide now") : null,
+      st.s === "ok" || st.s === "ready" ? h("button", {class: "btn", type: "button", id: "pdsave", onclick: () => pdSync()}, "Save now") : null,
+      h("button", {class: "linkbtn", type: "button", onclick: pdConnectFile}, CONN.pagedata ? "Choose another file…" : "Choose a file…"),
+      CONN.pagedata ? h("button", {class: "linkbtn", type: "button", onclick: () => { PD_HANDLE = null; rememberHandle("pagedata", null); }}, "Disconnect") : null,
+      !CONN.pagedata && CONN.home ? h("button", {class: "linkbtn", type: "button", id: "pdoff",
+        onclick: () => { lsSet(PD_OFF_KEY, !pdOff()); PD_HANDLE = null; pageDataRefresh(); }}, pdOff() ? "Save to the folder" : "Don't save to the folder") : null,
+      n ? h("button", {class: "linkbtn", type: "button", tip: `${plural(n, "earlier version")} kept in this browser`, onclick: () => {
+        const b = BACKUPS.pagedata.at(-1);
+        const a = h("a", {href: URL.createObjectURL(new Blob([b.text], {type: "application/json"})), download: `marks.backup-${b.at.slice(0, 19).replace(/[-:T]/g, "")}.json`});
+        document.body.append(a); a.click(); a.remove();
+      }}, "Download backup") : null));
+}
+PD_READY = true;
+
+// ---- questions ready (#67): a card whose application form was read with
+// `uv run ats fetch` links its question list (and drafted answers). The viewer output
+// matches cards when it writes a day (j.forms); data/forms.js lets older days match too.
+// Local files only.
+function normUrl(u) {
+  u = String(u || "").trim().toLowerCase().replace(/^[a-z]+:\/\//, "").split("#")[0].split("?")[0];
+  return u.replace(/^www\./, "").replace(/\/+$/, "").replace(/\/(application|apply)$/, "");
+}
+const urlTokens = (...vals) => new Set(vals.flatMap(v => String(v || "").includes("/") ? normUrl(v).split(/[/:?=&#]+/)
+  : String(v || "").toLowerCase().split(/[/:?=&#]+/)).filter(Boolean));
+function formsFor(j) {
+  if (j.forms) return j.forms;
+  const all = JOBWATCH.forms || [];
+  if (!all.length) return null;
+  const urls = new Set([normUrl(j.url), normUrl(j.apply_url)].filter(Boolean)), toks = urlTokens(j.url, j.apply_url, j.id);
+  const f = all.find(f => urls.has(normUrl(f.url)) || (String(f.id || "").length >= 6 && toks.has(String(f.id).toLowerCase())));
+  return f ? {dir: f.dir, questions: f.questions, answers: f.answers, count: f.count} : null;
+}
+function questionsChips(j) {
+  const f = formsFor(j);
+  if (!f || !f.questions) return null;
+  return [
+    h("a", {class: "chip qready", href: f.questions, target: "_blank",
+      tip: `The application form was read with uv run ats fetch${f.count ? ` (${plural(f.count, "question")})` : ""}.\nOpens ${f.questions}`},
+      "📝 Questions ready"),
+    f.answers ? h("a", {class: "chip qready", href: f.answers, target: "_blank", tip: `Drafted answers: ${f.answers}`}, "✎ Answers drafted") : null,
+  ];
+}
+
 // ---- start
-Promise.all([loadScript("data/index.js").catch(() => {}), loadScript("data/applications.js").catch(() => {})]).then(() => {
+Promise.all([loadScript("data/index.js").catch(() => {}), loadScript("data/applications.js").catch(() => {}),
+  loadScript("data/forms.js").catch(() => {})]).then(() => {
   const days = (JOBWATCH.days || []).slice().sort().reverse();
   const {day, params} = parseHash();
   F = [...params.keys()].length ? filtersFrom(params)
