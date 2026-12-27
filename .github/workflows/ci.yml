@@ -1,6 +1,7 @@
 # Runs on every push and pull request once the repo is on GitHub. No private
 # data exists there (user/ and CLAUDE.local.md are git-ignored), so the baseline
-# and privacy tests skip themselves; Chrome tests skip on Linux.
+# and privacy tests skip themselves. Chrome is installed for the results-page
+# tests; the PDF tests (macOS Quick Look) still skip on Linux.
 name: ci
 
 on:
@@ -17,12 +18,25 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the changelog check compares with the base branch
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
       - name: Install (exactly what uv.lock says)
         run: uv sync --locked
+      - name: Chrome for the results-page tests
+        id: chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
       - name: Lint, format, types, tests
         run: make ci
+        env:
+          CHROME: ${{ steps.chrome.outputs.chrome-path }}
+          REQUIRE_CHROME: "1"   # the results-page tests fail instead of skipping
+      - name: Changelog fragment (pull requests)
+        if: github.event_name == 'pull_request'
+        run: uv run --quiet toolkit changelog --check "origin/${{ github.base_ref }}"
       - name: Dependency audit
         run: make audit

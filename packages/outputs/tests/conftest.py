@@ -12,7 +12,8 @@ seed localStorage. The clipboard is stubbed: copied text lands in `T.clipboard`.
                        "return T.texts('#main .card.job h3');")
 
 Every job is made up (Acme etc.); never use real postings or the user's data here.
-Tests that use it are marked slow and skip when Chrome isn't installed.
+Tests that use it are marked slow and skip when Chrome isn't installed (CI sets
+REQUIRE_CHROME=1 so they fail there instead).
 """
 
 import html
@@ -176,6 +177,7 @@ def chrome_dom(url, profile, timeout=60):
         CHROME,
         "--headless=new",
         "--disable-gpu",
+        "--no-sandbox" if os.environ.get("CI") else "--no-first-run",
         "--no-first-run",
         "--no-default-browser-check",
         "--allow-file-access-from-files",
@@ -215,6 +217,8 @@ def result_of(dom):
 @pytest.fixture
 def run_page(tmp_path):
     if not CHROME:
+        if os.environ.get("REQUIRE_CHROME"):
+            pytest.fail("REQUIRE_CHROME is set but Chrome wasn't found (set CHROME to its path)")
         pytest.skip("Chrome not installed")
     n = 0
 

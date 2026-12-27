@@ -204,6 +204,9 @@ public: no personal details, private source names, or copied posting text.
 
 ## Tests
 
+Every change to `packages/` adds a changelog fragment, `changes/<issue-or-slug>.md`
+(see `changes/README.md`), never an edit to `CHANGELOG.md` itself.
+
 `make check` (lint, format, types, READMEs, all tests; about 30 s) before and after any
 code or config change; `make fix` formats and auto-fixes. The pre-commit hook
 (`make hooks`, already on here) runs the privacy guard, lint, types, READMEs and the
