@@ -43,6 +43,24 @@ Job watcher outputs:
   `updated`. Both live in optional log columns, `follow_up` and
   `stages` (`screen:2026-01-05; technical:2026-01-12:note`), added to the header the
   first time a row uses them; older logs without them load and are written as they are.
+- **Preferences page** (`user/jobs/preferences.html`, "Preferences" in the results
+  page toolbar): your skills (with suggestions from skill names seen on saved cards),
+  what you don't want (dealbreakers and less-preferred stacks, added by name as
+  whole-word patterns; title words that skip a job), scoring, and each source's limits,
+  per profile. Every value shows where it comes from (default, `[plugins.*]`, or a
+  profile), and changes go either to every profile (`[plugins.<name>]`) or to the
+  chosen profile only (`[profiles.<name>.plugins.<plugin>]`). "New profile…" adds one
+  that extends another, optionally from the frontend-leaning template. With
+  `toolkit.toml` connected (the home folder, shared with the results page's Files, or
+  the file itself) "Save" edits it in place: only the changed values, comments and
+  layout kept, read back and checked before writing, a dated copy beside it and a
+  changelog line first, undo from the toast. What it can't change safely (a table
+  written inline, dotted keys) it refuses and shows the TOML snippet instead; not
+  connected, copy the snippet. It also builds the `scripts/jobwatch.sh` command for one
+  run, and previews how the stack points of the latest day's cards would move. The
+  viewer writes `data/settings.js` (each plugin's settings schema, your settings as
+  written, profiles, the template, `data/skills.json`'s skill counts), `preferences.html`
+  and `shared.js` (the file-access code both pages use) at every publish.
 - `report` is the day's results as Markdown (`user/jobs/<day>.md`).
 
 <!-- generated: uv run toolkit readmes (edit above this line, not below) -->

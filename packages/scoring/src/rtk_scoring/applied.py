@@ -42,6 +42,18 @@ def company_norm(name):
 class Applied(Scorer):
     name = "applied"
     description = '"Applied" chip from your application log and folders, and points off for a past application'
+    settings_schema = {
+        "applied_before_penalty": {"type": "int", "min": 0, "max": 100, "label": "Points off for a past application"},
+        "applied_before_months": {
+            "type": "int",
+            "min": 0,
+            "max": 120,
+            "label": "Only applications this recent count (months, 0 = any age)",
+        },
+        "stale_pending_days": {"type": "int", "min": 1, "label": "Pending counts as not followed up after (days)"},
+        "stale_interview_days": {"type": "int", "min": 1, "label": "Interviewing counts as ended after (days)"},
+        "min_name_length": {"type": "int", "min": 1, "advanced": True},
+    }
     defaults = {
         "table": "reference/applications.csv",
         "dirs": [],

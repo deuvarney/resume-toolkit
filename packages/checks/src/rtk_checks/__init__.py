@@ -29,6 +29,16 @@ class Title(Check):
     description = "Keeps jobs whose title has an area word and a role word and no excluded word"
     # no defaults (each user sets them); listed so `toolkit check` knows them
     extra_settings = ("area_words", "role_words", "exclude_words", "exclude_patterns")
+    settings_schema = {
+        "area_words": {"type": "list[str]", "label": "Title area words", "help": "A title needs one (e.g. Software)"},
+        "role_words": {"type": "list[str]", "label": "Title role words", "help": "And one of these (e.g. Engineer)"},
+        "exclude_words": {
+            "type": "list[str]",
+            "label": "Titles you don't want",
+            "help": "A title with any of these words is skipped",
+        },
+        "exclude_patterns": {"type": "list[regex]", "advanced": True, "label": "Title patterns you don't want"},
+    }
 
     def setup(self):
         s = self.settings
@@ -96,6 +106,24 @@ class Stack(Check):
         "flags",
         "less_preferred",
     )
+    settings_schema = {
+        "dealbreakers": {
+            "type": "table[regex]",
+            "label": "Dealbreakers",
+            "help": "Stacks you lack: a required section that needs one rejects the job",
+        },
+        "less_preferred": {
+            "type": "table[regex]",
+            "label": "Less preferred",
+            "help": "Jobs built around these are listed below the main matches",
+        },
+        "flags": {"type": "table[regex]", "advanced": True, "label": "Flags shown on the card"},
+        "my_languages": {"type": "regex", "advanced": True, "label": "Your languages (pattern)"},
+        "optional_markers": {"type": "regex", "advanced": True},
+        "required_markers": {"type": "regex", "advanced": True},
+        "reject_on_title": {"type": "list[str]", "advanced": True, "label": "Dealbreakers that reject from the title"},
+        "headings": {"type": "table", "advanced": True},
+    }
 
     def setup(self):
         s = self.settings

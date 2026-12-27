@@ -26,7 +26,9 @@ from pathlib import Path
 
 import pytest
 
-TEMPLATE = Path(__file__).resolve().parents[1] / "src" / "rtk_outputs" / "viewer.html"
+SRC = Path(__file__).resolve().parents[1] / "src" / "rtk_outputs"
+TEMPLATE = SRC / "viewer.html"
+PAGE_FILES = ("shared.js", "preferences.html")
 CHROME_PATHS = [
     os.environ.get("CHROME", ""),
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -138,8 +140,10 @@ def day_data(day, jobs, runs=None, live=None):
     }
 
 
-def write_site(root, days, before="", script="return null;", hash_=""):
-    """The jobs folder layout the viewer output writes, plus the test script."""
+def write_site(root, days, before="", script="return null;", hash_="", page="index.html", files=None, ready=None):
+    """The jobs folder layout the viewer output writes, plus the test script. `page` is
+    the page opened (index.html or preferences.html); `files` adds {relative path: text}
+    (e.g. data/settings.js); `ready` is what to wait for before the script runs."""
     data = root / "data"
     data.mkdir(parents=True, exist_ok=True)
     for day, value in days.items():
@@ -156,7 +160,7 @@ def write_site(root, days, before="", script="return null;", hash_=""):
         + "\n"
         + before
         + "\naddEventListener('load', async () => {\n  let out;\n  try {\n"
-        + "    await T.wait('#main .card, #main .empty, #main p');\n"
+        + f"    await T.wait({json.dumps(ready or '#main .card, #main .empty, #main p')});\n"
         + "    out = {ok: true, value: await (async () => {\n"
         + script
         + "\n    })()};\n  } catch (e) { out = {ok: false, error: String(e && e.stack || e)}; }\n"
@@ -164,9 +168,15 @@ def write_site(root, days, before="", script="return null;", hash_=""):
         + "  pre.textContent = JSON.stringify(out === undefined ? null : out); document.body.append(pre);\n});\n"
     )
     (root / "test.js").write_text(test_js)
-    page = TEMPLATE.read_text().replace("<head>", '<head>\n<script src="test.js"></script>', 1)
-    (root / "index.html").write_text(page)
-    return (root / "index.html").as_uri() + (f"#{hash_}" if hash_ else "")
+    for name in PAGE_FILES:  # written next to index.html by the viewer output
+        (root / name).write_text((SRC / name).read_text())
+    for rel, text in (files or {}).items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text)
+    src = TEMPLATE if page == "index.html" else SRC / page
+    html_ = src.read_text().replace("<head>", '<head>\n<script src="test.js"></script>', 1)
+    (root / page).write_text(html_)
+    return (root / page).as_uri() + (f"#{hash_}" if hash_ else "")
 
 
 def chrome_dom(url, profile, timeout=60):
@@ -222,11 +232,11 @@ def run_page(tmp_path):
         pytest.skip("Chrome not installed")
     n = 0
 
-    def run(days, script, before="", hash=""):
+    def run(days, script, before="", hash="", page="index.html", files=None, ready=None):
         nonlocal n
         n += 1
         root = tmp_path / f"site{n}" / "jobs"
-        url = write_site(root, days, before=before, script=script, hash_=hash)
+        url = write_site(root, days, before=before, script=script, hash_=hash, page=page, files=files, ready=ready)
         return result_of(chrome_dom(url, tmp_path / f"profile{n}"))
 
     return run

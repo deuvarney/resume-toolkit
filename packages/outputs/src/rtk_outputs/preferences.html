@@ -1,0 +1,1131 @@
+<!doctype html>
+<!-- Preferences page. TEMPLATE: edit this file in packages/outputs/src/rtk_outputs/; the viewer
+     output copies it to jobs/preferences.html next to index.html. It reads data/settings.js
+     (each plugin's settings schema, your [plugins.*] and [profiles.*] as written, the
+     frontend-leaning template, skill names seen on saved cards) and, once you connect your
+     home folder or toolkit.toml, the file itself. Saving edits toolkit.toml in place: only
+     the lines you changed, comments and layout kept, a dated backup and a changelog line
+     first. Not connected: copy a TOML snippet or a scripts/jobwatch.sh command instead.
+     No server, no network requests: everything stays on this computer. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preferences</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--muted:#5d6678;--line:#e3e6ec;--accent:#2952cc;
+--accent-soft:#e8eefc;--warn:#9a5b00;--warn-soft:#fff3dc;--bad:#b42318;--bad-soft:#fde8e7;--good:#1a7f45;--good-soft:#e3f5ea;
+--shadow:0 10px 30px rgba(20,30,50,.18);color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b1f27;--ink:#e6e9ef;--muted:#9aa3b5;--line:#2c323d;--accent:#8aa8ff;
+--accent-soft:#232c45;--warn:#f0b75a;--warn-soft:#3a2e17;--bad:#ff8a80;--bad-soft:#3d1f1d;--good:#6fd59a;--good-soft:#173325;
+--shadow:0 10px 30px rgba(0,0,0,.5);color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:24px 16px 120px}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--accent)}
+header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;justify-content:space-between;margin-bottom:12px}
+header h1{margin:0 0 2px;font-size:24px}
+.sub{color:var(--muted);margin:0;font-size:14px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.toolbar{position:sticky;top:0;z-index:3;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);margin-bottom:12px;
+  display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+select,input[type=text],input[type=number],textarea{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+input[type=number]{width:7.5em}
+input[type=text]{max-width:100%}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font-size:13px}
+.linkbtn:hover{text-decoration:underline}
+.target{display:inline-flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:14px}
+.conn{font-size:13px;color:var(--muted)}
+.conn[data-state=ok]{color:var(--good)}
+.conn[data-state=prompt],.conn[data-state=error]{color:var(--warn)}
+section.sec{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 14px}
+section.sec h2{font-size:17px;margin:0 0 2px}
+section.sec > .hint{margin:0 0 10px}
+.hint{color:var(--muted);font-size:13px}
+.plug{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.plug h3{font-size:14.5px;margin:0 0 6px;text-transform:capitalize}
+.plug h3 .hint{text-transform:none;font-weight:400}
+.field{display:grid;grid-template-columns:minmax(180px,1fr) 2fr;gap:4px 14px;align-items:start;padding:5px 0}
+.field .lbl{font-size:14px}
+.field .help{display:block;color:var(--muted);font-size:12.5px}
+.field .ctl{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;min-width:0}
+.origin{font-size:11.5px;border-radius:999px;padding:0 7px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.origin[data-o=changed]{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.origin[data-o=profile]{border-color:var(--good);color:var(--good)}
+.err{color:var(--bad);font-size:12.5px}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:999px;padding:0 4px 0 9px;font-size:13px;background:var(--bg)}
+.chip button{border:0;background:none;cursor:pointer;color:var(--muted);font-size:14px;padding:0 4px}
+.chip button:hover{color:var(--bad)}
+.chip.new{border-color:var(--accent)}
+table.kv{border-collapse:collapse;width:100%;font-size:13.5px}
+table.kv td{border-top:1px solid var(--line);padding:4px 6px;vertical-align:top}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow:auto;font-size:12.5px;white-space:pre-wrap;word-break:break-word;max-width:100%}
+details.adv{margin-top:8px}
+details.adv summary{cursor:pointer;color:var(--muted);font-size:13px}
+.pending{position:sticky;bottom:0;z-index:3;background:var(--card);border:1px solid var(--accent);border-radius:12px;padding:10px 14px;
+  box-shadow:var(--shadow);margin-top:14px}
+.hidden{display:none !important}
+.pending ul{margin:4px 0 8px;padding-left:18px;font-size:13.5px;max-height:30vh;overflow:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mv{font-variant-numeric:tabular-nums;white-space:nowrap}
+.up{color:var(--good)}.down{color:var(--bad)}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);box-shadow:var(--shadow);max-width:560px;width:calc(100% - 32px)}
+dialog::backdrop{background:rgba(10,15,25,.45)}
+.ff{display:block;margin:8px 0}
+.ff span{display:block;font-size:13px;color:var(--muted)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(30px);opacity:0;pointer-events:none;
+  background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 14px;display:flex;gap:12px;align-items:center;transition:.2s;z-index:10;max-width:calc(100% - 32px)}
+#toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
+#toast button{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer}
+@media (max-width:640px){.field{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap" id="prefs">
+  <header>
+    <div><h1>Preferences</h1><p class="sub" id="sub">Your skills, what you don't want, scoring and profiles.</p></div>
+    <a href="index.html">← Results</a>
+  </header>
+  <div class="toolbar">
+    <label>Profile <select id="profile" aria-label="Profile"></select></label>
+    <button class="btn" id="newprofile" type="button">New profile…</button>
+    <span class="target" role="radiogroup" aria-label="Where changes go">
+      <span class="hint">Changes go to:</span>
+      <label><input type="radio" name="target" value="base"> every profile (<code>[plugins.*]</code>)</label>
+      <label><input type="radio" name="target" value="profile"> <span id="tgtname">this profile</span> only</label>
+    </span>
+    <span class="conn" id="conn"></span>
+  </div>
+  <main id="main"><p class="hint">Loading…</p></main>
+  <div class="pending hidden" id="pending" aria-live="polite">
+    <strong id="pcount"></strong>
+    <ul id="plist"></ul>
+    <div class="row">
+      <button class="btn primary" id="save" type="button">Save to toolkit.toml</button>
+      <button class="btn" id="copysnippet" type="button">Copy TOML snippet</button>
+      <button class="linkbtn" id="discard" type="button">Discard changes</button>
+      <span class="hint" id="savehint"></span>
+    </div>
+    <pre id="snippet" class="hidden"></pre>
+  </div>
+</div>
+
+<dialog id="newdlg" aria-labelledby="newtitle">
+  <form method="dialog" novalidate>
+    <h2 id="newtitle" style="font-size:18px;margin:0 0 6px">New profile</h2>
+    <p class="hint">A profile extends another and stores only what it changes. Run it with
+      <code>scripts/jobwatch.sh --profile &lt;name&gt;</code>.</p>
+    <label class="ff"><span>Name (letters, digits, - and _)</span><input id="newname" type="text" maxlength="40" placeholder="e.g. frontend"></label>
+    <label class="ff"><span>Extends</span><select id="newextends"></select></label>
+    <label class="ff"><span>Start from</span><select id="newtemplate"></select></label>
+    <p class="hint" id="newhelp"></p>
+    <p class="err" id="newerr"></p>
+    <div class="row"><button class="btn primary" id="newok" value="ok">Add profile</button><button class="btn" value="cancel">Cancel</button></div>
+  </form>
+</dialog>
+<div id="toast" role="status" aria-live="polite"><span id="toastmsg"></span><button id="toastundo" type="button" class="hidden">Undo</button></div>
+
+<script src="shared.js"></script>
+<script>
+"use strict";
+// fsSupported, idb*, permitted, readText, writeText, datedCopy: shared.js
+const $ = id => document.getElementById(id);
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("data-") || k.startsWith("aria-") || k === "list") el.setAttribute(k, v);
+    else if (k === "onclick") el.addEventListener("click", v);
+    else el[k] = v;
+  }
+  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
+  return el;
+}
+const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+function same(a, b) {
+  if (a === b) return true;
+  if (typeof a === "number" && typeof b === "number") return Number.isNaN(a) && Number.isNaN(b);
+  if (typeof a !== typeof b || a === null || b === null || typeof a !== "object") return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  return ka.length === kb.length && ka.every(k => Object.prototype.hasOwnProperty.call(b, k) && same(a[k], b[k]));
+}
+const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+let toastTimer = null;
+function toast(msg, undo) {
+  $("toastmsg").textContent = msg;
+  const b = $("toastundo");
+  b.classList.toggle("hidden", !undo);
+  b.onclick = async () => { hideToast(); try { await undo(); } catch (e) { toast(String(e.message || e)); } };
+  $("toast").classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, undo ? 8000 : 4000);
+}
+function hideToast() { $("toast").classList.remove("show"); }
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* fall back */ }
+  const ta = h("textarea", {value: text});
+  ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.append(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+  ta.remove();
+  return ok;
+}
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = src + "?t=" + Date.now();
+    s.onload = () => { s.remove(); res(); };
+    s.onerror = () => { s.remove(); rej(new Error("couldn't load " + src)); };
+    document.head.append(s);
+  });
+}
+
+// ===================================================================== TOML
+// A scanner for the TOML a config uses (tables, arrays of tables, dotted and quoted keys,
+// strings of all four kinds, numbers, booleans, dates kept as text, arrays over several
+// lines with comments, inline tables) that also records where each table and key/value
+// sits in the text, so an edit can replace just that value and leave every other byte.
+class TomlError extends Error {}
+function tomlScan(text) {
+  const n = text.length;
+  let i = 0;
+  const fail = m => { throw new TomlError(`line ${text.slice(0, i).split("\n").length}: ${m}`); };
+  const data = {};
+  const tables = [{path: [], aot: false, start: 0, hdrEnd: 0, end: n, entries: [], header: false}];
+  const defined = new Set();
+  let cur = data, curT = tables[0];
+  const ws = () => { while (i < n && (text[i] === " " || text[i] === "\t")) i++; };
+  const comment = () => { if (text[i] === "#") while (i < n && text[i] !== "\n") i++; };
+  const eol = () => {
+    ws(); comment();
+    if (i >= n) return;
+    if (text[i] === "\r" && text[i + 1] === "\n") { i += 2; return; }
+    if (text[i] === "\n") { i++; return; }
+    fail(`unexpected “${text[i]}”`);
+  };
+  const skipBlank = () => {
+    for (;;) { ws(); comment(); if (text[i] === "\r" && text[i + 1] === "\n") i += 2; else if (text[i] === "\n") i++; else return; }
+  };
+  function escape() {
+    const c = text[i++];
+    const map = {b: "\b", t: "\t", n: "\n", f: "\f", r: "\r", '"': '"', "\\": "\\"};
+    if (has(map, c)) return map[c];
+    if (c === "u" || c === "U") {
+      const len = c === "u" ? 4 : 8, hex = text.slice(i, i + len);
+      if (hex.length !== len || !/^[0-9a-fA-F]+$/.test(hex)) fail("bad \\u escape");
+      i += len;
+      return String.fromCodePoint(parseInt(hex, 16));
+    }
+    fail("bad escape \\" + c);
+  }
+  function str() {
+    if (text.startsWith('"""', i)) {
+      i += 3;
+      if (text[i] === "\r" && text[i + 1] === "\n") i += 2; else if (text[i] === "\n") i++;
+      let out = "";
+      for (;;) {
+        if (i >= n) fail("unterminated string");
+        if (text.startsWith('"""', i)) { let q = 3; while (text[i + q] === '"' && q < 5) q++; out += '"'.repeat(q - 3); i += q; return out; }
+        if (text[i] === "\\") {
+          i++;
+          if (/[ \t\r\n]/.test(text[i])) { while (i < n && /[ \t\r\n]/.test(text[i])) i++; continue; }
+          out += escape(); continue;
+        }
+        out += text[i++];
+      }
+    }
+    if (text.startsWith("'''", i)) {
+      i += 3;
+      if (text[i] === "\r" && text[i + 1] === "\n") i += 2; else if (text[i] === "\n") i++;
+      const end = text.indexOf("'''", i);
+      if (end < 0) fail("unterminated string");
+      let q = 3; while (text[end + q] === "'" && q < 5) q++;
+      const out = text.slice(i, end) + "'".repeat(q - 3);
+      i = end + q; return out;
+    }
+    if (text[i] === '"') {
+      i++; let out = "";
+      for (;;) {
+        if (i >= n || text[i] === "\n") fail("unterminated string");
+        const c = text[i];
+        if (c === '"') { i++; return out; }
+        if (c === "\\") { i++; out += escape(); continue; }
+        out += c; i++;
+      }
+    }
+    if (text[i] === "'") {
+      i++;
+      const end = text.indexOf("'", i), nl = text.indexOf("\n", i);
+      if (end < 0 || (nl >= 0 && nl < end)) fail("unterminated string");
+      const out = text.slice(i, end); i = end + 1; return out;
+    }
+    return null;
+  }
+  function key() {
+    const parts = [];
+    for (;;) {
+      ws();
+      let k;
+      if (text[i] === '"' || text[i] === "'") {
+        if (text.startsWith('"""', i) || text.startsWith("'''", i)) fail("a key can't be a multi-line string");
+        k = str();
+      } else {
+        const m = /^[A-Za-z0-9_-]+/.exec(text.slice(i, i + 200));
+        if (!m) fail("expected a key");
+        k = m[0]; i += k.length;
+      }
+      parts.push(k);
+      ws();
+      if (text[i] === ".") { i++; continue; }
+      return parts;
+    }
+  }
+  function value() {
+    const c = text[i];
+    if (c === '"' || c === "'") return str();
+    if (c === "[") {
+      i++; const arr = [];
+      for (;;) {
+        skipBlank();
+        if (text[i] === "]") { i++; return arr; }
+        arr.push(value());
+        skipBlank();
+        if (text[i] === ",") { i++; continue; }
+        if (text[i] === "]") { i++; return arr; }
+        fail("expected , or ] in an array");
+      }
+    }
+    if (c === "{") {
+      i++; const t = {};
+      ws();
+      if (text[i] === "}") { i++; return t; }
+      for (;;) {
+        const k = key();
+        if (text[i] !== "=") fail("expected = in an inline table");
+        i++; ws();
+        setIn(t, k, value());
+        ws();
+        if (text[i] === ",") { i++; ws(); continue; }
+        if (text[i] === "}") { i++; return t; }
+        fail("expected , or } in an inline table");
+      }
+    }
+    const rest = text.slice(i, i + 64);
+    let m;
+    if ((m = /^(true|false)(?![\w-])/.exec(rest))) { i += m[0].length; return m[0] === "true"; }
+    if ((m = /^\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:[Zz]|[+-]\d{2}:\d{2})?)?(?![\d])|^\d{2}:\d{2}:\d{2}(?:\.\d+)?/.exec(rest))) {
+      i += m[0].length; return m[0];  // dates and times: kept as text
+    }
+    if ((m = /^[+-]?(?:inf|nan)(?![\w])/.exec(rest))) { i += m[0].length; return m[0].includes("nan") ? NaN : m[0].startsWith("-") ? -Infinity : Infinity; }
+    if ((m = /^0x[0-9A-Fa-f_]+|^0o[0-7_]+|^0b[01_]+/.exec(rest))) { i += m[0].length; return Number(m[0].replace(/_/g, "")); }
+    if ((m = /^[+-]?\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d[\d_]*)?(?![\w.:-])/.exec(rest))) { i += m[0].length; return Number(m[0].replace(/_/g, "")); }
+    fail("expected a value");
+  }
+  function setIn(obj, keys, v) {
+    let o = obj;
+    for (const k of keys.slice(0, -1)) {
+      if (!has(o, k)) o[k] = {};
+      else if (!isObj(o[k])) fail(`${keys.join(".")} sits inside a value that isn't a table`);
+      o = o[k];
+    }
+    const last = keys.at(-1);
+    if (has(o, last)) fail(`${keys.join(".")} is set twice`);
+    o[last] = v;
+  }
+  function tableAt(path, aot) {
+    let o = data;
+    path.forEach((k, idx) => {
+      if (idx === path.length - 1 && aot) {
+        if (!has(o, k)) o[k] = [];
+        if (!Array.isArray(o[k])) fail(`[[${path.join(".")}]] isn't an array of tables`);
+        o[k].push({}); o = o[k].at(-1); return;
+      }
+      if (!has(o, k)) o[k] = {};
+      const v = o[k];
+      if (Array.isArray(v) && v.length && isObj(v.at(-1))) { o = v.at(-1); return; }
+      if (!isObj(v)) fail(`[${path.join(".")}]: ${k} isn't a table`);
+      o = v;
+    });
+    return o;
+  }
+  for (;;) {
+    skipBlank();
+    if (i >= n) break;
+    const lineStart = text.lastIndexOf("\n", i - 1) + 1;
+    if (text[i] === "[") {
+      const aot = text[i + 1] === "[";
+      i += aot ? 2 : 1;
+      const path = key();
+      if (text[i] !== "]" || (aot && text[i + 1] !== "]")) fail("expected ] after a table name");
+      i += aot ? 2 : 1;
+      eol();
+      const id = JSON.stringify(path);
+      if (!aot) { if (defined.has(id)) fail(`[${path.join(".")}] is defined twice`); defined.add(id); }
+      curT.end = lineStart;
+      curT = {path, aot, start: lineStart, hdrEnd: i, end: n, entries: [], header: true};
+      tables.push(curT);
+      cur = tableAt(path, aot);
+      continue;
+    }
+    const keys = key();
+    if (text[i] !== "=") fail(`expected = after ${keys.join(".")}`);
+    i++; ws();
+    const vStart = i;
+    const v = value();
+    const vEnd = i;
+    eol();
+    setIn(cur, keys, v);
+    curT.entries.push({keys, lineStart, vStart, vEnd, lineEnd: i});
+  }
+  return {data, tables};
+}
+const tomlParse = text => tomlScan(text).data;
+
+// ---- writing values in the file's style
+const bareKey = k => /^[A-Za-z0-9_-]+$/.test(k);
+function basicString(s) {
+  return '"' + s.replace(/[\\"\x00-\x1f\x7f]/g, c => ({"\\": "\\\\", '"': '\\"', "\n": "\\n", "\t": "\\t", "\r": "\\r", "\b": "\\b", "\f": "\\f"})[c]
+    || "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")) + '"';
+}
+// Strings in the file's quote style where nothing needs escaping, else whichever needs none.
+function fmtString(s, quote = "'") {
+  if (quote === '"' && !/[\\"\x00-\x1f\x7f]/.test(s)) return `"${s}"`;
+  return /['\x00-\x1f\x7f]/.test(s) ? basicString(s) : `'${s}'`;
+}
+const fmtKey = k => bareKey(k) ? k : basicString(k);
+const fmtNumber = v => Number.isFinite(v) ? String(v) : Number.isNaN(v) ? "nan" : (v > 0 ? "inf" : "-inf");
+// The style of a value already in the file: its quotes, and for arrays over several lines
+// "block" ([ newline, items indented, ] alone) or "hang" (items after [, continued under it).
+function styleOf(old, col) {
+  const quote = /"/.test(old) && !/'/.test(old) ? '"' : "'";
+  if (!old.startsWith("[") || !old.includes("\n")) return {quote, layout: "inline"};
+  if (/^\[[ \t]*(#.*)?\r?\n/.test(old)) {
+    const m = /\n([ \t]+)\S/.exec(old);
+    return {quote, layout: "block", inner: m ? m[1] : "  "};
+  }
+  return {quote, layout: "hang", col: col + 1};
+}
+// The quotes most values in the file use, for values written fresh.
+function fileQuote(text) {
+  const d = (text.match(/=\s*\[?\s*"/g) || []).length, q = (text.match(/=\s*\[?\s*'/g) || []).length;
+  return d > q ? '"' : "'";
+}
+function fmtValue(v, {style = {quote: "'", layout: "inline"}, indent = ""} = {}) {
+  const q = style.quote || "'";
+  if (typeof v === "string") return fmtString(v, q);
+  if (typeof v === "boolean") return v ? "true" : "false";
+  if (typeof v === "number") return fmtNumber(v);
+  if (Array.isArray(v)) {
+    const items = v.map(x => fmtValue(x, {style: {quote: q, layout: "inline"}}));
+    const one = "[" + items.join(", ") + "]";
+    const layout = style.layout === "inline" ? (one.length + indent.length <= 96 ? "inline" : "block") : style.layout;
+    if (layout === "inline" || !items.length) return one;
+    const width = 88, lead = layout === "hang" ? " ".repeat(style.col || 1) : (style.inner || indent + "  ");
+    const lines = [];
+    let line = "";
+    for (const it of items) {
+      const room = (layout === "hang" && !lines.length ? (style.col || 1) : lead.length) + line.length + it.length + 2;
+      if (line && room > width) { lines.push(line); line = ""; }
+      line += (line ? ", " : "") + it;
+    }
+    if (line) lines.push(line);
+    if (layout === "hang") return "[" + lines.map((l, k) => (k ? lead : "") + l).join(",\n") + "]";
+    return "[\n" + lines.map(l => lead + l).join(",\n") + "\n" + indent + "]";
+  }
+  if (isObj(v)) {
+    const parts = Object.entries(v).map(([k, x]) => `${fmtKey(k)} = ${fmtValue(x, {style: {quote: q, layout: "inline"}})}`);
+    return parts.length ? "{ " + parts.join(", ") + " }" : "{}";
+  }
+  throw new TomlError("can't write this value: " + JSON.stringify(v));
+}
+const header = path => "[" + path.map(fmtKey).join(".") + "]";
+const samePath = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+const startsWith = (a, prefix) => prefix.length <= a.length && prefix.every((x, i) => x === a[i]);
+function getIn(o, path) { for (const k of path) { if (!isObj(o) || !has(o, k)) return undefined; o = o[k]; } return o; }
+const tableOf = (sc, path) => sc.tables.find(x => !x.aot && samePath(x.path, path) && (x.header || !path.length));
+
+class Refusal extends Error {}
+// Where a new [path] goes: after the last table sharing the longest prefix with it (so
+// [profiles.x.plugins.y] follows [profiles.x]), else at the end of the file.
+function tableInsertAt(text, sc, path) {
+  for (let len = path.length - 1; len >= 1; len--) {
+    const near = sc.tables.filter(t => t.header && startsWith(t.path, path.slice(0, len)));
+    if (near.length) { const t = near.at(-1); return t.entries.length ? t.entries.at(-1).lineEnd : t.hdrEnd; }
+  }
+  return text.length;
+}
+function insertText(text, at, chunk) {
+  let before = text.slice(0, at);
+  if (before && !before.endsWith("\n")) before += "\n";
+  return before + chunk + text.slice(at);
+}
+// Set one key in table `path` ([] = the top of the file): replace the value in place
+// (what follows it on the line, e.g. a comment, stays), or add a line at the end of the
+// table, or add the table. Refuses what it can't do without guessing.
+function setKey(text, path, k, v) {
+  const sc = tomlScan(text);
+  const t = tableOf(sc, path);
+  if (!t) {
+    if (getIn(sc.data, path) !== undefined) throw new Refusal(`[${path.join(".")}] is written inline or with dotted keys, so it isn't changed here`);
+    for (let len = 1; len < path.length; len++) {
+      const above = getIn(sc.data, path.slice(0, len));
+      if (above !== undefined && !isObj(above)) throw new Refusal(`${path.slice(0, len).join(".")} isn't a table`);
+    }
+    return insertText(text, tableInsertAt(text, sc, path), `\n${header(path)}\n${fmtKey(k)} = ${fmtValue(v, {style: {quote: fileQuote(text), layout: "inline"}})}\n`);
+  }
+  if (t.entries.some(e => e.keys.length > 1 && e.keys[0] === k)) throw new Refusal(`${[...path, k].join(".")} is written with dotted keys, so it isn't changed here`);
+  if (sc.tables.some(x => x.header && startsWith(x.path, [...path, k]))) throw new Refusal(`${[...path, k].join(".")} is a table of its own`);
+  const e = t.entries.find(x => x.keys.length === 1 && x.keys[0] === k);
+  if (e) {
+    const indent = /^[ \t]*/.exec(text.slice(e.lineStart))[0];
+    const old = text.slice(e.vStart, e.vEnd), style = styleOf(old, e.vStart - e.lineStart);
+    if (typeof v === "string" && !/^["']/.test(old)) style.quote = fileQuote(text);
+    return text.slice(0, e.vStart) + fmtValue(v, {style, indent}) + text.slice(e.vEnd);
+  }
+  return insertText(text, t.entries.length ? t.entries.at(-1).lineEnd : t.hdrEnd,
+    `${fmtKey(k)} = ${fmtValue(v, {style: {quote: fileQuote(text), layout: "inline"}})}\n`);
+}
+// Remove one key's line(s) from table `path`; nothing there: unchanged.
+function removeKey(text, path, k) {
+  const sc = tomlScan(text);
+  const t = tableOf(sc, path);
+  if (!t) {
+    if (getIn(sc.data, [...path, k]) !== undefined) throw new Refusal(`${[...path, k].join(".")} is written inline, so it isn't removed here`);
+    return text;
+  }
+  const e = t.entries.find(x => x.keys.length === 1 && x.keys[0] === k);
+  return e ? text.slice(0, e.lineStart) + text.slice(e.lineEnd) : text;
+}
+// A table-valued setting (e.g. [plugins.stack.dealbreakers]): key by key when it has its
+// own [table] (or none yet), the whole value when it's written inline as `key = {...}`.
+function setTable(text, path, k, value) {
+  const sc = tomlScan(text), sub = [...path, k];
+  const own = sc.tables.find(x => x.header && !x.aot && samePath(x.path, sub));
+  const parent = tableOf(sc, path);
+  const inline = parent && parent.entries.find(x => x.keys.length === 1 && x.keys[0] === k);
+  if (!own && inline) return setKey(text, path, k, value);
+  const cur = getIn(sc.data, sub) || {};
+  let out = text;
+  for (const key of Object.keys(cur)) if (!has(value, key)) out = removeKey(out, sub, key);
+  for (const [key, v] of Object.entries(value)) if (!same(cur[key], v)) out = setKey(out, sub, key, v);
+  if (!own && !Object.keys(value).length) out = insertText(out, tableInsertAt(out, tomlScan(out), sub), `\n${header(sub)}\n`);
+  return out;
+}
+// ops: [{path, key, value} | {path, key, remove: true}] -> new text (throws Refusal / TomlError)
+function applyOps(text, ops) {
+  let out = text;
+  for (const op of ops) {
+    if (op.remove) out = removeKey(out, op.path, op.key);
+    else if (isObj(op.value)) out = setTable(out, op.path, op.key, op.value);
+    else out = setKey(out, op.path, op.key, op.value);
+  }
+  return out;
+}
+// What the parsed file should become: the same ops applied to its data.
+function applyOpsToData(data, ops) {
+  const d = clone(data);
+  for (const op of ops) {
+    let o = d;
+    for (const p of op.path) { if (!isObj(o[p])) o[p] = {}; o = o[p]; }
+    if (op.remove) delete o[op.key]; else o[op.key] = clone(op.value);
+  }
+  return d;
+}
+// A dated line under the "# ---- CHANGELOG" block at the top, in the file's own format:
+// "# YYYY-MM-DD  text", continued on "#             " lines. No such block: unchanged.
+function addChangelog(text, message, ymd) {
+  const lines = text.split("\n");
+  const start = lines.findIndex(l => /^#.*\bCHANGELOG\b/.test(l));
+  if (start < 0) return {text, added: false};
+  let rule = -1;
+  for (let k = start + 1; k < lines.length; k++) {
+    if (/^#\s*-{8,}\s*$/.test(lines[k])) { rule = k; break; }
+    if (!lines[k].startsWith("#")) break;
+  }
+  if (rule < 0) return {text, added: false};
+  const lead = `# ${ymd}  `, cont = "#" + " ".repeat(lead.length - 1), width = 86;
+  const out = [];
+  let line = lead;
+  for (const w of message.replace(/\s+/g, " ").trim().split(" ")) {
+    if (line !== lead && line !== cont && line.length + 1 + w.length > width) { out.push(line); line = cont; }
+    line += (line === lead || line === cont ? "" : " ") + w;
+  }
+  out.push(line);
+  lines.splice(rule, 0, ...out);
+  return {text: lines.join("\n"), added: true};
+}
+
+// ===================================================================== settings
+let S = null;        // data/settings.js
+let LIVE = null;     // the connected toolkit.toml, parsed (it wins over settings.js)
+let PROFILE = "";
+let TARGET = "base"; // "base" | "profile"
+const DEL = Object.freeze({deleted: true});  // a pending removal: the profile inherits again
+// pending edits: base[plugin][key]; prof[name] = {meta: {extends, description}, plugins: {plugin: {key}}}
+const PEND = {base: {}, prof: {}, created: []};
+const SECTIONS = [
+  {id: "skills", title: "Skills", hint: "What counts as your stack. Matched as whole words, any case.", plugins: ["skills"]},
+  {id: "unwanted", title: "What you don't want", hint: "Stacks you lack (dealbreakers), stacks you'd rather avoid, and title words that skip a job.",
+    plugins: ["stack", "title"]},
+  {id: "scoring", title: "Scoring", hint: "Points for salary, workplace, level and focus; points off for past applications and backend-only roles.",
+    plugins: ["salary", "remote", "level", "title_bonus", "backend_focus", "industry", "freshness", "warnings", "required_section", "applied"]},
+];
+const UNWANTED_KEYS = {stack: ["dealbreakers", "less_preferred"], title: ["exclude_words"]};
+
+function storedBase(p) {
+  const sec = LIVE ? (LIVE.plugins || {})[p] : ((S.plugins[p] || {}).base);
+  return isObj(sec) ? sec : {};
+}
+function storedProfiles() {
+  if (LIVE) return isObj(LIVE.profiles) ? LIVE.profiles : {};
+  const out = {};
+  for (const [n, v] of Object.entries(S.profiles || {})) out[n] = v.own || {};
+  return out;
+}
+const profileNames = () => [...new Set([...Object.keys(storedProfiles()), ...PEND.created])];
+function profileBody(name) {
+  const body = clone(storedProfiles()[name] || {});
+  const pm = (PEND.prof[name] || {}).meta;
+  return pm ? Object.assign(body, pm) : body;
+}
+function chainOf(name) {
+  const out = [], seen = new Set(), names = profileNames();
+  while (name && !seen.has(name) && names.includes(name)) { seen.add(name); out.push(name); name = profileBody(name).extends; }
+  return out;
+}
+const schemaOf = p => ((S.plugins[p] || {}).schema) || {};
+function pendingAt(target, p, k) {
+  const b = target === "base" ? PEND.base[p] : (((PEND.prof[target] || {}).plugins) || {})[p];
+  return b && has(b, k) ? b[k] : undefined;
+}
+function storedAt(target, p, k) {
+  const sec = target === "base" ? storedBase(p) : ((((storedProfiles()[target] || {}).plugins) || {})[p] || {});
+  return isObj(sec) && has(sec, k) ? sec[k] : undefined;
+}
+// {value, from: "default" | "base" | <profile name>, changed}
+function effective(profile, p, k) {
+  for (const n of chainOf(profile)) {
+    const pv = pendingAt(n, p, k);
+    if (pv === DEL) continue;
+    if (pv !== undefined) return {value: pv, from: n, changed: true};
+    const sv = storedAt(n, p, k);
+    if (sv !== undefined) return {value: sv, from: n, changed: false};
+  }
+  const pb = pendingAt("base", p, k);
+  if (pb !== undefined && pb !== DEL) return {value: pb, from: "base", changed: true};
+  const sb = pb === DEL ? undefined : storedAt("base", p, k);
+  if (sb !== undefined) return {value: sb, from: "base", changed: false};
+  return {value: clone((schemaOf(p)[k] || {}).default), from: "default", changed: false};
+}
+// the value before this page's edits
+function storedEffective(p, k) {
+  for (const n of chainOf(PROFILE)) { const v = storedAt(n, p, k); if (v !== undefined) return v; }
+  const b = storedAt("base", p, k);
+  return b !== undefined ? b : (schemaOf(p)[k] || {}).default;
+}
+const targetName = () => TARGET === "base" ? "base" : PROFILE;
+function box(target, p) {
+  if (target === "base") return (PEND.base[p] = PEND.base[p] || {});
+  const t = (PEND.prof[target] = PEND.prof[target] || {});
+  t.plugins = t.plugins || {};
+  return (t.plugins[p] = t.plugins[p] || {});
+}
+function setPending(p, k, v) {
+  const target = targetName(), b = box(target, p);
+  if (same(v, storedAt(target, p, k))) delete b[k]; else b[k] = clone(v);
+  render();
+}
+function resetOverride(p, k) {  // drop this profile's own value: it inherits again
+  const b = box(PROFILE, p);
+  if (storedAt(PROFILE, p, k) !== undefined) b[k] = DEL; else delete b[k];
+  render();
+}
+
+// ---- checking a value against its spec (rtk_core.schema.value_problem, in the page)
+function valueProblem(spec, v) {
+  const t = spec.type || "any";
+  const range = x => spec.min != null && x < spec.min ? `is below the minimum ${spec.min}` : spec.max != null && x > spec.max ? `is above the maximum ${spec.max}` : null;
+  const num = x => typeof x === "number" && Number.isFinite(x);
+  if (t === "bool") return typeof v === "boolean" ? null : "should be true or false";
+  if (t === "int") return Number.isInteger(v) ? range(v) : "should be a whole number";
+  if (t === "number") return num(v) ? range(v) : "should be a number";
+  if (t === "str") return typeof v !== "string" ? "should be text" : spec.choices && !spec.choices.includes(v) ? `should be one of ${spec.choices.join(", ")}` : null;
+  if (t === "regex") return typeof v === "string" ? null : "should be a pattern (text)";
+  if (t.startsWith("list")) {
+    if (!Array.isArray(v)) return "should be a list";
+    for (const [i, x] of v.entries()) {
+      if ((t === "list[str]" || t === "list[regex]") && typeof x !== "string") return `item ${i + 1} should be text`;
+      if (t === "list[number]") { if (!num(x)) return `item ${i + 1} should be a number`; const r = range(x); if (r) return `item ${i + 1} ${r}`; }
+    }
+    return null;
+  }
+  if (t.startsWith("table")) {
+    if (!isObj(v)) return "should be a table";
+    for (const [k, x] of Object.entries(v)) if (t !== "table" && typeof x !== "string") return `${k} should be text`;
+  }
+  return null;
+}
+// Python patterns can only be checked roughly in the page; `uv run toolkit check` compiles them.
+function patternNote(rx) {
+  const flags = /^\(\?([aiLmsux]+)\)/.exec(rx);
+  try { new RegExp(flags ? rx.slice(flags[0].length) : rx, flags && flags[1].includes("i") ? "i" : ""); return null; }
+  catch (e) { return "The page can't read this pattern; uv run toolkit check will say whether Python can."; }
+}
+// a case-insensitive whole-word pattern for a name: "C#" -> (?i)(?<![\w.#+])C\#(?![\w#+])
+const wordPattern = name => "(?i)(?<![\\w.#+])" + name.trim().replace(/[.*+?^${}()|[\]\\#]/g, "\\$&").replace(/\s+/g, "\\s+") + "(?![\\w#+])";
+
+// ===================================================================== connection
+// The same connections as the results page's Files (both pages share this folder's
+// browser storage): the home folder ("home") or toolkit.toml itself ("config").
+const CONN = {home: null, config: null};
+let CSTATE = {s: "none"};
+const configPath = () => (S && S.config) || "toolkit.toml";
+async function configLoc({ask = false} = {}) {
+  if (CONN.config) return await permitted(CONN.config, ask) ? {file: CONN.config, dir: null, name: CONN.config.name} : null;
+  if (!CONN.home || !(await permitted(CONN.home, ask))) return null;
+  try {
+    const parts = configPath().split("/");
+    let dir = CONN.home;
+    for (const p of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(p);
+    return {file: await dir.getFileHandle(parts.at(-1)), dir, name: parts.at(-1)};
+  } catch (e) { return null; }
+}
+async function refreshConn() {
+  LIVE = null;
+  const handle = CONN.config || CONN.home;
+  if (!fsSupported()) CSTATE = {s: "unsupported"};
+  else if (!handle) CSTATE = {s: "none"};
+  else if (!(await permitted(handle, false))) CSTATE = {s: "prompt"};
+  else {
+    const loc = await configLoc();
+    if (!loc) CSTATE = {s: "error", msg: `${configPath()} isn't in “${handle.name}”`};
+    else {
+      try { LIVE = tomlParse(await readText(loc.file)); CSTATE = {s: "ok", via: CONN.config ? "file" : "folder", name: handle.name}; }
+      catch (e) { LIVE = null; CSTATE = {s: "error", msg: "it can't be read here (" + (e.message || e) + ")"}; }
+    }
+  }
+  renderConn();
+  render();
+}
+async function restoreConnections() {
+  for (const [k, v] of await idbEntries("handles")) if (has(CONN, k)) CONN[k] = v;
+  await refreshConn();
+}
+async function remember(key, handle) {
+  CONN[key] = handle;
+  if (handle) await idbPut("handles", key, handle); else await idbDel("handles", key);
+  await refreshConn();
+}
+async function connectFolder() {
+  let d;
+  try { d = await window.showDirectoryPicker({id: "rtk-home", mode: "readwrite"}); }
+  catch (e) { if (e.name !== "AbortError") toast("Couldn't open the folder: " + e.message); return; }
+  try { await d.getFileHandle("toolkit.toml"); }
+  catch (e) { toast(`“${d.name}” has no toolkit.toml. Pick your home folder (usually user/).`); return; }
+  if (!(await permitted(d, true))) { toast("Permission not given: changes can still be copied"); return; }
+  await remember("home", d);
+  toast(`Connected the folder “${d.name}”`);
+}
+async function connectConfig() {
+  let fh;
+  try { [fh] = await window.showOpenFilePicker({id: "rtk-config", multiple: false, types: [{description: "TOML file", accept: {"text/plain": [".toml"]}}]}); }
+  catch (e) { if (e.name !== "AbortError") toast("Couldn't open the file: " + e.message); return; }
+  if (!(await permitted(fh, true))) { toast("Permission not given: changes can still be copied"); return; }
+  await remember("config", fh);
+  toast(`Connected ${fh.name}`);
+}
+function renderConn() {
+  const el = $("conn");
+  const btn = (label, fn, id) => h("button", {class: "linkbtn", type: "button", id, onclick: fn}, label);
+  el.dataset.state = CSTATE.s;
+  if (CSTATE.s === "unsupported") el.replaceChildren("This browser can't write files from a page (Chrome or Edge can): copy the changes instead.");
+  else if (CSTATE.s === "none") el.replaceChildren("toolkit.toml not connected · ", btn("Connect home folder…", connectFolder, "connectfolder"), " · ",
+    btn("Choose toolkit.toml…", connectConfig, "connectfile"));
+  else if (CSTATE.s === "prompt") el.replaceChildren("toolkit.toml needs permission again · ",
+    btn("Allow", async () => { await permitted(CONN.config || CONN.home, true); refreshConn(); }, "allow"));
+  else if (CSTATE.s === "error") el.replaceChildren(`toolkit.toml: ${CSTATE.msg} · `, btn("Connect another folder…", connectFolder, "connectfolder"));
+  else el.replaceChildren(`toolkit.toml connected (${CSTATE.via === "file" ? CSTATE.name : "folder " + CSTATE.name}) · `,
+    btn("Disconnect", () => remember(CSTATE.via === "file" ? "config" : "home", null), "disconnect"));
+  updatePending();
+}
+
+// ===================================================================== rendering
+function originBadge(eff) {
+  const o = eff.changed ? "changed" : eff.from === "default" ? "default" : eff.from === "base" ? "base" : "profile";
+  const label = eff.changed ? "changed" : eff.from === "default" ? "default" : eff.from === "base" ? "[plugins]" : "profile " + eff.from;
+  return h("span", {class: "origin", "data-o": o, title: "Where this value comes from"}, label);
+}
+function field(p, k, spec, eff, ctl) {
+  const reset = TARGET === "profile" && eff.from === PROFILE ? h("button", {class: "linkbtn", type: "button", "data-reset": `${p}.${k}`,
+    onclick: () => resetOverride(p, k)}, "use the inherited value") : null;
+  return h("div", {class: "field", "data-field": `${p}.${k}`},
+    h("div", {class: "lbl"}, spec.label || k, spec.help ? h("span", {class: "help"}, spec.help) : null),
+    h("div", {class: "ctl"}, ctl, originBadge(eff), reset));
+}
+function commitFn(p, k, spec) {
+  return raw => {
+    const pr = valueProblem(spec, raw);
+    if (pr) { toast(`${spec.label || k} ${pr}`); render(); return; }
+    setPending(p, k, raw);
+  };
+}
+function scalarControl(p, k, spec, eff) {
+  const t = spec.type, v = eff.value, commit = commitFn(p, k, spec), label = spec.label || k;
+  if (t === "bool") return h("input", {type: "checkbox", checked: !!v, "aria-label": label, onchange: e => commit(e.target.checked)});
+  if (t === "int" || t === "number") {
+    return h("input", {type: "number", value: v ?? "", min: spec.min ?? null, max: spec.max ?? null, step: t === "int" ? 1 : "any",
+      "aria-label": label, onchange: e => commit(e.target.value === "" ? null : Number(e.target.value))});
+  }
+  if (t === "list[number]") {
+    return h("input", {type: "text", value: (v || []).join(", "), "aria-label": label, size: 12,
+      onchange: e => commit(e.target.value.split(/[,\s]+/).filter(Boolean).map(Number))});
+  }
+  if (t === "str" && spec.choices) {
+    return h("select", {"aria-label": label, onchange: e => commit(e.target.value)}, spec.choices.map(c => h("option", {value: c, selected: c === v}, c)));
+  }
+  if (t === "str" || t === "regex") {
+    const note = t === "regex" && typeof v === "string" ? patternNote(v) : null;
+    return [h("input", {type: "text", value: v ?? "", size: t === "regex" ? 60 : 24, "aria-label": label, onchange: e => commit(e.target.value)}),
+      note ? h("span", {class: "hint"}, note) : null];
+  }
+  return h("pre", {}, JSON.stringify(v, null, 1) + "\n(edit this one in toolkit.toml)");
+}
+function chipsControl(p, k, spec, eff, suggest) {
+  const list = Array.isArray(eff.value) ? eff.value : [];
+  const before = storedEffective(p, k), was = Array.isArray(before) ? before : [];
+  const id = `add-${p}-${k}`;
+  const add = () => {
+    const inp = document.getElementById(id), name = inp.value.trim();
+    if (!name) return;
+    if (list.some(x => x.toLowerCase() === name.toLowerCase())) { toast(`${name} is already there`); return; }
+    setPending(p, k, [...list, name]);
+    const el = document.getElementById(id); if (el) el.focus();
+  };
+  const dl = suggest ? h("datalist", {id: id + "-dl"}, suggest.filter(s => !list.some(x => x.toLowerCase() === s.toLowerCase())).slice(0, 200)
+    .map(s => h("option", {value: s}))) : null;
+  return h("div", {"data-list": `${p}.${k}`},
+    h("div", {class: "chips"}, list.map(x => h("span", {class: "chip" + (was.includes(x) ? "" : " new"), "data-item": x}, x,
+      h("button", {type: "button", "aria-label": `Remove ${x}`, onclick: () => setPending(p, k, list.filter(y => y !== x))}, "×")))),
+    h("div", {class: "row", style: "margin-top:6px"},
+      h("input", {type: "text", id, list: dl ? id + "-dl" : null, placeholder: "Add…", "aria-label": `Add to ${spec.label || k}`,
+        onkeydown: e => { if (e.key === "Enter") { e.preventDefault(); add(); } }}),
+      h("button", {class: "btn", type: "button", "data-add": `${p}.${k}`, onclick: add}, "Add"), dl));
+}
+function tableControl(p, k, spec, eff) {
+  const t = isObj(eff.value) ? eff.value : {};
+  const id = `add-${p}-${k}`;
+  const add = () => {
+    const name = document.getElementById(id).value.trim();
+    if (!name) return;
+    if (Object.keys(t).some(x => x.toLowerCase() === name.toLowerCase())) { toast(`${name} is already there`); return; }
+    setPending(p, k, {...t, [name]: wordPattern(name)});
+  };
+  return h("div", {"data-table": `${p}.${k}`},
+    h("table", {class: "kv"}, h("tbody", {}, Object.entries(t).map(([name, rx]) => h("tr", {"data-key": name},
+      h("td", {}, h("strong", {}, name)),
+      h("td", {}, h("details", {class: "adv"}, h("summary", {}, "pattern"),
+        h("input", {type: "text", value: rx, size: 56, "aria-label": `Pattern for ${name}`, onchange: e => setPending(p, k, {...t, [name]: e.target.value})}),
+        patternNote(rx) ? h("div", {class: "hint"}, patternNote(rx)) : null)),
+      h("td", {}, h("button", {class: "linkbtn", type: "button", "data-remove": name, onclick: () => {
+        const c = {...t}; delete c[name]; setPending(p, k, c); }}, "remove")))))),
+    h("div", {class: "row", style: "margin-top:6px"},
+      h("input", {type: "text", id, placeholder: "Add by name, e.g. Ruby", "aria-label": `Add to ${spec.label || k}`,
+        onkeydown: e => { if (e.key === "Enter") { e.preventDefault(); add(); } }}),
+      h("button", {class: "btn", type: "button", "data-add": `${p}.${k}`, onclick: add}, "Add"),
+      h("span", {class: "hint"}, "matched as a whole word, any case")));
+}
+function control(p, k, spec, eff) {
+  if (spec.type === "list[str]") return chipsControl(p, k, spec, eff, p === "skills" ? (S.skills || []).map(x => x[0]) : null);
+  if (spec.type === "table[regex]") return tableControl(p, k, spec, eff);
+  return scalarControl(p, k, spec, eff);
+}
+function pluginBlock(p, onlyKeys) {
+  if (!S.plugins[p]) return null;
+  const schema = schemaOf(p), main = [], adv = [];
+  for (const k of onlyKeys || Object.keys(schema)) {
+    const spec = schema[k];
+    if (!spec) continue;
+    const eff = effective(PROFILE, p, k);
+    (spec.advanced ? adv : main).push(field(p, k, spec, eff, control(p, k, spec, eff)));
+  }
+  if (!main.length && !adv.length) return null;
+  return h("div", {class: "plug", "data-plugin": p},
+    h("h3", {}, p.replace(/_/g, " "), " ", h("span", {class: "hint"}, (S.plugins[p] || {}).description || "")),
+    main, adv.length ? h("details", {class: "adv"}, h("summary", {}, `Advanced (${adv.length})`), adv) : null);
+}
+const profileSources = () => { const n = chainOf(PROFILE).find(x => S.profiles[x]); return n ? S.profiles[n].sources || [] : []; };
+function sourcesBlock() {
+  const srcs = profileSources();
+  return h("section", {class: "sec", "data-sec": "sources"}, h("h2", {}, "Sources"),
+    h("p", {class: "hint"}, "How much each source asks for per run. Every source keeps its own pacing floor and request cap " +
+      "whatever is set here, and follows its site's terms."),
+    srcs.length ? srcs.map(s => pluginBlock(s)) : h("p", {class: "hint"}, "This profile has no sources."));
+}
+function command() {
+  const srcs = profileSources(), parts = ["scripts/jobwatch.sh"];
+  const days = $("rdays") ? $("rdays").value : "", mx = $("rmax") ? $("rmax").value : "", dry = $("rdry") && $("rdry").checked;
+  const picked = [...document.querySelectorAll("[data-src]:checked")].map(x => x.dataset.src);
+  if (PROFILE !== S.default_profile) parts.push("--profile", PROFILE);
+  if (days) parts.push("--days", days);
+  if (srcs.length > 1 && picked.length && picked.length < srcs.length) parts.push("--sources", picked.join(","));
+  if (mx && Number(mx) > 0) parts.push("--max-jobs", String(Math.floor(Number(mx))));
+  if (dry) parts.push("--dry-run", "--max-pages", "3");
+  return parts.join(" ");
+}
+function commandBlock() {
+  const srcs = profileSources(), cmd = h("pre", {id: "cmd"});
+  const update = () => { cmd.textContent = command(); };
+  const sec = h("section", {class: "sec", "data-sec": "command"},
+    h("h2", {}, "Run with these settings"),
+    h("p", {class: "hint"}, "A command for one run, without changing the file. A new or changed profile needs saving (or pasting) first."),
+    h("div", {class: "row"},
+      h("label", {}, "Window ", h("select", {id: "rdays", onchange: update},
+        h("option", {value: ""}, "profile default"), [1, 3, 7].map(d => h("option", {value: d}, d === 1 ? "last 24 hours" : `last ${d} days`)))),
+      h("label", {}, "New jobs per source ", h("input", {type: "number", id: "rmax", min: 0, step: 1, placeholder: "no cap", oninput: update})),
+      h("label", {}, h("input", {type: "checkbox", id: "rdry", onchange: update}), " dry run")),
+    srcs.length > 1 ? h("div", {class: "row", style: "margin-top:6px"}, h("span", {class: "hint"}, "Sources:"),
+      srcs.map(s => h("label", {}, h("input", {type: "checkbox", "data-src": s, checked: true, onchange: update}), " " + s))) : null,
+    cmd,
+    h("button", {class: "btn", type: "button", id: "copycmd", onclick: async () =>
+      toast(await copyText(cmd.textContent) ? "Command copied: run it in the toolkit folder" : "Couldn't reach the clipboard")}, "Copy command"));
+  return sec;
+}
+function render() {
+  if (!S) return;
+  const names = profileNames();
+  if (!names.includes(PROFILE)) PROFILE = names.includes(S.default_profile) ? S.default_profile : names[0] || "";
+  $("profile").replaceChildren(...names.map(n => h("option", {value: n, selected: n === PROFILE},
+    n + (n === S.default_profile ? " (default)" : "") + (PEND.created.includes(n) ? " (new, not saved)" : ""))));
+  document.querySelectorAll("input[name=target]").forEach(r => { r.checked = r.value === TARGET; });
+  $("tgtname").textContent = `profile “${PROFILE}”`;
+  const desc = profileBody(PROFILE).description || "", chain = chainOf(PROFILE);
+  $("sub").textContent = `Profile ${PROFILE}${desc ? ": " + desc : ""}.` + (chain.length > 1 ? ` Extends ${chain.slice(1).join(" → ")}.` : "");
+  const focus = document.activeElement && document.activeElement.id;
+  const secs = SECTIONS.map(sec => h("section", {class: "sec", "data-sec": sec.id}, h("h2", {}, sec.title), h("p", {class: "hint"}, sec.hint),
+    sec.plugins.map(p => pluginBlock(p, sec.id === "unwanted" ? UNWANTED_KEYS[p] : null))));
+  const rest = h("section", {class: "sec", "data-sec": "advanced"}, h("h2", {}, "Everything else"),
+    h("p", {class: "hint"}, "The rest of the stack and title checks' settings."),
+    pluginBlock("stack", Object.keys(schemaOf("stack")).filter(k => !UNWANTED_KEYS.stack.includes(k))),
+    pluginBlock("title", Object.keys(schemaOf("title")).filter(k => !UNWANTED_KEYS.title.includes(k))));
+  $("main").replaceChildren(...secs, sourcesBlock(), rest, commandBlock(),
+    h("section", {class: "sec", "data-sec": "preview"}, h("h2", {}, "What changes"), h("div", {id: "preview"}, previewContent())));
+  $("cmd").textContent = command();
+  if (focus && document.getElementById(focus)) document.getElementById(focus).focus();
+  updatePending();
+}
+
+// ===================================================================== pending, snippet, save
+function pendingList() {  // [{target, plugin, key, value | DEL}]
+  const out = [];
+  for (const [p, b] of Object.entries(PEND.base)) for (const [k, v] of Object.entries(b)) out.push({target: "base", plugin: p, key: k, value: v});
+  for (const [n, t] of Object.entries(PEND.prof)) for (const [p, b] of Object.entries(t.plugins || {})) for (const [k, v] of Object.entries(b))
+    out.push({target: n, plugin: p, key: k, value: v});
+  return out;
+}
+const tablePath = (target, p) => target === "base" ? ["plugins", p] : ["profiles", target, "plugins", p];
+function ops() {
+  const out = [];
+  for (const n of PEND.created) for (const [k, v] of Object.entries((PEND.prof[n] || {}).meta || {})) out.push({path: ["profiles", n], key: k, value: v});
+  for (const e of pendingList()) {
+    const path = tablePath(e.target, e.plugin);
+    out.push(e.value === DEL ? {path, key: e.key, remove: true} : {path, key: e.key, value: e.value});
+  }
+  return out;
+}
+function summary() {
+  const parts = PEND.created.map(n => `new profile ${n} (extends ${(PEND.prof[n].meta || {}).extends})`), by = {};
+  for (const e of pendingList()) {
+    const where = e.target === "base" ? `${e.plugin}` : `profile ${e.target} ${e.plugin}`;
+    (by[where] = by[where] || []).push(e.value === DEL ? `${e.key} removed` : e.key);
+  }
+  for (const [w, ks] of Object.entries(by)) parts.push(`${w}: ${ks.join(", ")}`);
+  return "From the preferences page: " + parts.join("; ") + ".";
+}
+function snippet() {
+  const groups = new Map();
+  const group = path => { const id = JSON.stringify(path); if (!groups.has(id)) groups.set(id, {path, lines: []}); return groups.get(id); };
+  for (const op of ops()) {
+    if (op.remove) group(op.path).lines.push(`# remove this line: ${fmtKey(op.key)} = ...`);
+    else if (isObj(op.value)) {
+      const g = group([...op.path, op.key]);
+      g.lines.push("# the whole table:");
+      for (const [k, v] of Object.entries(op.value)) g.lines.push(`${fmtKey(k)} = ${fmtValue(v)}`);
+    } else group(op.path).lines.push(`${fmtKey(op.key)} = ${fmtValue(op.value)}`);
+  }
+  const blocks = [...groups.values()].filter(g => g.lines.length).map(g => `${header(g.path)}\n${g.lines.join("\n")}`);
+  return "# Paste into user/toolkit.toml: replace these keys in their tables (or add the tables),\n" +
+    "# add a dated line to the changelog at the top, then check it: uv run toolkit check\n\n" + blocks.join("\n\n") + "\n";
+}
+function updatePending() {
+  if (!S) return;
+  const list = pendingList(), n = list.length + PEND.created.length;
+  $("pending").classList.toggle("hidden", !n);
+  if (!n) { $("snippet").classList.add("hidden"); return; }
+  $("pcount").textContent = `${n} unsaved change${n === 1 ? "" : "s"}`;
+  const show = v => v === DEL ? "(removed: inherits again)" : JSON.stringify(v).slice(0, 160);
+  $("plist").replaceChildren(
+    ...PEND.created.map(x => h("li", {}, `New profile ${x}, extends ${(PEND.prof[x].meta || {}).extends}`)),
+    ...list.map(e => h("li", {}, h("code", {}, `${e.target === "base" ? "plugins" : "profiles." + e.target + ".plugins"}.${e.plugin}.${e.key}`), " → ", show(e.value))));
+  const can = CSTATE.s === "ok";
+  $("save").disabled = !can;
+  $("savehint").textContent = can ? "A dated backup is made first, and you can undo." : "Connect toolkit.toml (top of the page) to save here, or copy the snippet.";
+}
+function showSnippet(note) {
+  $("snippet").textContent = (note ? `# ${note}\n` : "") + snippet();
+  $("snippet").classList.remove("hidden");
+}
+// The new file text for these ops, or a Refusal: edited in place, read back and compared
+// with the intended settings, checked against the schema, then the changelog line.
+function edited(before) {
+  const o = ops();
+  const after = applyOps(before, o);
+  const want = applyOpsToData(tomlParse(before), o), got = tomlParse(after);
+  if (!same(want, got)) throw new Refusal("the edited file wouldn't read back as intended");
+  for (const e of pendingList()) {
+    const spec = e.value === DEL ? null : schemaOf(e.plugin)[e.key];
+    const bad = spec && valueProblem(spec, e.value);
+    if (bad) throw new Refusal(`${e.plugin}.${e.key} ${bad}`);
+  }
+  const final = addChangelog(after, summary(), today());
+  if (!same(tomlParse(final.text), got)) throw new Refusal("the changelog line would change the settings");
+  return final;
+}
+async function save() {
+  const loc = await configLoc({ask: true});
+  if (!loc) { toast("toolkit.toml isn't connected: copy the snippet instead"); showSnippet(); return; }
+  const before = await readText(loc.file);
+  let res;
+  try { res = edited(before); }
+  catch (e) {
+    if (!(e instanceof Refusal || e instanceof TomlError)) throw e;
+    toast(`Not saved: ${e.message}. Copy the snippet instead.`);
+    showSnippet(`Not saved: ${e.message}.`);
+    return;
+  }
+  const after = res.text;
+  const kept = ((await idbEntries("backups")).find(([k]) => k === "config") || [null, []])[1];
+  kept.push({at: new Date().toISOString(), text: before});
+  while (kept.length > 20) kept.shift();
+  await idbPut("backups", "config", kept);
+  await datedCopy(loc, before, today());
+  await writeText(loc.file, after);
+  const saved = clone({base: PEND.base, prof: PEND.prof, created: PEND.created});
+  PEND.base = {}; PEND.prof = {}; PEND.created = [];
+  await refreshConn();
+  toast(`Saved to toolkit.toml (backup first${res.added ? ", changelog line added" : ""}). It takes effect on the next run or --rebuild.`, async () => {
+    if (await readText(loc.file) !== after) throw new Error("toolkit.toml changed since, so it wasn't undone. Its backup is beside it.");
+    await writeText(loc.file, before);
+    Object.assign(PEND, saved);
+    await refreshConn();
+    toast("Undone: toolkit.toml is as it was");
+  });
+}
+
+// ===================================================================== preview
+let DAYDATA = null;
+async function loadDay() {
+  try {
+    await loadScript("data/index.js");
+    const days = ((window.JOBWATCH || {}).days || []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+    if (days.length) { await loadScript(`data/${days.at(-1)}.js`); DAYDATA = JOBWATCH[days.at(-1)] || null; }
+  } catch (e) { DAYDATA = null; }
+  const el = $("preview"); if (S && el) el.replaceChildren(...[previewContent()].flat().filter(Boolean));
+}
+// Only the stack points are re-scored here, from the skills already on each card; the rest
+// takes effect on the next run or `--rebuild`.
+const SKILL_KEYS = ["my_skills", "common_skills", "skill_points_each", "common_points_each", "skill_points_max"];
+function previewContent() {
+  const touched = pendingList().map(e => `${e.plugin}.${e.key}`);
+  const isSkill = k => SKILL_KEYS.some(s => k === "skills." + s), other = touched.filter(k => !isSkill(k));
+  const note = h("p", {class: "hint"}, "Saved changes take effect on the next run, or now with ", h("code", {}, "uv run jobwatch --rebuild"),
+    ". The preview only re-scores the stack points, from the skills already on each card (a skill you add is found in postings on the next run).");
+  const rest = other.length ? h("p", {class: "hint"}, `Not previewed: ${other.join(", ")}.`) : null;
+  if (!DAYDATA) return [note, h("p", {class: "hint"}, "No saved day to preview."), rest];
+  if (!touched.some(isSkill)) return [note, rest];
+  const v = k => effective(PROFILE, "skills", k).value;
+  const mine = new Set((v("my_skills") || []).map(x => x.toLowerCase())), common = new Set((v("common_skills") || []).map(x => x.toLowerCase()));
+  const each = v("skill_points_each") || 0, cp = v("common_points_each") || 0, cap = v("skill_points_max") ?? 30;
+  const moves = [];
+  for (const j of DAYDATA.jobs || []) {
+    if (j.status !== "match" && j.status !== "less") continue;
+    const line = (j.score_why || []).find(w => /stack in (the posting|top skills)/.test(w));
+    if (!line || /barely named/.test(line)) continue;
+    const old = Number((/^\+(\d+)/.exec(line) || [0, 0])[1]);
+    const names = [...new Set([...(j.my_skills || []), ...(j.skills || [])])].filter(s => mine.has(String(s).toLowerCase()));
+    const counted = names.filter(s => !common.has(s.toLowerCase())).length;
+    const pts = Math.min(cap, each * counted + cp * (names.length - counted));
+    const to = Math.max(0, Math.min(100, (j.score || 0) - old + pts));
+    if (to !== j.score) moves.push({j, from: j.score, to});
+  }
+  moves.sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from));
+  const up = moves.filter(m => m.to > m.from).length;
+  return [note, h("p", {"data-preview": moves.length}, `On ${DAYDATA.day}: ${moves.length} card${moves.length === 1 ? "" : "s"} would move (${up} up, ${moves.length - up} down).`),
+    moves.length ? h("table", {class: "kv"}, h("tbody", {}, moves.slice(0, 12).map(m => h("tr", {"data-move": m.j.id},
+      h("td", {}, m.j.title, h("span", {class: "hint"}, " · " + m.j.company)),
+      h("td", {class: "mv " + (m.to > m.from ? "up" : "down")}, `${m.from} → ${m.to}`))))) : null, rest];
+}
+
+// ===================================================================== new profile
+function openNew() {
+  $("newextends").replaceChildren(...profileNames().map(n => h("option", {value: n, selected: n === PROFILE}, n)));
+  $("newtemplate").replaceChildren(h("option", {value: ""}, "Nothing (only extends)"),
+    ...Object.entries(S.templates || {}).map(([k, t]) => h("option", {value: k}, t.label)));
+  $("newname").value = ""; $("newerr").textContent = ""; $("newhelp").textContent = "";
+  $("newdlg").showModal();
+}
+// returns an error message, or null when the (unsaved) profile was added
+function addProfile(name, ext, tpl) {
+  if (!/^[A-Za-z0-9_-]+$/.test(name)) return "Use letters, digits, - and _ only.";
+  if (profileNames().includes(name)) return `There's already a profile called ${name}.`;
+  if (!profileNames().includes(ext)) return `There's no profile ${ext} to extend.`;
+  const t = tpl ? (S.templates || {})[tpl] : null, body = t ? clone(t.body) : {};
+  PEND.created.push(name);
+  PEND.prof[name] = {meta: {extends: ext, description: body.description || `Like ${ext}, with its own settings`}, plugins: {}};
+  for (const [p, sec] of Object.entries(body.plugins || {})) for (const [k, v] of Object.entries(sec)) box(name, p)[k] = clone(v);
+  PROFILE = name; TARGET = "profile";
+  render();
+  return null;
+}
+
+// ===================================================================== start
+$("profile").addEventListener("change", e => { PROFILE = e.target.value; TARGET = PROFILE === S.default_profile ? "base" : "profile"; render(); });
+document.querySelectorAll("input[name=target]").forEach(r => r.addEventListener("change", e => { TARGET = e.target.value; render(); }));
+$("newprofile").addEventListener("click", openNew);
+$("newtemplate").addEventListener("change", e => { const t = (S.templates || {})[e.target.value]; $("newhelp").textContent = t ? t.help : ""; });
+$("newok").addEventListener("click", e => {
+  e.preventDefault();
+  const err = addProfile($("newname").value.trim(), $("newextends").value, $("newtemplate").value);
+  if (err) { $("newerr").textContent = err; return; }
+  $("newdlg").close();
+});
+$("save").addEventListener("click", () => save().catch(e => toast("Not saved: " + (e.message || e))));
+$("copysnippet").addEventListener("click", async () => { showSnippet(); toast(await copyText(snippet()) ? "Snippet copied: paste it into toolkit.toml" : "Couldn't reach the clipboard"); });
+$("discard").addEventListener("click", () => { PEND.base = {}; PEND.prof = {}; PEND.created = []; render(); toast("Changes discarded"); });
+
+loadScript("data/settings.js").then(async () => {
+  S = (window.JOBWATCH || {}).settings || null;
+  if (!S) throw new Error("no settings");
+  PROFILE = S.default_profile;
+  render();
+  renderConn();
+  await Promise.all([loadDay(), restoreConnections().catch(() => null)]);
+}).catch(() => {
+  $("main").replaceChildren(h("p", {class: "empty"}, "No settings yet: run ", h("code", {}, "uv run jobwatch --rebuild"), " to write data/settings.js."));
+}).finally(() => { $("prefs").dataset.ready = "1"; });
+</script>
+</body>
+</html>

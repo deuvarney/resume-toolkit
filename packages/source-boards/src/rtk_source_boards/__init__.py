@@ -45,6 +45,12 @@ class Boards(Source):
         "The public job-board APIs Greenhouse, Ashby and Lever publish for embedding a company's jobs; "
         "no login; paced (1 s floor), capped and cached."
     )
+    settings_schema = {
+        "boards": {"type": "list", "advanced": True, "label": "Company boards"},
+        "max_requests": {"type": "int", "min": 1, "label": "Requests per run, at most"},
+        "delay_seconds": {"type": "list[number]", "min": 1.0, "label": "Pause between requests (seconds, min-max)"},
+        "cache_days": {"type": "number", "min": 0, "label": "Keep fetched pages for (days)"},
+    }
     defaults = {"boards": [], "names": {}, "max_requests": 120, "delay_seconds": [1.5, 3.0], "cache_days": 1}
     default_days = 1
 

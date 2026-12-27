@@ -198,6 +198,15 @@ class FeedSource(Source):
     min_cache_hours = 0.0  # reuse a response at least this long
     days_slack = 0  # extra days on the days filter (a board that publishes late)
     handles = frozenset({"days", "location", "keywords"})
+    settings_schema = {
+        "max_requests": {"type": "int", "min": 1, "label": "Requests per run, at most"},
+        "delay_seconds": {
+            "type": "list[number]",
+            "label": "Pause between requests (seconds, min-max)",
+            "help": "The source's own floor applies whatever you set",
+        },
+        "cache_hours": {"type": "number", "min": 0, "label": "Keep fetched pages for (hours)"},
+    }
     defaults: dict[str, Any] = {"max_requests": 10, "delay_seconds": [2.0, 4.0], "cache_hours": 1}
 
     def setup(self):

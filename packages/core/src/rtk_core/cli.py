@@ -47,22 +47,33 @@ def cmd_plugins(paths):
 COMMON_SETTINGS = {"filters"}
 
 
-def setting_warnings(cfg):
-    """[plugins.<name>] keys that no installed plugin of that name declares in its
-    `defaults` (or in `extra_settings`, for optional keys without a default). A typo
-    there does nothing, silently; these are warnings, not problems."""
+def installed_classes():
+    """{plugin name: [its classes]} for every installed plugin (one name may have several kinds)."""
     classes: dict[str, list] = {}
     for kind, name in available():
         try:
             classes.setdefault(name, []).append(plugin_class(kind, name))
         except PluginError:
             continue
-    out = []
+    return classes
+
+
+def plugin_sections(cfg):
+    """(where, plugin name, settings) for [plugins.<name>] and each profile's own plugin settings."""
     sections = [(f"plugins.{n}", n, sec) for n, sec in sorted((cfg.data.get("plugins") or {}).items())]
-    for prof, body in sorted(cfg.profiles.items()):  # a profile's own plugin settings
+    for prof, body in sorted(cfg.profiles.items()):
         for n, sec in sorted(((body or {}).get("plugins") or {}).items()):
             sections.append((f"profiles.{prof}.plugins.{n}", n, sec))
-    for where, name, section in sections:
+    return sections
+
+
+def setting_warnings(cfg):
+    """[plugins.<name>] keys that no installed plugin of that name declares in its
+    `defaults` (or in `extra_settings` / `settings_schema`, for optional keys without
+    a default). A typo there does nothing, silently; these are warnings, not problems."""
+    classes = installed_classes()
+    out = []
+    for where, name, section in plugin_sections(cfg):
         if not isinstance(section, dict):
             continue
         if name not in classes:
@@ -71,11 +82,26 @@ def setting_warnings(cfg):
         known = set(COMMON_SETTINGS)
         for cls in classes[name]:
             known |= set(cls.defaults) | set(getattr(cls, "extra_settings", ()))
+            known |= set(getattr(cls, "settings_schema", None) or {})
         for key in section:
             if key not in known:
                 close = difflib.get_close_matches(key, sorted(known), n=1)
                 hint = f"; did you mean {close[0]!r}?" if close else ""
                 out.append(f"[{where}] {key}: not a setting of {name!r}, so it does nothing{hint}")
+    return out
+
+
+def type_problems(cfg):
+    """Settings whose value doesn't fit the type, range or choices a plugin declares
+    in its `settings_schema` (rtk_core.schema); undeclared settings aren't checked."""
+    from .schema import settings_problems
+
+    classes = installed_classes()
+    out = []
+    for where, name, section in plugin_sections(cfg):
+        if isinstance(section, dict):
+            for cls in classes.get(name, []):
+                out += settings_problems(cls, section, where)
     return out
 
 
@@ -115,6 +141,7 @@ def check_config(paths):
                     problems.append(f"profile {pname!r}: {e}")
                 except Exception as e:  # a plugin's own setting check
                     problems.append(f"profile {pname!r}, plugin {name!r}: {e}")
+    problems += type_problems(cfg)
     docs = cfg.section("documents")
     for key, kind in (("resume_format", "format"), ("letter_format", "format")):
         if docs.get(key):

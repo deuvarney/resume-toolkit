@@ -48,6 +48,9 @@ class Plugin:
     api = PLUGIN_API
     description = ""
     defaults: dict[str, Any] = {}
+    # optional: {key: {"type", "label", "help", "min", "max", "choices", "advanced"}}
+    # for the preferences page and `toolkit check`; see rtk_core.schema
+    settings_schema: dict[str, dict[str, Any]] = {}
 
     def __init__(self, ctx=None, settings=None):
         self.ctx = ctx
