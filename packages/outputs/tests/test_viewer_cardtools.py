@@ -84,7 +84,8 @@ def test_export_import_round_trip_and_old_exports(run_page, job):
     assert {"jobwatch.marks", "jobwatch.notes", "jobwatch.snooze", "jobwatch.views", "kind", "version"} <= set(
         got["keys"]
     )
-    assert got["back"] == [["mark", 1], ["note", 1], ["snoozed company", 1], ["saved view", 1]]
+    # alert settings joined the export in #66 (the page data file carries them too)
+    assert got["back"] == [["mark", 1], ["note", 1], ["snoozed company", 1], ["saved view", 1], ["alert setting", 1]]
     assert got["views"] == [{"name": "Remote", "qs": "remote=1"}]  # never the default on import
     assert got["old"] == [["mark", 1]]  # a marks-only export from before; bad entries skipped
     assert got["notes"] == {"b": {"text": "referral", "day": DAY}}
