@@ -271,8 +271,8 @@ def sentences(lines):
 
 
 def check(lines, profile, workplace="", location="", title=""):
-    """Verdict for one posting. lines: description lines (no Built In chrome);
-    workplace/location: Built In's fields ("Hybrid", "Baltimore, MD, USA")."""
+    """Verdict for one posting. lines: description lines (no site chrome);
+    workplace/location: the listing's fields ("Hybrid", "Baltimore, MD, USA")."""
     home = set(profile["home_states"])
     area = profile["area_rx"]
     allow_lists, deny, warns, office = [], [], [], []
@@ -310,13 +310,13 @@ def check(lines, profile, workplace="", location="", title=""):
             warns.append((f"{workplace} in {location}, in your area", f"{workplace} · {location}"))
         else:
             office.append(
-                (f"Built In lists it as {workplace} ({location or 'location not given'})", f"{workplace} · {location}")
+                (f"The listing says {workplace} ({location or 'location not given'})", f"{workplace} · {location}")
             )
     if re.search(r"(?i)\blocal(?: candidates?)? only\b|\bon-?site only\b", title or "") and not area.search(title):
         office.append(("title says local candidates only", title))
     # An office rule only disqualifies when it's clearly required. If the posting or
-    # Built In also offers remote, it must be stated as a requirement (Mark43: "based
-    # in Boston with a hybrid schedule" on an In-Office-or-Remote listing only warns).
+    # listing also offers remote, it must be stated as a requirement ("based in Boston
+    # with a hybrid schedule" on an In-Office-or-Remote listing only warns).
     remote_offered = bool(re.search(r"(?i)remote", workplace or "")) or any(
         OPTIONAL_REMOTE.search(s) and re.search(r"(?i)remote", s) for s, _ in sentences(lines)
     )

@@ -1,0 +1,17 @@
+[project]
+name = "rtk-source-kit"
+version = "0.0.1"
+description = "Building blocks for job sources: polite HTTP, the shared job and description format, a base for feed sources."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["rtk-core", "rtk-ats", "rtk-eligibility"]
+
+[tool.uv.sources]
+rtk-core = { workspace = true }
+rtk-ats = { workspace = true }
+rtk-eligibility = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

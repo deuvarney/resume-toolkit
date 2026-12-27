@@ -16,8 +16,9 @@ EPILOG = """examples:
   jobwatch.sh                         run the default profile, open today's page
   jobwatch.sh --days 3                wider posting window
   jobwatch.sh --profile boards        another combination of plugins
-  jobwatch.sh --sources builtin,boards  override the profile's sources
+  jobwatch.sh --sources boards,himalayas  override the profile's sources
   jobwatch.sh --dry-run --max-pages 3 quick test, read <home>/jobs/dry-run.md
+  jobwatch.sh --sources remotive --max-jobs 5 --dry-run   try one source on five jobs
   jobwatch.sh --profiles              list the profiles in user/toolkit.toml
 
 Safe to run several times a day; later runs add to the same day's page.
@@ -38,6 +39,9 @@ def parse(argv):
     ap.add_argument("--sources", metavar="A,B", help="override the profile's sources, comma-separated")
     ap.add_argument("--max-pages", type=int, metavar="N", help="stop each source after N listing pages")
     ap.add_argument("--days", type=int, choices=(1, 3, 7), help="posting window in days: 1, 3 or 7")
+    ap.add_argument(
+        "--max-jobs", type=int, metavar="N", help="open at most N new jobs per source (the rest wait for a later run)"
+    )
     ap.add_argument("--dry-run", action="store_true", help="ignore saved state, save nothing, write jobs/dry-run.md")
     ap.add_argument(
         "--no-open", action="store_true", help="don't open the results page (it opens at the start and fills in live)"
@@ -84,6 +88,13 @@ def main(argv=None, paths=None, pipeline=None):
     src = lambda value: "set" if value is not None else "default"  # noqa: E731
     days_src, pages_src = src(args.days), src(args.max_pages)
     days = args.days if args.days is not None else sources[0].default_days
+    configured = {**cfg.section("jobwatch").get("filters", {}), **profile.get("filters", {})}
+    if args.days is None and "days" in configured:
+        days, days_src = configured["days"], "filters"
+    try:
+        pipe.set_filters(lambda s: cfg.filters(profile, s.settings), days=days, max_jobs=args.max_jobs)
+    except ValueError as e:
+        sys.exit(f"jobwatch: {e}")
     cap = max(s.max_pages for s in sources)
     pages_asked = args.max_pages if args.max_pages is not None else cap
     max_pages = max(1, min(pages_asked, cap))  # never above a source's own cap
@@ -97,7 +108,12 @@ def main(argv=None, paths=None, pipeline=None):
     )
     print(f"  {pipe.describe()}", file=sys.stderr)
     for s in sources:
-        print(f"  {s.name}: {s.summary(days) if hasattr(s, 'summary') else s.description}", file=sys.stderr)
+        f = s.filters
+        shown = [f"workplace {f.workplace}"] + ([f"max {f.max_jobs} jobs"] if f.max_jobs else [])
+        print(
+            f"  {s.name}: {s.summary(days) if hasattr(s, 'summary') else s.description} ({', '.join(shown)})",
+            file=sys.stderr,
+        )
     forget = cfg.section("jobwatch").get("forget_after_days", 120)
     run(ctx, pipe, days, max_pages, args.no_open, forget)
     return 0

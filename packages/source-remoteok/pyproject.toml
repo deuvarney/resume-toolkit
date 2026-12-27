@@ -1,0 +1,19 @@
+[project]
+name = "rtk-source-remoteok"
+version = "0.0.1"
+description = "Job source: Remote OK remote jobs through its public API."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["rtk-core", "rtk-source-kit"]
+
+[project.entry-points."rtk.plugins"]
+"source.remoteok" = "rtk_source_remoteok:RemoteOK"
+
+[tool.uv.sources]
+rtk-core = { workspace = true }
+rtk-source-kit = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

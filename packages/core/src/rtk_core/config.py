@@ -6,14 +6,19 @@
     profile = "default"             # used when a run doesn't pass --profile
 
     [profiles.default]              # one combination of plugins
-    sources = ["builtin"]
+    sources = ["boards"]
     checks  = ["title", "us_location", "stack", "eligibility"]
     scorers = ["salary", "skills", ...]
     outputs = ["viewer", "report"]
 
-    [profiles.boards]               # another, starting from default
+    [jobwatch.filters]              # what every source is asked for (see rtk_core.api.Filters)
+    workplace = "any"               # "any", "remote" or "fully_remote"
+    max_jobs = 0                    # new jobs opened per source per run (0 = no cap)
+
+    [profiles.feeds]                # another, starting from default
     extends = "default"
-    sources = ["boards"]
+    sources = ["himalayas"]
+    filters = { max_jobs = 10 }     # merged over [jobwatch.filters] and the parent's filters
 
     [documents]                     # resume rendering
     resume_format = "classic"
@@ -21,7 +26,8 @@
 
     [plugins.<name>]                # settings for one plugin, by name
 
-A profile key that's missing falls back to the profile it extends. Plugin names
+A profile key that's missing falls back to the profile it extends; `filters`
+tables merge (a source's own `filters` in [plugins.<name>] go last). Plugin names
 are unique across kinds, so [plugins.<name>] is never ambiguous.
 """
 
@@ -88,7 +94,18 @@ class Config:
             name = self.profiles[name].get("extends")
         out: dict[str, Any] = {k: [] for k in PIPELINE_KEYS}
         out["description"] = ""
+        filters: dict[str, Any] = {}
         for n in reversed(chain):
-            out.update({k: v for k, v in self.profiles[n].items() if k != "extends"})
-        out["name"] = chain[0]
+            out.update({k: v for k, v in self.profiles[n].items() if k not in ("extends", "filters")})
+            filters.update(self.profiles[n].get("filters", {}))  # filters merge down the chain
+        out["name"], out["filters"] = chain[0], filters
         return out
+
+    def filters(self, profile=None, source_settings=None):
+        """The run's Filters: [jobwatch.filters], then the profile's `filters`, then
+        a source's own `filters` (from its [plugins.<name>]). ValueError if invalid."""
+        from .api import Filters
+
+        f = Filters.from_dict(self.section("jobwatch").get("filters"))
+        f = Filters.from_dict((profile or {}).get("filters"), f)
+        return Filters.from_dict((source_settings or {}).get("filters"), f)

@@ -27,21 +27,37 @@ class Salary(Scorer):
 
 class Skills(Scorer):
     name = "skills"
-    description = "Points per listed top skill that's one of your skills"
-    defaults = {"my_skills": [], "skill_points_each": 6, "skill_points_max": 30}
+    description = (
+        "Points per listed top skill that's one of your skills (from the posting when a job has no skill tags)"
+    )
+    defaults = {
+        "my_skills": [],
+        "skill_points_each": 6,
+        "skill_points_max": 30,
+        # a job with no skill tags (some sources have none): find your skills in its description
+        "from_description": True,
+    }
 
     def setup(self):
         alts = "|".join(re.escape(x) for x in sorted(self.settings["my_skills"], key=len, reverse=True))
         self.rx = re.compile(r"(?<![\w])(?:" + alts + r")(?![\w])", re.I) if alts else re.compile(r"(?!x)x")
+        self.each = [
+            (x, re.compile(r"(?<![\w])" + re.escape(x) + r"(?![\w])", re.I)) for x in self.settings["my_skills"]
+        ]
 
     def annotate(self, view, job):
+        if not view["skills"] and self.settings["from_description"] and view.get("description"):
+            text = view["description"]
+            view["skills"] = [name for name, rx in self.each if rx.search(text)]
+            view["skills_from"] = "description"
         view["my_skills"] = [x for x in view["skills"] if self.rx.search(x)]
 
     def score(self, view, job):
         mine = view.get("my_skills") or [x for x in view["skills"] if self.rx.search(x)]
         pts = min(self.settings["skill_points_max"], self.settings["skill_points_each"] * len(mine))
+        where = "the posting" if view.get("skills_from") == "description" else "top skills"
         return pts, [
-            f"+{pts} your stack in top skills: {', '.join(mine)}" if mine else "+0 none of your stack in top skills"
+            f"+{pts} your stack in {where}: {', '.join(mine)}" if mine else f"+0 none of your stack in {where}"
         ]
 
 
@@ -154,6 +170,10 @@ class RequiredSection(Scorer):
         return 0, []
 
 
+# "Frontend: React 19, React Router 7, Tailwind" -- a short label, a colon, then 3+ separators
+TOOLS_LINE = re.compile(r"^\W*[\w&/ .-]{1,30}:\s*(?:[^,|]*[,|]){3}")
+
+
 class BackendFocus(Scorer):
     name = "backend_focus"
     description = "A few points off when the job is mainly or only backend engineering"
@@ -162,6 +182,10 @@ class BackendFocus(Scorer):
         "backend_title": r"(?i)\b(back[- ]?end|server[- ]side)\b",
         # ...unless it also promises more than backend
         "broad_title": r"(?i)\b(full[- ]?stack|front[- ]?end|ui|ux|web|mobile|product engineer)\b",
+        # a posting that says "we're hiring a backend engineer" counts as a backend title, whatever the title says
+        "backend_role_statement": r"(?i)\b(?:hiring|looking for|seeking|as)\s+(?:an?\s+)?"
+        r"(?:(?:senior|staff|principal|lead|sr\.?)\s+)*(?:back[- ]?end|server[- ]side)\s+(?:software\s+)?engineers?\b"
+        r"|\ban?\s+back[- ]?end engineer who\b",
         # what counts as a backend / frontend mention in the posting and its top skills
         "backend_terms": r"(?i)\b(back[- ]?end|server[- ]side)\b",
         "frontend_terms": r"(?i)\b(front[- ]?end|full[- ]?stack|react|vue|angular|svelte|next\.?js|css|html|ui|"
@@ -177,19 +201,36 @@ class BackendFocus(Scorer):
         s = self.settings
         self.title_rx, self.broad_rx = re.compile(s["backend_title"]), re.compile(s["broad_title"])
         self.be_rx, self.fe_rx = re.compile(s["backend_terms"]), re.compile(s["frontend_terms"])
+        self.statement_rx = re.compile(s["backend_role_statement"])
 
     def mentions(self, view):
-        text = " ".join([view.get("description") or "", " · ".join(view.get("skills") or [])])
-        return len(self.be_rx.findall(text)), len(self.fe_rx.findall(text))
+        """Backend and frontend mentions. Lists of tools (labelled lines like "Frontend: React,
+        Tailwind, Radix", and the top-skills tags) add one frontend mention at most, all together."""
+        be = fe = in_lists = 0
+        for line in (view.get("description") or "").splitlines():
+            be += len(self.be_rx.findall(line))
+            n = len(self.fe_rx.findall(line))
+            if TOOLS_LINE.match(line):
+                in_lists += n
+            else:
+                fe += n
+        skills = " · ".join(view.get("skills") or [])
+        be += len(self.be_rx.findall(skills))
+        in_lists += len(self.fe_rx.findall(skills))
+        return be, fe + min(in_lists, 1)
 
     def score(self, view, job):
         s, title = self.settings, view.get("title") or ""
-        if self.broad_rx.search(title):
+        statement = self.statement_rx.search(view.get("description") or "")
+        if self.broad_rx.search(title) and not statement:
             return 0, []
         be, fe = self.mentions(view)
         has_text = bool(view.get("description"))
         if has_text and fe >= s["mixed_frontend_mentions"]:
             return 0, []
+        if statement and not self.title_rx.search(title):
+            p = s["backend_only_penalty"] if fe < s["min_frontend_mentions"] else s["mainly_backend_penalty"]
+            return -p, [f"−{p} posting hires a backend engineer (“{statement.group(0)}”; {fe} frontend mentions)"]
         if self.title_rx.search(title):
             if has_text and fe < s["min_frontend_mentions"]:
                 p = s["backend_only_penalty"]

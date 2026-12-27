@@ -272,7 +272,7 @@ def salary_top(salary):
 
 
 def age_minutes(posted):
-    """Minutes since posting from Built In-style text ("2 Hours Ago"); 99999 if unknown."""
+    """Minutes since posting from listing text ("2 Hours Ago"); 99999 if unknown."""
     p = (posted or "").lower()
     m = re.search(r"(\d+)\s*(second|minute|hour|day)", p)
     if m:
@@ -283,8 +283,8 @@ def age_minutes(posted):
 
 
 def posted_text(when, now=None):
-    """A datetime/date -> "N Hours Ago"/"N Days Ago" text, so sources without
-    Built In's wording still sort and score by age."""
+    """A datetime/date -> "N Hours Ago"/"N Days Ago" text, so every source's jobs
+    sort and score by age the same way."""
     now = now or dt.datetime.now(dt.UTC)
     if isinstance(when, dt.date) and not isinstance(when, dt.datetime):
         when = dt.datetime(when.year, when.month, when.day, tzinfo=dt.UTC)

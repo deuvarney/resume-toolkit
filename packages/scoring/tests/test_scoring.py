@@ -158,8 +158,38 @@ def test_current_employer_comes_from_profile(applied):
         ("Software Engineer", "Our backend team builds backend services. Server-side Java.", [], -3),
         ("Software Engineer", "Backend services with a React frontend and a design system.", ["React"], 0),
         ("Senior Backend Engineer", "", [], -3),  # no saved posting: the title alone, the smaller penalty
+        # a neutral title, but the posting says it is hiring a backend engineer
+        ("Staff Software Engineer, Platform", "We're hiring a Staff Backend Engineer to own our runtime.", [], -6),
+        ("Software Engineer", "Looking for a senior backend engineer. Some React for internal tools, a UI.", [], -3),
+        ("Full Stack Engineer", "As a backend engineer you will own our services.", [], -6),  # statement beats title
+        # tools lines and the top-skills tags add one frontend mention at most, all together
+        (
+            "Software Engineer, Platform",
+            "We're hiring a Backend Engineer.\nFrontend: React 19, React Router 7, Tailwind, Radix, CSS",
+            ["React 19", "React Router 7", "Tailwind", "CSS", "HTML", "Vue"],
+            -6,
+        ),
+        (
+            "Software Engineer, Platform",
+            "We're hiring a Backend Engineer. You'll also build React UI.\nFrontend: React 19, Tailwind, Radix, CSS",
+            ["React 19"],
+            -3,
+        ),
     ],
 )
 def test_backend_focus(tmp_path, title, description, skills, points):
     got = pts(BackendFocus, tmp_path, view(title=title, description=description, skills=skills))
     assert got[0] == points and (bool(got[1]) == bool(points))
+
+
+def test_skills_from_description_when_a_job_has_no_tags(tmp_path):
+    from rtk_scoring import Skills
+
+    sk = Skills(sandbox(tmp_path), {"my_skills": ["React", "TypeScript", "AWS"], "skill_points_each": 6})
+    v = view(description="You'll build React apps in TypeScript. Nice to have: Go.", skills=[])
+    sk.annotate(v, {})
+    assert v["skills"] == ["React", "TypeScript"] and v["skills_from"] == "description"
+    assert sk.score(v, {}) == (12, ["+12 your stack in the posting: React, TypeScript"])
+    tagged = view(description="React and AWS", skills=["Go"])  # tags win when a job has them
+    sk.annotate(tagged, {})
+    assert tagged["skills"] == ["Go"] and sk.score(tagged, {})[0] == 0

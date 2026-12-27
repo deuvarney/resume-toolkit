@@ -1,0 +1,19 @@
+[project]
+name = "rtk-source-jobicy"
+version = "0.0.1"
+description = "Job source: Jobicy remote jobs through its public API."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["rtk-core", "rtk-source-kit"]
+
+[project.entry-points."rtk.plugins"]
+"source.jobicy" = "rtk_source_jobicy:Jobicy"
+
+[tool.uv.sources]
+rtk-core = { workspace = true }
+rtk-source-kit = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

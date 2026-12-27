@@ -4,6 +4,38 @@ All packages share one version (see VERSIONING.md).
 
 ## Unreleased
 
+- **Shared source filters** (#35): `[jobwatch.filters]` (`days`, `workplace`
+  any/remote/fully_remote, `location`, `keywords`, `max_jobs`), overridden by a
+  profile's `filters = {...}` and a source's own `filters` in `[plugins.<name>]`.
+  Sources declare what they apply themselves (`Source.handles`); the engine applies
+  `workplace` and `max_jobs` to every source. `toolkit check` validates them.
+- **`--max-jobs N`** (#36): open at most N new jobs per source; the rest wait for a
+  later run (not marked seen). **`rtk_core.testing.check_source`**: the contract
+  every source's tests call. Sources state the terms they follow (`Source.terms`,
+  shown by `toolkit plugins`).
+- **New sources, one package per site** (#39–#41): `rtk-source-remotive`,
+  `rtk-source-remoteok`, `rtk-source-himalayas`, public remote-job APIs used within
+  their terms (attribution links, pacing floors, Himalayas' Apply link unchanged).
+  A `feeds` profile in the sample config.
+- **`rtk-source-jobicy`**: Jobicy's public API (no key, last 7 days), crediting
+  and linking Jobicy as its terms ask.
+- **`max_jobs` shared across a source's boards** (job field `group`), and repost
+  fingerprints backfilled once from saved postings.
+- **`rtk-source-kit`**: what sources share (polite HTTP, the description format,
+  US / workplace / salary readers, a `FeedSource` base). `boards` and the template
+  use it; `rtk_source_boards.description_lines` / `is_us` still import.
+- **Identical descriptions** (#37): cards with word-for-word the same saved text get
+  a "≡ Same text ×N" chip (same source) or an "Also on" link (another source, even
+  with a different title); a new job ID whose text matches a job shown on an
+  earlier day gets "↺ Reposted (first shown <day>)". Nothing is hidden; dedupe
+  stays by job ID. `seen.json` gains `texts` (fingerprints, forgotten with the IDs).
+- **Writing a source** (#38): `docs/writing-a-source.md` and a working template in
+  `examples/source-template/` that loads through `plugin_dirs`; VERSIONING.md says
+  how outside plugins are versioned.
+- **`backend_focus`** now also catches postings that say they're hiring a backend
+  engineer under a neutral or full-stack title, and counts a list of frontend tools
+  (a "Frontend: React, ..." line, the top-skills tags) as one mention.
+
 - **`backend_focus` scorer:** a few points off jobs that are mainly or only backend
   (−6 for a backend title with almost no frontend in the posting, −3 for a backend
   title with some frontend or a neutral title on an all-backend posting; mixed

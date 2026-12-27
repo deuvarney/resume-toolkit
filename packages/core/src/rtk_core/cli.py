@@ -17,7 +17,7 @@ from . import CONFIG_VERSION, PLUGIN_API, SUPPORTED_PLUGIN_APIS, __version__
 from .api import Context
 from .config import PIPELINE_KEYS, Config, ConfigError
 from .paths import Paths
-from .plugins import KINDS, PluginError, create, describe
+from .plugins import KINDS, PluginError, create, describe, plugin_class
 from .util import help_formatter
 
 KIND_OF = {"sources": "source", "checks": "check", "scorers": "scorer", "outputs": "output"}
@@ -32,6 +32,12 @@ def cmd_plugins(paths):
         print(f"{kind}s:")
         for _, name, dist, version, api, desc in mine:
             print(f"  {name:<18} {desc}  [{dist} {version}, api {api}]")
+            if kind == "source":
+                try:
+                    terms = getattr(plugin_class(kind, name), "terms", "")
+                except PluginError:
+                    terms = ""
+                print(f"  {'':<18} terms: {terms or '(not stated)'}")
     return 0
 
 
@@ -58,6 +64,11 @@ def check_config(paths):
         except ConfigError as e:
             problems.append(str(e))
             continue
+        for name in prof.get("sources", []):
+            try:
+                cfg.filters(prof, cfg.plugin_settings(name))
+            except ValueError as e:
+                problems.append(f"profile {pname!r}, source {name!r}: {e}")
         for key in PIPELINE_KEYS:
             for name in prof.get(key, []):
                 try:
