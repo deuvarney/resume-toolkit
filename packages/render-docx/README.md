@@ -10,7 +10,7 @@ one-page reference. This is the only package with a third-party dependency
 
 ## Reference
 
-- **Distribution:** `rtk-render-docx` 0.0.1 · import `rtk_render_docx` · Python >=3.11
+- **Distribution:** `rtk-render-docx` 0.0.2 · import `rtk_render_docx` · Python >=3.11
 - **Depends on:** `rtk-core`, `python-docx`
 - **Tests:** `uv run pytest packages/render-docx`
 

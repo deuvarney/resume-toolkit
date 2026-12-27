@@ -1,6 +1,6 @@
 [project]
 name = "rtk-core"
-version = "0.0.1"
+version = "0.0.2"
 description = "Shared contracts for resume-toolkit: plugin API, registry, config, paths, helpers."
 readme = "README.md"
 requires-python = ">=3.11"

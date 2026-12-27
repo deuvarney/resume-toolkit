@@ -1,6 +1,6 @@
 [project]
 name = "rtk-documents"
-version = "0.0.1"
+version = "0.0.2"
 description = "Document engine: parse resumes/letters, render with a format, lint against its rules."
 readme = "README.md"
 requires-python = ">=3.11"

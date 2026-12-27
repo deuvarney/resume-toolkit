@@ -663,7 +663,7 @@ wheels = [
 
 [[package]]
 name = "resume-toolkit"
-version = "0.0.1"
+version = "0.0.2"
 source = { virtual = "." }
 dependencies = [
     { name = "rtk-apply" },
@@ -753,7 +753,7 @@ wheels = [
 
 [[package]]
 name = "rtk-apply"
-version = "0.0.1"
+version = "0.0.2"
 source = { editable = "packages/apply" }
 dependencies = [
     { name = "rtk-ats" },
@@ -772,7 +772,7 @@ requires-dist = [
 
 [[package]]
 name = "rtk-ats"
-version = "0.0.1"
+version = "0.0.2"
 source = { editable = "packages/ats" }
 dependencies = [
     { name = "rtk-core" },
@@ -783,7 +783,7 @@ requires-dist = [{ name = "rtk-core", editable = "packages/core" }]
 
 [[package]]
 name = "rtk-checks"
-version = "0.0.1"
+version = "0.0.2"
 source = { editable = "packages/checks" }
 dependencies = [
     { name = "rtk-core" },
@@ -794,7 +794,7 @@ requires-dist = [{ name = "rtk-core", editable = "packages/core" }]
 
 [[package]]
 name = "rtk-core"
-version = "0.0.1"
+version = "0.0.2"
 source = { editable = "packages/core" }
 dependencies = [
     { name = "rich-argparse" },
@@ -805,7 +805,7 @@ requires-dist = [{ name = "rich-argparse" }]
 
 [[package]]
 name = "rtk-documents"
-version = "0.0.1"
+version = "0.0.2"
 source = { editable = "packages/documents" }
 dependencies = [
     { name = "rtk-core" },
@@ -816,7 +816,7 @@ requires-dist = [{ name = "rtk-core", editable = "packages/core" }]
 
 [[package]]
 name = "rtk-eligibility"
-version = "0.0.1"
+version = "0.0.2"
 source = { editable = "packages/eligibility" }
 dependencies = [
     { name = "rtk-core" },
@@ -827,7 +827,7 @@ requires-dist = [{ name = "rtk-core", editable = "packages/core" }]
 
 [[package]]
 name = "rtk-format-classic"
-version = "0.0.1"
+version = "0.0.2"
 source = { editable = "packages/format-classic" }
 dependencies = [
     { name = "rtk-core" },
@@ -842,7 +842,7 @@ requires-dist = [
 
 [[package]]
 name = "rtk-jobwatch"
-version = "0.0.1"
+version = "0.0.2"
 source = { editable = "packages/jobwatch" }
 dependencies = [
     { name = "rtk-core" },
@@ -853,7 +853,7 @@ requires-dist = [{ name = "rtk-core", editable = "packages/core" }]
 
 [[package]]
 name = "rtk-outputs"
-version = "0.0.1"
+version = "0.0.2"
 source = { editable = "packages/outputs" }
 dependencies = [
     { name = "rtk-core" },
@@ -864,7 +864,7 @@ requires-dist = [{ name = "rtk-core", editable = "packages/core" }]
 
 [[package]]
 name = "rtk-render-chrome"
-version = "0.0.1"
+version = "0.0.2"
 source = { editable = "packages/render-chrome" }
 dependencies = [
     { name = "rtk-core" },
@@ -875,7 +875,7 @@ requires-dist = [{ name = "rtk-core", editable = "packages/core" }]
 
 [[package]]
 name = "rtk-render-docx"
-version = "0.0.1"
+version = "0.0.2"
 source = { editable = "packages/render-docx" }
 dependencies = [
     { name = "python-docx" },
@@ -890,7 +890,7 @@ requires-dist = [
 
 [[package]]
 name = "rtk-scoring"
-version = "0.0.1"
+version = "0.0.2"
 source = { editable = "packages/scoring" }
 dependencies = [
     { name = "rtk-core" },
@@ -901,7 +901,7 @@ requires-dist = [{ name = "rtk-core", editable = "packages/core" }]
 
 [[package]]
 name = "rtk-signals"
-version = "0.0.1"
+version = "0.0.2"
 source = { editable = "packages/signals" }
 dependencies = [
     { name = "rtk-core" },
@@ -912,7 +912,7 @@ requires-dist = [{ name = "rtk-core", editable = "packages/core" }]
 
 [[package]]
 name = "rtk-source-boards"
-version = "0.0.1"
+version = "0.0.2"
 source = { editable = "packages/source-boards" }
 dependencies = [
     { name = "rtk-ats" },
@@ -929,7 +929,7 @@ requires-dist = [
 
 [[package]]
 name = "rtk-source-himalayas"
-version = "0.0.1"
+version = "0.0.2"
 source = { editable = "packages/source-himalayas" }
 dependencies = [
     { name = "rtk-core" },
@@ -944,7 +944,7 @@ requires-dist = [
 
 [[package]]
 name = "rtk-source-jobicy"
-version = "0.0.1"
+version = "0.0.2"
 source = { editable = "packages/source-jobicy" }
 dependencies = [
     { name = "rtk-core" },
@@ -959,7 +959,7 @@ requires-dist = [
 
 [[package]]
 name = "rtk-source-kit"
-version = "0.0.1"
+version = "0.0.2"
 source = { editable = "packages/source-kit" }
 dependencies = [
     { name = "rtk-ats" },
@@ -976,7 +976,7 @@ requires-dist = [
 
 [[package]]
 name = "rtk-source-remoteok"
-version = "0.0.1"
+version = "0.0.2"
 source = { editable = "packages/source-remoteok" }
 dependencies = [
     { name = "rtk-core" },
@@ -991,7 +991,7 @@ requires-dist = [
 
 [[package]]
 name = "rtk-source-remotive"
-version = "0.0.1"
+version = "0.0.2"
 source = { editable = "packages/source-remotive" }
 dependencies = [
     { name = "rtk-core" },
