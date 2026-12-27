@@ -4,6 +4,9 @@ All packages share one version (see VERSIONING.md).
 
 ## Unreleased
 
+- **Results page tests** (part of #23): `packages/outputs/tests/conftest.py` runs the
+  real `viewer.html` in headless Chrome with made-up day data and a scripted
+  interaction (`run_page` fixture; clipboard stubbed). Marked slow; skips without Chrome.
 - **`applied` scorer: `applied_before_months`** (default 0 = any age, as before):
   only applications this recent cost `applied_before_penalty`; older ones still show
   the chip and say "+0 applied before (…; over N months ago)".
