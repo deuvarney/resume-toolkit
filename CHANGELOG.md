@@ -4,6 +4,18 @@ All packages share one version (see VERSIONING.md).
 
 ## Unreleased
 
+- **Results page: saved views** (#55): "Views" next to Filters saves the current
+  filters, sort and grouping under a name (localStorage `jobwatch.views`); show,
+  rename, reorder, delete, copy as a link, or open the page with one. A link with
+  filters in it still wins, so old URLs work unchanged.
+- **Results page: compare** (#56): pick 2–3 cards (⇄) and open them side by side:
+  score and its reasons, stack found / lacking / dealbreakers, salary, workplace,
+  location and its check, level, rating, layoffs, past applications, posted / found.
+  Rows that differ are highlighted; missing values say "not given".
+- **Results page: live-run alerts** (#57): opt-in (Filters → Live run alerts, score
+  60–90). Each card at or above it that arrives during a live run alerts once: a
+  silent browser notification when allowed, otherwise a message on the page and a
+  count in the tab title. Nothing on reload; off by default.
 - **Results page tests** (part of #23): `packages/outputs/tests/conftest.py` runs the
   real `viewer.html` in headless Chrome with made-up day data and a scripted
   interaction (`run_page` fixture; clipboard stubbed). Marked slow; skips without Chrome.
