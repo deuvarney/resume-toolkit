@@ -173,10 +173,10 @@ def test_prepare_application_copies_fetch_command_path_and_request(run_page, job
         before="window.__opened = []; window.open = u => { window.__opened.push(u); return null; };",
     )
     first, second = got["clip"]
-    assert first.splitlines()[0] == "uv run ats fetch https://careers.example.com/acme/apply/7"
+    assert first.splitlines()[0] == "uv run ats fetch 'https://careers.example.com/acme/apply/7'"
     assert "Saved posting: " in first and first.splitlines()[1].endswith("postings/a.md")
     assert "Tailor my resume for Senior Software Engineer at Acme Corp" in first
-    assert second.splitlines()[0] == "uv run ats fetch https://boards.example.com/globex/jobs/9"  # no company link
+    assert second.splitlines()[0] == "uv run ats fetch 'https://boards.example.com/globex/jobs/9'"  # no company link
     assert got["opened"] == ["https://careers.example.com/acme/apply/7"]
     assert got["toast"] == "No company-site link for this job"
     assert got["siteButtons"] == 1
@@ -204,3 +204,18 @@ def test_shortcut_list_and_no_shortcuts_while_typing(run_page, job):
         assert want in got["text"]
     assert got["typing"] == {"marks": None, "editors": 0}
     assert got["filterKeys"] >= 14  # the Filters dialog shows the same list
+
+
+def test_prepare_application_quotes_the_url_for_the_shell(run_page, job):
+    """#77: a feed's URL can't run anything when the copied command is pasted."""
+    import shlex
+
+    evil = "https://careers.example.com/apply?a=1&b=2;rm -rf x$(touch y)'z"
+    got = run_page(
+        {DAY: [job(id="a", apply_url=evil), job(id="b", title="Other", url="javascript:alert(1)", score=10)]},
+        """
+        return {one: fetchCommand(JOBS.get("a")), two: fetchCommand(JOBS.get("b"))};
+        """,
+    )
+    assert shlex.split(got["one"]) == ["uv", "run", "ats", "fetch", evil]  # one argument, nothing else
+    assert got["two"] == "No https link to fetch for this job."

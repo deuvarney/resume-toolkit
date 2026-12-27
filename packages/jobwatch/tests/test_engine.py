@@ -596,3 +596,40 @@ def test_a_page_given_up_on_says_so(ctx):
         go(ctx, FlakySource(ctx, [], fail={"1001": 99}))
     (item,) = page_data(ctx, ctx.today.isoformat())["error_jobs"]
     assert item["status"] == "gave_up"
+
+
+# ------------------------------------------------- corrupt state files (#79)
+@pytest.mark.parametrize("name", ["day", "seen.json"])
+def test_a_corrupt_state_file_stops_the_run_and_is_kept(ctx, name):
+    go(ctx, FakeSource(ctx, fake_jobs()))
+    jobs = ctx.paths.jobs
+    path = jobs / (f"{ctx.today.isoformat()}.json" if name == "day" else name)
+    broken = path.read_text() + "x"  # one stray byte
+    path.write_text(broken)
+    src = FakeSource(ctx, fake_jobs())
+    with pytest.raises(SystemExit) as e:
+        go(ctx, src)
+    assert "can't be read" in str(e.value) and "nothing was fetched" in str(e.value)
+    assert src.fetched == [] and not path.exists()
+    (aside,) = jobs.glob(path.name + ".corrupt-*")
+    assert aside.read_text() == broken  # the earlier runs are still there to restore
+    go(ctx, FakeSource(ctx, fake_jobs()))  # the lock was released: the next run works
+
+
+def test_a_corrupt_retry_list_is_moved_aside_and_the_run_goes_on(ctx):
+    ctx.paths.jobs.mkdir(parents=True, exist_ok=True)
+    (ctx.paths.jobs / "retry.json").write_text("not json{")
+    src = FakeSource(ctx, fake_jobs())
+    go(ctx, src)
+    assert src.fetched and list(ctx.paths.jobs.glob("retry.json.corrupt-*"))
+
+
+def test_rebuild_reports_a_corrupt_day_and_leaves_it(ctx):
+    from rtk_jobwatch.engine import rebuild
+
+    go(ctx, FakeSource(ctx, fake_jobs()))
+    path = ctx.paths.jobs / f"{ctx.today.isoformat()}.json"
+    path.write_text("{oops")
+    with pytest.raises(SystemExit) as e:
+        rebuild(ctx, pipeline(ctx, FakeSource(ctx, [])), ctx.today.isoformat(), no_open=True)
+    assert "can't rebuild" in str(e.value) and path.read_text() == "{oops"

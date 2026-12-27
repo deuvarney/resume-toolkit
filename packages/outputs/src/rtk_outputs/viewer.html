@@ -889,9 +889,16 @@ function snoozedList() {
 // Copy only: the page never fetches, so the company-site lookup still runs only
 // for the jobs you pick (uv run ats fetch <url>).
 const companySite = j => httpsUrl(j.apply_url) && j.apply_url !== j.url ? j.apply_url : "";
+// One shell word: the URL comes from a feed, so it's quoted ('…', with ' as '\'') and
+// never able to run anything when pasted ("&", ";", "$(…)" stay part of the URL).
+const shellQuote = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
+function fetchCommand(j) {
+  const u = companySite(j) || httpsUrl(j.url);
+  return u ? `uv run ats fetch ${shellQuote(u)}` : "No https link to fetch for this job.";
+}
 function prepareText(j) {
   const path = postingPath(j) || (j.posting ? "jobs/" + j.posting : "");
-  return [`uv run ats fetch ${companySite(j) || j.url}`,
+  return [fetchCommand(j),
     path ? `Saved posting: ${path}` : "No saved posting for this job.",
     tailorRequest(j)].join("\n");
 }

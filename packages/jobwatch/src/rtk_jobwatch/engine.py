@@ -27,7 +27,17 @@ from typing import Any
 from rtk_core.api import DROP, NON_US, Filters, RateLimited, empty_check
 from rtk_core.config import ConfigError
 from rtk_core.plugins import create
-from rtk_core.util import age_minutes, days_between, job_dates, load_json, salary_range, skill_list, write_atomic
+from rtk_core.util import (
+    CorruptFile,
+    age_minutes,
+    days_between,
+    job_dates,
+    load_json,
+    load_state,
+    salary_range,
+    skill_list,
+    write_atomic,
+)
 
 log = logging.getLogger("jobwatch")
 EMPTY_STATE: dict[str, Any] = {"matches": {}, "rejected": {}, "non_us": {}, "runs": []}
@@ -407,8 +417,13 @@ RETRY_MAX_AGE_DAYS = 7  # the longest listing window a source offers: older entr
 
 def load_retry(path):
     """jobs/retry.json: {job id: {"job", "source", "error", "attempts", "first_failed"}}.
-    Missing, unreadable or the wrong shape: an empty list."""
-    data = load_json(path, {})
+    Missing or the wrong shape: an empty list. Unreadable: moved aside (a warning in
+    the log) and an empty list, since losing it only means those pages wait for a listing."""
+    try:
+        data = load_state(path, {})
+    except CorruptFile as e:
+        log.warning(f"{e}; starting an empty retry list")
+        return {}
     jobs = data.get("jobs") if isinstance(data, dict) else None
     if not isinstance(jobs, dict):
         return {}
@@ -544,7 +559,15 @@ def run(ctx, pipe, days, max_pages, no_open=False, forget_after_days=120):
         seen: dict[str, Any] = {"ids": {}, "texts": {}}
         state = json.loads(json.dumps(EMPTY_STATE))
     else:
-        seen = load_json(seen_file, {"ids": {}})
+        try:
+            seen = load_state(seen_file, {"ids": {}})
+            day_state = load_state(day_file, json.loads(json.dumps(EMPTY_STATE)))
+        except CorruptFile as e:
+            # never run on (and then save over) an empty state that hides the broken file
+            held.close()
+            msg = f"{e}. Restore or fix it, then run again (nothing was fetched)."
+            log.error(msg)
+            sys.exit(msg)
         # drops the retired title-based "keys"; "texts" = description fingerprints (reposts)
         seen = {
             "ids": seen.get("ids", seen),
@@ -554,7 +577,7 @@ def run(ctx, pipe, days, max_pages, no_open=False, forget_after_days=120):
         added = backfill_texts(jobs_dir, seen)
         if added:
             log.info(f"recorded {added} saved descriptions, to recognize reposts")
-        state = load_json(day_file, json.loads(json.dumps(EMPTY_STATE)))
+        state = day_state
 
     label = "dry-run" if ctx.dry_run else day
     run_rec = {
@@ -864,7 +887,10 @@ def rebuild(ctx, pipe, day, no_open=False):
     if held is None:
         sys.exit("a jobwatch run is in progress; its page is already live")
     try:
-        state = load_json(day_file, None)
+        try:
+            state = load_state(day_file, None, move_aside=False)  # a rebuild never writes it
+        except CorruptFile as e:
+            sys.exit(f"can't rebuild {day}: {e}")
         if not state or not state.get("runs"):
             sys.exit(f"{ctx.paths.shown(day_file)} has no runs to show")
         url = pipe.publish(day, day, state, None)

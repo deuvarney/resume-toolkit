@@ -110,6 +110,10 @@ def test_settings_override_defaults():
         ("$180,000 - $220,000", (180000, 220000)),
         ("$50-$70 Hourly", (104000, 145600)),
         ("150K Annually", (150000, 150000)),
+        ("2M-5M Annually", (2000000, 5000000)),
+        ("$1.2M", (1200000, 1200000)),
+        ("$5,000 Monthly", (5000, 5000)),  # "M" of a word is not millions
+        ("$5,000 MONTHLY", (5000, 5000)),
         ("", (0, 0)),
         (None, (0, 0)),
     ],
@@ -157,6 +161,10 @@ def test_skill_list_drops_repeats():
         ("2 Hours Ago", 120),
         ("Yesterday", 1440),
         ("3 Days Ago", 4320),
+        ("A Minute Ago", 1),
+        ("a day ago", 1440),
+        ("2 Weeks Ago", 20160),
+        ("1 month ago", 43200),
         ("Reposted", 99999),
         ("", 99999),
     ],
@@ -281,3 +289,22 @@ def test_norm_url(a, b, same):
     """#20: tracking parameters, scheme, "www.", case of the host and a trailing slash don't count."""
     assert (norm_url(a) == norm_url(b)) is same and norm_url(a)
     assert norm_url("") == "" and norm_url(None) == ""
+
+
+# ------------------------------------------------------ unknown settings (#83)
+def test_toolkit_check_warns_about_settings_no_plugin_reads():
+    import copy
+
+    from rtk_core.cli import setting_warnings
+
+    assert setting_warnings(sample_config()) == []  # the sample uses only real settings
+    data = copy.deepcopy(sample_config().data)
+    data["plugins"].setdefault("applied", {})["applied_befor_months"] = 12
+    data["plugins"].setdefault("boards", {})["filters"] = {"days": 3}  # every source may have filters
+    data["plugins"]["nosuchplugin"] = {"x": 1}
+    got = setting_warnings(Config(data, sample_config().path))
+    assert got == [
+        "[plugins.applied] applied_befor_months: not a setting of 'applied', so it does nothing; "
+        "did you mean 'applied_before_months'?",
+        "[plugins.nosuchplugin]: no installed plugin is named 'nosuchplugin', so these settings are unused",
+    ]

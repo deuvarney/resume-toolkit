@@ -84,3 +84,30 @@ def test_find_board_tries_platforms_and_slugs():
     platform, slug, jobs = find_board(http, "Acme Widgets, Inc.")  # legal suffix dropped, then joined/hyphenated
     assert (platform, slug, len(jobs)) == ("lever", "acme-widgets", 1)
     assert any("greenhouse" in u for u in http.urls)
+
+
+def test_posting_dates_come_from_first_publication():
+    gh = {
+        "id": 7,
+        "title": "Engineer",
+        "location": {"name": "Remote"},
+        "first_published": "2026-01-02T10:00:00-05:00",
+        "updated_at": "2026-01-20T10:00:00-05:00",  # an edit, not a new posting
+    }
+    edited_only = {"id": 8, "title": "Designer", "updated_at": "2026-01-21T09:00:00-05:00"}
+    http = Http(
+        {
+            "/boards/acme/jobs": (200, {"jobs": [gh, edited_only]}),
+            "job-board/acme": (
+                200,
+                {"jobs": [{"id": "a1", "title": "E", "publishedAt": "2026-01-03T20:55:28.312+00:00"}]},
+            ),
+            "postings/acme": (
+                200,
+                [{"id": "l1", "text": "E", "createdAt": 1767225600000, "lists": []}, {"id": "l2", "text": "F"}],
+            ),
+        }
+    )
+    assert [j["updated"] for j in gh_jobs(http, "acme")] == ["2026-01-02T10:00:00-05:00", "2026-01-21T09:00:00-05:00"]
+    assert ashby_jobs(http, "acme")[0]["updated"] == "2026-01-03T20:55:28.312+00:00"
+    assert [j["updated"] for j in lever_jobs(http, "acme")] == ["2026-01-01T00:00:00+00:00", ""]

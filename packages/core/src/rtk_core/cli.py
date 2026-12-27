@@ -10,6 +10,7 @@ uv run toolkit changelog          pending changelog entries (changes/*.md); --co
 """
 
 import argparse
+import difflib
 import shutil
 import sys
 from pathlib import Path
@@ -18,7 +19,7 @@ from . import CONFIG_VERSION, PLUGIN_API, SUPPORTED_PLUGIN_APIS, __version__
 from .api import Context
 from .config import PIPELINE_KEYS, Config, ConfigError
 from .paths import Paths
-from .plugins import KINDS, PluginError, create, describe, plugin_class
+from .plugins import KINDS, PluginError, available, create, describe, plugin_class
 from .util import help_formatter
 
 KIND_OF = {"sources": "source", "checks": "check", "scorers": "scorer", "outputs": "output"}
@@ -40,6 +41,38 @@ def cmd_plugins(paths):
                     terms = ""
                 print(f"  {'':<18} terms: {terms or '(not stated)'}")
     return 0
+
+
+# Keys any plugin's section may hold whatever its defaults: a source's own filters.
+COMMON_SETTINGS = {"filters"}
+
+
+def setting_warnings(cfg):
+    """[plugins.<name>] keys that no installed plugin of that name declares in its
+    `defaults` (or in `extra_settings`, for optional keys without a default). A typo
+    there does nothing, silently; these are warnings, not problems."""
+    classes: dict[str, list] = {}
+    for kind, name in available():
+        try:
+            classes.setdefault(name, []).append(plugin_class(kind, name))
+        except PluginError:
+            continue
+    out = []
+    for name, section in sorted((cfg.data.get("plugins") or {}).items()):
+        if not isinstance(section, dict):
+            continue
+        if name not in classes:
+            out.append(f"[plugins.{name}]: no installed plugin is named {name!r}, so these settings are unused")
+            continue
+        known = set(COMMON_SETTINGS)
+        for cls in classes[name]:
+            known |= set(cls.defaults) | set(getattr(cls, "extra_settings", ()))
+        for key in section:
+            if key not in known:
+                close = difflib.get_close_matches(key, sorted(known), n=1)
+                hint = f"; did you mean {close[0]!r}?" if close else ""
+                out.append(f"[plugins.{name}] {key}: not a setting of {name!r}, so it does nothing{hint}")
+    return out
 
 
 def check_config(paths):
@@ -103,6 +136,8 @@ def cmd_check(paths):
         return 1
     cfg = Config.load(paths.config)
     print(f"{paths.shown(paths.config)}: OK (config_version {cfg.data['config_version']})")
+    for w in setting_warnings(cfg):
+        print("  warning: " + w)
     for pname in cfg.profiles:
         prof = cfg.profile(pname)
         mark = " (default)" if pname == cfg.default_profile() else ""

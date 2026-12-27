@@ -27,6 +27,8 @@ def _need(settings, plugin, *keys):
 class Title(Check):
     name = "title"
     description = "Keeps jobs whose title has an area word and a role word and no excluded word"
+    # no defaults (each user sets them); listed so `toolkit check` knows them
+    extra_settings = ("area_words", "role_words", "exclude_words", "exclude_patterns")
 
     def setup(self):
         s = self.settings
@@ -84,6 +86,16 @@ class USLocation(Check):
 class Stack(Check):
     name = "stack"
     description = "Rejects jobs whose required section needs a stack you lack; warns, flags, marks less preferred"
+    extra_settings = (
+        "my_languages",
+        "optional_markers",
+        "required_markers",
+        "dealbreakers",
+        "headings",
+        "reject_on_title",
+        "flags",
+        "less_preferred",
+    )
 
     def setup(self):
         s = self.settings

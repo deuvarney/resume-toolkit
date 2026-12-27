@@ -34,3 +34,45 @@ def test_parse_url_errors():
 def test_slugs_and_strip_html():
     assert slugs("Acme Labs, Inc.") == ["acmelabs", "acme-labs"] or slugs("Acme Labs, Inc.")[0].startswith("acme")
     assert strip_html("<p>Hi</p><ul><li>A</li></ul>") == ["Hi", "• A"]
+
+
+def test_server_errors_are_not_cached(tmp_path, monkeypatch):
+    """A 502 is passing: the next call asks again (and a retry can succeed); a 404 stays cached."""
+    import io
+    import urllib.error
+    import urllib.request
+
+    import rtk_ats
+
+    answers = {"https://example.com/a": [502, 200], "https://example.com/gone": [404, 404]}
+    calls = []
+
+    class Resp:
+        def __init__(self, status):
+            self.status = status
+
+        def read(self):
+            return b"ok"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout=30):
+        calls.append(req.full_url)
+        status = answers[req.full_url].pop(0)
+        if status >= 400:
+            raise urllib.error.HTTPError(req.full_url, status, "err", {}, io.BytesIO(b""))
+        return Resp(status)
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(rtk_ats.time, "sleep", lambda s: None)
+    http = rtk_ats.Http(10, tmp_path / "cache", delay=(1.0, 1.0))
+    assert http.get("https://example.com/a")[0] == 502
+    assert http.get("https://example.com/a") == (200, "ok")  # asked again, not replayed
+    assert http.get("https://example.com/a") == (200, "ok")  # now from the cache
+    assert http.get("https://example.com/gone")[0] == 404
+    assert http.get("https://example.com/gone")[0] == 404
+    assert calls == ["https://example.com/a", "https://example.com/a", "https://example.com/gone"]
