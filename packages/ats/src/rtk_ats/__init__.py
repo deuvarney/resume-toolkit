@@ -11,6 +11,7 @@ run, and caches every response (the caller's cache_dir) so reruns cost nothing. 
 iCIMS, Taleo etc. have no public form feed: open those in your own browser.
 """
 
+import datetime as dt
 import hashlib
 import html
 import json
@@ -68,8 +69,11 @@ class Http:
                 raise Budget(f"HTTP {e.code} from {url.split('/')[2]}: stopping (rate limited)") from None
         finally:
             self.last = time.time()
-        self.cache.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"url": url, "status": status, "text": text}))
+        # Cache successes and "not found" only: a server error (500, 502, 504, ...) is
+        # passing, and replaying it from cache would make every retry fail without a request.
+        if status < 300 or status == 404:
+            self.cache.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps({"url": url, "status": status, "text": text}))
         return status, text
 
 
@@ -94,6 +98,14 @@ GH_TYPES = {
 }
 
 
+def epoch_ms_iso(ms):
+    """Lever's createdAt (milliseconds since 1970, UTC) as an ISO timestamp; "" if missing."""
+    try:
+        return dt.datetime.fromtimestamp(int(ms) / 1000, dt.UTC).isoformat()
+    except (TypeError, ValueError, OverflowError, OSError):
+        return ""
+
+
 def gh_jobs(http, board):
     st, t = http.get(f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs")
     if st != 200:
@@ -103,7 +115,8 @@ def gh_jobs(http, board):
             "id": str(j["id"]),
             "title": j["title"],
             "location": (j.get("location") or {}).get("name", ""),
-            "updated": j.get("updated_at", ""),
+            # first publication, not the last edit (an edited old posting isn't new)
+            "updated": j.get("first_published") or j.get("updated_at", ""),
             "url": j.get("absolute_url", ""),
         }
         for j in json.loads(t).get("jobs", [])
@@ -162,7 +175,7 @@ def gh_job(http, board, jid):
         "lines": strip_html(html.unescape(d.get("content", ""))),
         "questions": qs,
         "html": html.unescape(d.get("content", "")),
-        "updated": d.get("updated_at", ""),
+        "updated": d.get("first_published") or d.get("updated_at", ""),
         # the job's offices, as the job page lists them (#19)
         "locations": [o.get("location") or o.get("name") or "" for o in d.get("offices") or [] if isinstance(o, dict)],
     }
@@ -190,6 +203,7 @@ def ashby_jobs(http, org):
             # the primary place and the others the board lists (#19)
             "locations": [j.get("location", "")]
             + [x.get("location", "") for x in j.get("secondaryLocations") or [] if isinstance(x, dict)],
+            "updated": j.get("publishedAt", ""),
         }
         for j in jobs
     ]
@@ -262,6 +276,7 @@ def lever_jobs(http, co):
             + (j.get("additional") or ""),
             "workplace": j.get("workplaceType", ""),
             "locations": list((j.get("categories") or {}).get("allLocations") or []),  # #19
+            "updated": epoch_ms_iso(j.get("createdAt")),
         }
         for j in d
     ]

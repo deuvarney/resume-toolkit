@@ -12,3 +12,6 @@
   `intro_lines` lines), skipping benefits, pay and legal lines; "healthy" never
   counts, and "security" / "payments" / "insurance" count only next to a company cue
   ("security company", "insurance carriers"). Off by default.
+- **Skills no longer match inside domains or email addresses**: "AI" in
+  "name@company.ai" or a ".io" domain doesn't count as a skill any more, so a few cards
+  lose points they never earned.

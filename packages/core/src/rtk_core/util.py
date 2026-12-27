@@ -17,10 +17,37 @@ def write_atomic(path, text):
 
 
 def load_json(path, default):
+    """A JSON file's value, or `default` when it's missing or unreadable. For state
+    the caller writes back, use load_state() instead: it never hides a broken file."""
     try:
         return json.loads(path.read_text()) if path.exists() else default
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, UnicodeDecodeError):
         return default
+
+
+class CorruptFile(Exception):
+    """A state file that exists but can't be read. `aside` is where it was moved to."""
+
+    def __init__(self, path, error, aside=None):
+        self.path, self.error, self.aside = path, error, aside
+        where = f"; moved it to {aside.name} so nothing overwrites it" if aside else ""
+        super().__init__(f"{path} can't be read ({error}){where}")
+
+
+def load_state(path, default, move_aside=True):
+    """Like load_json, but a file that exists and can't be parsed raises CorruptFile
+    instead of quietly becoming `default` (which the caller would then save over it).
+    With move_aside, the broken file is first renamed to <name>.corrupt-<time>."""
+    if not path.exists():
+        return default
+    try:
+        return json.loads(path.read_text())
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        aside = None
+        if move_aside:
+            aside = path.with_name(f"{path.name}.corrupt-{dt.datetime.now():%Y%m%d-%H%M%S}")
+            os.replace(path, aside)
+        raise CorruptFile(path, e, aside) from None
 
 
 def days_between(a, b):
@@ -248,38 +275,44 @@ def short(line, n=160):
     return line if len(line) <= n else line[: n - 1] + "…"
 
 
+# A number with an optional K (thousands) or M (millions) right after it; "M" followed
+# by a letter is a word ("Monthly"), not millions.
+MONEY = re.compile(r"(\d+(?:\.\d+)?)\s*([Kk]|[Mm](?![A-Za-z]))?")
+MONEY_MULT = {"K": 1000, "M": 1_000_000}
+
+
+def money_numbers(salary):
+    return [float(n) * MONEY_MULT.get(k.upper(), 1) for n, k in MONEY.findall((salary or "").replace(",", ""))]
+
+
+# Above this an annual figure isn't a believable US salary (often another currency,
+# e.g. "2M-5M Annually" in rupees): treated as not listed rather than scored.
+MAX_PLAUSIBLE_SALARY = 1_500_000
+
+
 def salary_range(salary):
-    """(low, high) annual dollars from e.g. '110K-160K Annually' or '$50-$70 Hourly'; (0, 0) if none."""
-    nums = [
-        float(n) * (1000 if k.upper() == "K" else 1)
-        for n, k in re.findall(r"(\d+(?:\.\d+)?)\s*([Kk]?)", (salary or "").replace(",", ""))
-    ]
+    """(low, high) annual dollars from e.g. '110K-160K Annually', '$50-$70 Hourly' or
+    '2M-5M Annually'; (0, 0) if none, or if the top is above MAX_PLAUSIBLE_SALARY."""
+    nums = money_numbers(salary)
     if not nums:
         return 0, 0
     mult = 2080 if re.search(r"hour", salary, re.I) else 1
-    return int(min(nums) * mult), int(max(nums) * mult)
+    low, high = int(min(nums) * mult), int(max(nums) * mult)
+    return (0, 0) if high > MAX_PLAUSIBLE_SALARY else (low, high)
 
 
 def salary_top(salary):
-    """Top of the listed range as annual dollars, or 0 if not listed/parseable."""
-    nums = [
-        float(n) * (1000 if k.upper() == "K" else 1)
-        for n, k in re.findall(r"(\d+(?:\.\d+)?)\s*([Kk]?)", (salary or "").replace(",", ""))
-    ]
-    if not nums:
-        return 0
-    top = max(nums)
-    return top * 2080 if re.search(r"hour", salary, re.I) else top
+    """Top of the listed range as annual dollars, or 0 if not listed/parseable/implausible."""
+    return salary_range(salary)[1]
 
 
 def age_minutes(posted):
     """Minutes since posting from listing text ("2 Hours Ago"); 99999 if unknown."""
     p = (posted or "").lower()
-    m = re.search(r"(\d+)\s*(second|minute|hour|day)", p)
+    m = re.search(r"\b(\d+|an?)\s*(second|minute|hour|day|week|month)s?\b", p)
     if m:
-        return int(m.group(1)) * {"second": 0, "minute": 1, "hour": 60, "day": 1440}[m.group(2)]
-    if re.search(r"\ban hour\b", p):
-        return 60
+        n = 1 if m.group(1) in ("a", "an") else int(m.group(1))
+        return n * {"second": 0, "minute": 1, "hour": 60, "day": 1440, "week": 10080, "month": 43200}[m.group(2)]
     return 1440 if "yesterday" in p else 99999
 
 
