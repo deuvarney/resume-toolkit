@@ -31,7 +31,12 @@ from typing import Any
 from rtk_core.api import Output
 from rtk_core.util import write_atomic
 
-TEMPLATE = Path(__file__).resolve().parent / "viewer.html"
+from .settings_data import settings_data, skills_index
+
+HERE = Path(__file__).resolve().parent
+TEMPLATE = HERE / "viewer.html"
+# written next to index.html on every publish: the preferences page and the script both pages share
+PAGE_FILES = ("preferences.html", "shared.js")
 # A job is filed under its posting day only within this many days before the day it
 # was found (the longest listing window); older or odd dates stay on the found day.
 POSTED_LOOKBACK_DAYS = 7
@@ -265,10 +270,20 @@ class Viewer(Output):
             data_dir / "forms.js",
             f"window.JOBWATCH = window.JOBWATCH || {{}};\nJOBWATCH.forms = {json.dumps(forms, ensure_ascii=False)};\n",
         )
+        skills = skills_index(data_dir / "skills.json", label, views, days)
+        write_atomic(
+            data_dir / "settings.js",
+            "window.JOBWATCH = window.JOBWATCH || {};\n"
+            f"JOBWATCH.settings = {json.dumps(settings_data(self.ctx, skills), ensure_ascii=False)};\n",
+        )
         viewer = out / "index.html"
         template = self.template.read_text()
         if not viewer.exists() or viewer.read_text() != template:
             write_atomic(viewer, template)
+        for name in PAGE_FILES:
+            text, dest = (HERE / name).read_text(), out / name
+            if not dest.exists() or dest.read_text() != text:
+                write_atomic(dest, text)
         return f"{viewer.as_uri()}#{label}"
 
     def posted_index(self, data_dir, label, views, days):

@@ -14,6 +14,17 @@ from .applied import Applied  # noqa: F401
 class Salary(Scorer):
     name = "salary"
     description = "Points for the top of the salary range (neutral when not listed)"
+    settings_schema = {
+        "salary_points": {
+            "type": "int",
+            "min": 0,
+            "max": 100,
+            "label": "Points for a top salary",
+            "help": "Given at the salary cap; less in proportion below it",
+        },
+        "salary_cap": {"type": "int", "min": 1, "label": "Salary that earns all the points"},
+        "no_salary_points": {"type": "int", "min": 0, "max": 100, "label": "Points when no salary is listed"},
+    }
     defaults = {"salary_points": 30, "salary_cap": 300000, "no_salary_points": 12}
 
     def score(self, view, job):
@@ -95,6 +106,27 @@ class Skills(Scorer):
     description = (
         "Points per listed top skill that's one of your skills (from the posting when a job has no skill tags)"
     )
+    settings_schema = {
+        "my_skills": {"type": "list[str]", "label": "Skills you have", "help": "Matched as whole words, any case"},
+        "skill_points_each": {"type": "int", "min": 0, "max": 30, "label": "Points per skill"},
+        "skill_points_max": {"type": "int", "min": 0, "max": 100, "label": "Most stack points a job can get"},
+        "from_description": {"type": "bool", "label": "Find skills in the posting when it has no skill tags"},
+        "common_skills": {
+            "type": "list[str]",
+            "label": "Common skills",
+            "help": "Shown on the card, worth the points below instead (Git, CI/CD, APIs...)",
+        },
+        "common_points_each": {"type": "int", "min": 0, "max": 30, "label": "Points per common skill"},
+        "few_tools_threshold": {
+            "type": "int",
+            "min": 0,
+            "max": 50,
+            "label": "A posting names fewer tools than",
+            "help": "With few_tools_points: a prose posting's neutral stack floor",
+        },
+        "few_tools_points": {"type": "int", "min": 0, "max": 100, "label": "Stack floor for prose postings (0 = off)"},
+        "known_tools": {"type": "list[str]", "advanced": True, "label": "Technologies counted as named tools"},
+    }
     defaults: dict[str, Any] = {
         "my_skills": [],
         "skill_points_each": 6,
@@ -167,6 +199,14 @@ class Skills(Scorer):
 class Level(Scorer):
     name = "level"
     description = "Points for the title's level (first matching pattern wins)"
+    settings_schema = {
+        "level_points": {
+            "type": "list",
+            "advanced": True,
+            "label": "Level patterns and their points",
+            "help": "[pattern, points] pairs; the first that matches the title wins",
+        }
+    }
     defaults = {
         "level_points": [
             [r"(?i)\b(staff|principal|distinguished)\b", 15],
@@ -188,6 +228,14 @@ class Level(Scorer):
 class TitleBonus(Scorer):
     name = "title_bonus"
     description = "Extra points for title patterns (all matches add up)"
+    settings_schema = {
+        "patterns": {
+            "type": "list",
+            "advanced": True,
+            "label": "Title patterns and their points",
+            "help": "[pattern, points] pairs; every match adds up",
+        }
+    }
     defaults: dict[str, Any] = {"patterns": []}
 
     def setup(self):
@@ -206,6 +254,12 @@ class TitleBonus(Scorer):
 class Industry(Scorer):
     name = "industry"
     description = "Extra points when the listing's industry tags match a pattern (or, with no tags, its company intro)"
+    settings_schema = {
+        "pattern": {"type": "regex", "advanced": True, "label": "Industries you prefer (pattern)"},
+        "points": {"type": "int", "min": 0, "max": 50, "label": "Points for a preferred industry"},
+        "from_description": {"type": "bool", "label": "No industry tags: look in the company's intro"},
+        "intro_lines": {"type": "int", "min": 1, "max": 100, "advanced": True},
+    }
     defaults = {
         "pattern": "(?!x)x",
         "points": 5,
@@ -267,6 +321,10 @@ class Industry(Scorer):
 class Remote(Scorer):
     name = "remote"
     description = "Points for fully remote (fewer for remote-or-hybrid)"
+    settings_schema = {
+        "fully_remote_points": {"type": "int", "min": 0, "max": 50, "label": "Points for fully remote"},
+        "other_remote_points": {"type": "int", "min": 0, "max": 50, "label": "Points for remote or hybrid"},
+    }
     defaults = {"fully_remote_points": 10, "other_remote_points": 4}
 
     def score(self, view, job):
@@ -281,6 +339,10 @@ class Remote(Scorer):
 class Freshness(Scorer):
     name = "freshness"
     description = "Points for jobs posted in the last few hours"
+    settings_schema = {
+        "fresh_hours": {"type": "int", "min": 0, "max": 168, "label": "Posted within (hours)"},
+        "fresh_points": {"type": "int", "min": 0, "max": 50, "label": "Points for a fresh posting"},
+    }
     defaults = {"fresh_hours": 6, "fresh_points": 5}
 
     def score(self, view, job):
@@ -293,6 +355,10 @@ class Freshness(Scorer):
 class Warnings(Scorer):
     name = "warnings"
     description = "Points off per warning and per top skill that's a stack you lack"
+    settings_schema = {
+        "penalty_per_warning": {"type": "int", "min": 0, "max": 50, "label": "Points off per warning"},
+        "penalty_per_lacking_skill": {"type": "int", "min": 0, "max": 50, "label": "Points off per skill you lack"},
+    }
     defaults = {"penalty_per_warning": 4, "penalty_per_lacking_skill": 4}
 
     def score(self, view, job):
@@ -310,6 +376,14 @@ class Warnings(Scorer):
 class RequiredSection(Scorer):
     name = "required_section"
     description = "Points off when the posting has no clear required section"
+    settings_schema = {
+        "penalty_no_required_section": {
+            "type": "int",
+            "min": 0,
+            "max": 50,
+            "label": "Points off with no required section",
+        }
+    }
     defaults = {"penalty_no_required_section": 3}
 
     def score(self, view, job):
@@ -326,6 +400,13 @@ TOOLS_LINE = re.compile(r"^\W*[\w&/ .-]{1,30}:\s*(?:[^,|]*[,|]){3}")
 class BackendFocus(Scorer):
     name = "backend_focus"
     description = "A few points off when the job is mainly or only backend engineering"
+    settings_schema = {
+        "backend_only_penalty": {"type": "int", "min": 0, "max": 100, "label": "Points off a backend-only role"},
+        "mainly_backend_penalty": {"type": "int", "min": 0, "max": 100, "label": "Points off a mainly-backend role"},
+        "min_frontend_mentions": {"type": "int", "min": 0, "advanced": True},
+        "mixed_frontend_mentions": {"type": "int", "min": 0, "advanced": True},
+        "min_backend_mentions": {"type": "int", "min": 0, "advanced": True},
+    }
     defaults = {
         # a title like this says backend...
         "backend_title": r"(?i)\b(back[- ]?end|server[- ]side)\b",

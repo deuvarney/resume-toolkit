@@ -74,6 +74,21 @@ description = "Like default, but common skills (Git, CI/CD, APIs...) earn no sta
 [profiles.strict-stack.plugins.skills]
 common_points_each = 0
 
+# The frontend-leaning base profile (the preferences page offers it as a starting
+# point): frontend and full-stack titles get a bonus, backend-only roles lose more
+# points, and common skills count for less than the rest of your stack.
+[profiles.frontend]
+extends = "default"
+description = "Frontend-leaning: frontend and full-stack roles first"
+[profiles.frontend.plugins.title_bonus]
+patterns = [['(?i)(?:front[- ]?end|full[- ]?stack|\bUI\b)(?!.*\bback[- ]?end\b)', 5]]
+[profiles.frontend.plugins.backend_focus]
+backend_only_penalty = 12
+mainly_backend_penalty = 6
+[profiles.frontend.plugins.skills]
+common_skills = ["Git", "Docker", "CI/CD", "REST", "APIs", "SQL"]
+common_points_each = 2
+
 [profiles.plain]
 extends = "default"
 description = "Like default, without company ratings or past applications in the score"

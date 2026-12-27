@@ -96,6 +96,13 @@ return it here without another request.
 `user/toolkit.toml` (category, tag, board list, page counts, pacing). Validate
 them in `setup()` and raise `rtk_core.plugins.PluginError` with a clear message.
 
+Optionally describe them for the preferences page and `toolkit check` with
+`settings_schema = {key: {"type": "int", "min": 1, "label": "...", "help": "..."}}`
+(types and fields in `rtk_core.schema`). Undeclared keys get a type inferred from
+`defaults`; only declared types are enforced by `toolkit check`. A `min_delay` floor
+becomes the minimum of `delay_seconds` on the page automatically; the source still
+enforces its floors itself.
+
 ## Shared filters
 
 Every run hands each source a `rtk_core.api.Filters` (via `use_filters()`, before
