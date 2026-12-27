@@ -1,0 +1,233 @@
+"""Results-page test harness: run the real viewer.html in headless Chrome.
+
+`run_page(days, script, before="", hash="")` writes a sandbox jobs folder (index.html
+plus data/index.js and one data/<day>.js per day, the layout the viewer output
+writes), opens it in headless Chrome with a fresh profile, waits for the first
+render, runs `script` (the body of an async JS function; `T` holds helpers) and
+returns what it returns (JSON). `before` runs before the page's own script, e.g. to
+seed localStorage. The clipboard is stubbed: copied text lands in `T.clipboard`.
+
+    def test_x(run_page, job):
+        got = run_page({"2026-01-02": [job(title="Staff Engineer")]},
+                       "return T.texts('#main .card.job h3');")
+
+Every job is made up (Acme etc.); never use real postings or the user's data here.
+Tests that use it are marked slow and skip when Chrome isn't installed.
+"""
+
+import html
+import json
+import os
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+import pytest
+
+TEMPLATE = Path(__file__).resolve().parents[1] / "src" / "rtk_outputs" / "viewer.html"
+CHROME_PATHS = [
+    os.environ.get("CHROME", ""),
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    shutil.which("google-chrome") or "",
+    shutil.which("chromium") or "",
+    shutil.which("chromium-browser") or "",
+]
+CHROME = next((p for p in CHROME_PATHS if p and Path(p).exists()), None)
+
+HARNESS = r"""
+window.T = {
+  clipboard: [],
+  sleep: ms => new Promise(r => setTimeout(r, ms)),
+  async wait(sel, ms = 4000) {
+    const end = Date.now() + ms;
+    for (;;) {
+      const el = typeof sel === "function" ? sel() : document.querySelector(sel);
+      if (el) return el;
+      if (Date.now() > end) throw new Error("timed out waiting for " + sel);
+      await T.sleep(25);
+    }
+  },
+  $: sel => document.querySelector(sel),
+  $$: sel => [...document.querySelectorAll(sel)],
+  text: sel => { const el = document.querySelector(sel); return el ? el.textContent.trim() : null; },
+  texts: sel => [...document.querySelectorAll(sel)].map(el => el.textContent.trim()),
+  click(sel) { const el = typeof sel === "string" ? document.querySelector(sel) : sel;
+    if (!el) throw new Error("nothing to click: " + sel); el.click(); },
+  // keydown from the page body (the page listens on document)
+  key(k, opts = {}) { (document.activeElement || document.body).dispatchEvent(
+    new KeyboardEvent("keydown", {key: k, bubbles: true, cancelable: true, ...opts})); },
+  type(sel, value) { const el = document.querySelector(sel); el.value = value;
+    el.dispatchEvent(new Event("input", {bubbles: true})); el.dispatchEvent(new Event("change", {bubbles: true})); },
+  cards: () => [...document.querySelectorAll("#main .card.job")].filter(el => el.offsetParent !== null),
+  ids: () => T.cards().map(el => el.dataset.id),
+  ls: key => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } },
+};
+try {
+  Object.defineProperty(navigator, "clipboard", {configurable: true,
+    value: {writeText: async t => { T.clipboard.push(t); }, readText: async () => T.clipboard.at(-1) || ""}});
+} catch (e) { /* keep the page's fallback */ }
+"""
+
+
+def job(**over):
+    """A made-up job card, as the viewer receives it (one entry of a day's `jobs`)."""
+    jid = over.get("id", "acme-1")
+    base = {
+        "id": jid,
+        "title": "Senior Software Engineer",
+        "company": "Acme Corp",
+        "url": f"https://example.com/jobs/{jid}",
+        "location": "United States",
+        "workplace": "Remote",
+        "level": "Senior",
+        "salary": "",
+        "posted": "2 Days Ago",
+        "source": "boards",
+        "industries": [],
+        "hq": "",
+        "employees": None,
+        "status": "match",
+        "is_new": False,
+        "salary_low": 0,
+        "salary_high": 0,
+        "age_minutes": 2880,
+        "skills": ["React", "TypeScript"],
+        "lacking_skills": [],
+        "my_skills": ["React", "TypeScript"],
+        "flags": [],
+        "has_required_section": True,
+        "warnings": [],
+        "less_preferred": [],
+        "posting": f"postings/{jid}.md",
+        "applied": None,
+        "repost_of": None,
+        "lacking_stacks": [],
+        "labor_cert": None,
+        "skills_from": "description",
+        "signals": {"ratings": [], "layoffs": None},
+        "research": [],
+        "score": 60,
+        "score_why": ["+12 salary not listed (neutral)", "+12 your stack in the posting: React, TypeScript"],
+    }
+    base.update(over)
+    return base
+
+
+def day_data(day, jobs, runs=None, live=None):
+    return {
+        "day": day,
+        "jobs": jobs,
+        "runs": runs
+        if runs is not None
+        else [
+            {
+                "at": "09:00",
+                "days": 1,
+                "pages": 1,
+                "listed": len(jobs),
+                "seconds": 5,
+                "new": len(jobs),
+                "seen_before": 0,
+                "status": "done",
+            }
+        ],
+        "errors": [],
+        "live": live,
+    }
+
+
+def write_site(root, days, before="", script="return null;", hash_=""):
+    """The jobs folder layout the viewer output writes, plus the test script."""
+    data = root / "data"
+    data.mkdir(parents=True, exist_ok=True)
+    for day, value in days.items():
+        d = value if isinstance(value, dict) else day_data(day, value)
+        (data / f"{day}.js").write_text(
+            f"window.JOBWATCH = window.JOBWATCH || {{}};\nJOBWATCH[{json.dumps(day)}] = {json.dumps(d)};\n"
+        )
+    (data / "index.js").write_text(
+        f"window.JOBWATCH = window.JOBWATCH || {{}};\nJOBWATCH.days = {json.dumps(sorted(days))};\n"
+    )
+    (root / "postings").mkdir(exist_ok=True)
+    test_js = (
+        HARNESS
+        + "\n"
+        + before
+        + "\naddEventListener('load', async () => {\n  let out;\n  try {\n"
+        + "    await T.wait('#main .card, #main .empty, #main p');\n"
+        + "    out = {ok: true, value: await (async () => {\n"
+        + script
+        + "\n    })()};\n  } catch (e) { out = {ok: false, error: String(e && e.stack || e)}; }\n"
+        + "  const pre = document.createElement('pre'); pre.id = '__result';\n"
+        + "  pre.textContent = JSON.stringify(out === undefined ? null : out); document.body.append(pre);\n});\n"
+    )
+    (root / "test.js").write_text(test_js)
+    page = TEMPLATE.read_text().replace("<head>", '<head>\n<script src="test.js"></script>', 1)
+    (root / "index.html").write_text(page)
+    return (root / "index.html").as_uri() + (f"#{hash_}" if hash_ else "")
+
+
+def chrome_dom(url, profile, timeout=60):
+    """The page's DOM after the test script ran. Headless Chrome can linger after
+    dumping it, so watch the output file and stop Chrome once the result is there."""
+    out = Path(str(profile) + ".html")
+    cmd = [
+        CHROME,
+        "--headless=new",
+        "--disable-gpu",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--allow-file-access-from-files",
+        f"--user-data-dir={profile}",
+        "--virtual-time-budget=15000",
+        "--dump-dom",
+        url,
+    ]
+    with out.open("w") as fh:
+        p = subprocess.Popen(cmd, stdout=fh, stderr=subprocess.DEVNULL)
+        start = time.time()
+        try:
+            while time.time() - start < timeout:
+                text = out.read_text(errors="replace")
+                if '<pre id="__result">' in text and "</html>" in text:
+                    break
+                if p.poll() is not None:
+                    break
+                time.sleep(0.2)
+        finally:
+            p.kill()
+            p.wait()
+    return out.read_text(errors="replace")
+
+
+def result_of(dom):
+    start = dom.find('<pre id="__result">')
+    if start < 0:
+        raise AssertionError("the page never finished the test script:\n" + dom[-2000:])
+    raw = dom[start + len('<pre id="__result">') : dom.index("</pre>", start)]
+    out = json.loads(html.unescape(raw))
+    if not out or not out.get("ok"):
+        raise AssertionError("test script failed in the page: " + (out or {}).get("error", "no result"))
+    return out["value"]
+
+
+@pytest.fixture
+def run_page(tmp_path):
+    if not CHROME:
+        pytest.skip("Chrome not installed")
+    n = 0
+
+    def run(days, script, before="", hash=""):
+        nonlocal n
+        n += 1
+        root = tmp_path / f"site{n}" / "jobs"
+        url = write_site(root, days, before=before, script=script, hash_=hash)
+        return result_of(chrome_dom(url, tmp_path / f"profile{n}"))
+
+    return run
+
+
+@pytest.fixture(name="job")
+def job_fixture():
+    return job
