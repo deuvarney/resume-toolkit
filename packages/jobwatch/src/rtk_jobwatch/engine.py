@@ -127,6 +127,7 @@ class Pipeline:
         v["source"] = j.get("source") or self.default_source
         v["industries"] = j.get("industries", [])
         v["hq"], v["employees"] = j.get("hq", ""), j.get("employees")
+        v["apply_url"] = j.get("apply_url", "")  # the company's application page, when the source gives one
         v.update(
             status=status,
             is_new=is_new,

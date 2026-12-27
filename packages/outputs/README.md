@@ -9,9 +9,12 @@ Job watcher outputs:
   (interested / skip / applied) with a "Marked, all days" view, an "applications to log" queue that copies
   every applied job's `applications.csv` row at once, a Companies dialog (ratings,
   layoff notices, research links, a rating request to copy), its own tooltips, a
-  copy button for a tailoring request, keyboard shortcuts, a day
-  picker, and live progress during a run. Filters are kept in the URL hash and in
-  localStorage; marks in localStorage only (export/import in the dialog). The page
+  copy button for a tailoring request, "Prepare application" (copies the
+  `uv run ats fetch` command, the saved posting path and a tailoring request;
+  fetches nothing), private notes on a card, snoozing a company for a while,
+  keyboard shortcuts (`?` lists them), a day picker, and live progress during a
+  run. Filters are kept in the URL hash and in localStorage; marks, notes and
+  snoozes in localStorage only (export/import in the Filters dialog). The page
   reads local data files only. Its template is `viewer.html` in this package; to use your own, set
   `[plugins.viewer] template`.
 - `report` is the day's results as Markdown (`user/jobs/<day>.md`).

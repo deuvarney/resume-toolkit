@@ -372,3 +372,11 @@ def test_wrapper_help_and_bad_args():
     assert r.returncode == 0 and "--profile" in r.stdout and "--rebuild" in r.stdout
     r = subprocess.run([str(root / "scripts" / "jobwatch.sh"), "--bogus"], capture_output=True, text=True, timeout=60)
     assert r.returncode == 2 and "unrecognized arguments: --bogus" in r.stderr
+
+
+def test_card_carries_the_company_application_link(ctx):
+    jobs = [dict(fake_jobs()[0], apply_url="https://careers.example.com/apply/1"), fake_jobs()[1]]
+    run(ctx, pipeline(ctx, FakeSource(ctx, jobs)), 1, 5, no_open=True)
+    views = {v["id"]: v for v in page_data(ctx, ctx.today.isoformat())["jobs"]}
+    assert views["1000"]["apply_url"] == "https://careers.example.com/apply/1"
+    assert views["1001"]["apply_url"] == ""
