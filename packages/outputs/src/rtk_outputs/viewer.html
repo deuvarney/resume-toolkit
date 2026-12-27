@@ -255,6 +255,9 @@ button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-
 .apps-controls{margin:0 0 10px}.apps-controls .spacer{flex:1}
 .apps-table select,.apps-table input{font:inherit;max-width:100%}.apps-table tr.pending td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
 .apps-table .followup{font-size:12px}.sortbtn{color:inherit;font-weight:600}
+.apps-table .followcell{white-space:nowrap}.apps-table .followcell input{width:auto}.apps-table .followcell .chip{margin-left:4px}
+.apps-table .stages{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.apps-table .stagechip{font-size:12px;cursor:pointer}
+.apps-table tr.stage-form td{background:color-mix(in srgb,var(--accent) 4%,transparent)}.apps-table .stage-note{min-width:14em}
 .hidden,.folded{display:none!important}
 @media (max-width:560px){
   .wrap{padding-top:16px}
@@ -1728,6 +1731,7 @@ const DEFAULT_PATHS = {applications: "reference/applications.csv", rating: "refe
   layoff: "reference/layoffs/manual.csv"};
 const relPath = kind => (LOGDATA() && LOGDATA().files && LOGDATA().files[kind]) || DEFAULT_PATHS[kind];
 const LOG_COLS = FILES.applications.header.split(",");
+const OPT_COLS = ["follow_up", "stages"];  // optional log columns (Applied page: follow-ups, interview stages)
 const fsSupported = () => typeof window.showOpenFilePicker === "function" || typeof window.showDirectoryPicker === "function";
 const CONN = {home: null, applications: null, rating: null, layoff: null};  // file / folder handles
 const STATE = {};    // kind -> {s: "ok" | "missing" | "prompt" | "header" | "error" | "none", via, msg}
@@ -1798,8 +1802,11 @@ const records = text => csvRecords(text).filter(r => !r.blank);
 function headerProblem(kind, text) {
   const recs = records(text);
   if (!recs.length) return null;  // empty: the header is added with the first row
-  const got = recs[0].fields.map(x => x.trim()).join(","), want = FILES[kind].header;
+  const cols = recs[0].fields.map(x => x.trim()), got = cols.join(","), want = FILES[kind].header;
   if (got === want) return null;
+  // the log may also carry the optional columns, after the standard ones
+  if (kind === "applications" && cols.slice(0, LOG_COLS.length).join(",") === want &&
+      cols.slice(LOG_COLS.length).every((c, i, a) => OPT_COLS.includes(c) && a.indexOf(c) === i)) return null;
   return `has the header “${got}”, not “${want}”` +
     (kind === "applications" ? ". Run uv run applications --write to tidy it, then connect it again." : ".");
 }
@@ -2016,7 +2023,7 @@ async function writeWaiting() {
       }
       if (k === "applications") {
         for (const p of pend("appedit")) {
-          undos.push(await changeFile(k, replaceRow(p.key, LOG_COLS.map(c => p.row[c] ?? ""))));
+          undos.push(await changeFile(k, replaceRowObj(p.key, p.row)));
           p.saved = true; marked.push(p); rows++;
         }
       }
@@ -2085,7 +2092,9 @@ async function onApplied(j, undoMark) {
 }
 
 // Application updates made on the Applied page in copy mode, waiting in To save.
-const editLine = p => csvLine(LOG_COLS.map(c => p.row[c] ?? ""));
+// Copy mode: the standard columns, plus the optional ones a waiting update sets.
+const editCols = () => [...LOG_COLS, ...OPT_COLS.filter(c => pend("appedit").some(p => (p.row[c] || "") !== ""))];
+const editLine = p => csvLine(editCols().map(c => p.row[c] ?? ""));
 function appEditSection() {
   const edits = pend("appedit");
   if (!edits.length) return null;
@@ -2104,14 +2113,16 @@ function appEditSection() {
 function appEditRequest() {
   const edits = pend("appedit");
   if (!edits.length) return "";
-  return `\n${FILES.applications.path} — replace the row with the same company, role and applied date by these:\n` +
+  const extra = editCols().slice(LOG_COLS.length);
+  return `\n${FILES.applications.path} — replace the row with the same company, role and applied date by these` +
+    (extra.length ? ` (columns ${editCols().join(",")}; add ${extra.join(", ")} to the header if it's missing)` : "") + ":\n" +
     edits.map(editLine).join("\n") + "\n";
 }
 
 // ---- applied page: every application in the log, with its status
 const DEFAULT_STATUSES = ["Pending", "Recruiter contact", "Interview request", "Interviewing", "Offer", "Rejected", "Withdrawn"];
 const INTERVIEW_STATUSES = ["Interviewing", "Interview request"];
-let APF = {q: "", status: "all", age: "any", follow: false, sort: "applied", dir: -1, ...lsGet("jobwatch.appsview", {})};
+let APF = {q: "", status: "all", age: "any", follow: false, due: false, sort: "applied", dir: -1, ...lsGet("jobwatch.appsview", {})};
 let APP_EDIT = null;
 function daysSince(d) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d || "")) return null;
@@ -2149,6 +2160,7 @@ function passesApp(r) {
   if (term && ![r.company, r.role, r.status].join(" ").toLowerCase().includes(term)) return false;
   if (APF.status !== "all" && (r.status || "").toLowerCase() !== APF.status.toLowerCase()) return false;
   if (APF.follow && !followUp(r)) return false;
+  if (APF.due && !fuDue(r)) return false;
   const age = daysSince(r.applied);
   if (APF.age !== "any") {
     const n = Number(APF.age.replace("older", ""));
@@ -2169,13 +2181,14 @@ function cmpApp(a, b) {
 const saveAPF = () => lsSet("jobwatch.appsview", {...APF});
 
 // Change one application (status, role, salary, link); `updated` becomes today.
-async function updateApp(r, changes) {
+// touch: false keeps `updated` as it is (a follow-up date isn't a status change).
+async function updateApp(r, changes, {touch = true} = {}) {
   const row = {}, key = r._key || r;
-  for (const c of LOG_COLS) row[c] = (c in changes ? changes[c] : r[c]) ?? "";
-  row.updated = today();
+  for (const c of [...LOG_COLS, ...OPT_COLS]) row[c] = (c in changes ? changes[c] : r[c]) ?? "";
+  if (touch && !("updated" in changes)) row.updated = today();
   if (LOG.from === "file") {
     try {
-      const undo = await changeFile("applications", replaceRow(key, LOG_COLS.map(c => row[c])));
+      const undo = await changeFile("applications", replaceRowObj(key, row));
       await loadLog(); renderApps();
       toast(`Updated ${r.company} in ${relPath("applications")}`, async () => {
         try { await undo(); } catch (e) { toast(e.message); return; }
@@ -2211,6 +2224,10 @@ function appsShell() {
         ["365", "in the last year"], ["older365", "over a year ago"]], APF.age, v => { APF.age = v; }),
       h("label", {}, h("input", {type: "checkbox", id: "apps-follow", checked: APF.follow,
         onchange: e => { APF.follow = e.target.checked; saveAPF(); renderApps(); }}), " Needs follow-up"),
+      h("label", {}, h("input", {type: "checkbox", id: "apps-due", checked: APF.due,
+        onchange: e => { APF.due = e.target.checked; saveAPF(); renderApps(); }}), " Follow-up due"),
+      h("button", {class: "btn", type: "button", id: "apps-ics", tip: "Download a calendar file (.ics) with a reminder for every follow-up due",
+        onclick: () => downloadIcs(shownLogRows().filter(fuDue))}, "📅 Due to calendar"),
       h("span", {class: "spacer"}),
       h("button", {class: "btn", type: "button", id: "apps-files", onclick: openFiles}, "Files…")),
     h("div", {id: "apps-table"}));
@@ -2231,13 +2248,15 @@ function renderApps() {
       [...counts].sort((a, b) => b[1] - a[1]).map(([s, n]) => h("button", {class: "chip linkchip", type: "button", "aria-pressed": String(APF.status === s),
         onclick: () => { APF.status = APF.status === s ? "all" : s; saveAPF(); renderApps(); }}, `${s} ${n}`)),
       stale ? h("button", {class: "chip warnchip", type: "button", "aria-pressed": String(APF.follow),
-        onclick: () => { APF.follow = !APF.follow; saveAPF(); renderApps(); }}, `${stale} need a follow-up`) : null),
+        onclick: () => { APF.follow = !APF.follow; saveAPF(); renderApps(); }}, `${stale} need a follow-up`) : null,
+      dueChip(all)),
     h("p", {class: "hint"}, "Counts come from your log, and statuses weren't always kept up to date, so read them as a rough picture, not outcomes."));
   $("apps-status-wrap").replaceChildren(h("label", {}, "Status ", h("select", {id: "apps-status",
     onchange: e => { APF.status = e.target.value; saveAPF(); renderApps(); }},
     h("option", {value: "all", selected: APF.status === "all"}, "all"),
     statuses.map(s => h("option", {value: s, selected: APF.status === s}, s)))));
   if ($("apps-follow")) $("apps-follow").checked = APF.follow;
+  if ($("apps-due")) $("apps-due").checked = APF.due;
   const th = (key, label) => h("th", {"aria-sort": APF.sort === key ? (APF.dir > 0 ? "ascending" : "descending") : "none"},
     h("button", {class: "linkbtn sortbtn", type: "button", "data-sort": key, onclick: () => {
       if (APF.sort === key) APF.dir = -APF.dir; else { APF.sort = key; APF.dir = ["applied", "updated"].includes(key) ? -1 : 1; }
@@ -2254,7 +2273,7 @@ function renderApps() {
       const inp = (k, label) => h("input", {class: "app-edit", "data-field": k, value: r[k] || "", "aria-label": label});
       return h("tr", {class: "app-row editing", "data-key": keyText(r)},
         h("td", {}, r.company), h("td", {class: "wrap"}, inp("role", "Role")), h("td", {}, r.applied || "–"), h("td", {}, r.updated || "–"),
-        h("td", {}, status), h("td", {}, inp("salary", "Salary")), h("td", {class: "wrap"}, inp("url", "Link")),
+        h("td", {}, status), followUpCell(r), h("td", {}, inp("salary", "Salary")), h("td", {class: "wrap"}, inp("url", "Link")),
         h("td", {class: "links"},
           h("button", {class: "linkbtn", type: "button", onclick: e => {
             const tr = e.target.closest("tr"), ch = {};
@@ -2268,16 +2287,19 @@ function renderApps() {
       h("td", {class: "wrap"}, httpsUrl(r.url) ? h("a", {href: r.url, target: "_blank", rel: "noopener"}, r.role || "(no role)") : r.role || "(no role)"),
       h("td", {}, r.applied || "–"), h("td", {}, r.updated || "–"),
       h("td", {}, status, fu ? h("div", {class: "t-muted followup"}, fu) : null,
-        r._pending ? h("div", {class: "t-muted"}, "waiting in To save") : null),
+        r._pending ? h("div", {class: "t-muted"}, "waiting in To save") : null, stageLine(r, keyText(r))),
+      followUpCell(r),
       h("td", {class: "num"}, r.salary || "–"),
       h("td", {class: "links"}, day ? h("a", {href: "#" + day, tip: "The card, on the day it was found"}, "Card") : null),
       h("td", {class: "links"}, h("button", {class: "linkbtn", type: "button", "aria-label": `Edit ${r.company}, ${r.role}`,
-        onclick: () => { APP_EDIT = keyText(r); renderApps(); }}, "Edit")));
+        onclick: () => { APP_EDIT = keyText(r); renderApps(); }}, "Edit"), " · ",
+        h("button", {class: "linkbtn addstage", type: "button", "aria-label": `Add an interview stage for ${r.company}, ${r.role}`,
+          onclick: () => { STAGE_EDIT = {key: keyText(r), i: -1}; renderApps(); }}, "+ Stage")));
   };
   $("apps-table").replaceChildren(rows.length ? h("table", {class: "dtable apps-table"},
     h("thead", {}, h("tr", {}, th("company", "Company"), th("role", "Role"), th("applied", "Applied"), th("updated", "Updated"),
-      th("status", "Status"), th("salary", "Salary"), h("th", {}, "Card"), h("th", {}, ""))),
-    h("tbody", {}, rows.map(rowEl)))
+      th("status", "Status"), th("follow_up", "Follow up"), th("salary", "Salary"), h("th", {}, "Card"), h("th", {}, ""))),
+    h("tbody", {}, rows.map(r => [rowEl(r), stageFormRow(r, keyText(r), 9)])))
     : h("p", {class: "empty"}, all.length ? "No applications match these filters." : appsSourceLine()));
 }
 async function showApps() {
@@ -2296,6 +2318,175 @@ function appsMenuOption(sel) {
   }
   const n = LOG.rows.length || (LOGDATA() ? LOGDATA().rows.length : 0);
   opt.textContent = `📋 Applications${n ? ` (${n})` : ""}`;
+}
+
+// ---- follow-ups: a date to follow up on per application, a Due filter, calendar reminders
+// Kept in the log's optional `follow_up` column (YYYY-MM-DD). A log without the column
+// gains it (in the header, once) when the first date is set; other rows stay as they were.
+const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
+function fuAddDays(iso, n) {
+  const [y, m, d] = iso.split("-").map(Number), t = new Date(y, m - 1, d + n);
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+}
+function appRules() {
+  return {stale_pending_days: 30, stale_pending_statuses: ["Pending"], stale_interview_days: 28,
+    ...((LOGDATA() && LOGDATA().rules) || {})};
+}
+// A date to suggest, from the follow-up rules ([plugins.applied]): the day the row goes
+// stale, counted from its last update (today if that's already past). None for other statuses.
+function suggestFollowUp(r) {
+  const R = appRules(), base = r.updated || r.applied;
+  if (!ISO_RE.test(base || "")) return null;
+  const days = R.stale_pending_statuses.includes(r.status) ? R.stale_pending_days
+    : INTERVIEW_STATUSES.includes(r.status) ? R.stale_interview_days : null;
+  if (days == null) return null;
+  const s = fuAddDays(base, days), t = today();
+  return s < t ? t : s;
+}
+const fuDue = r => ISO_RE.test(r.follow_up || "") && r.follow_up <= today();
+function dueChip(all) {
+  const n = all.filter(fuDue).length;
+  return n ? h("button", {class: "chip warnchip duecount", type: "button", "aria-pressed": String(APF.due),
+    onclick: () => { APF.due = !APF.due; saveAPF(); renderApps(); }}, n === 1 ? "1 follow-up due" : `${n} follow-ups due`) : null;
+}
+function followUpCell(r) {
+  const v = ISO_RE.test(r.follow_up || "") ? r.follow_up : "", sug = v ? null : suggestFollowUp(r);
+  const set = val => updateApp(r, {follow_up: val}, {touch: false});
+  return h("td", {class: "followcell"},
+    h("input", {type: "date", class: "app-follow", value: v, "aria-label": `Follow up on (${r.company}, ${r.role})`,
+      onchange: e => set(e.target.value)}),
+    v ? [fuDue(r) ? h("span", {class: "chip warnchip duechip"}, v < today() ? "overdue" : "due today") : null,
+      h("button", {class: "linkbtn icsone", type: "button", "aria-label": `Calendar reminder for ${r.company}`,
+        tip: "Download a calendar reminder (.ics)", onclick: () => downloadIcs([r])}, "📅"),
+      h("button", {class: "linkbtn fuclear", type: "button", "aria-label": `Clear the follow-up date for ${r.company}`,
+        onclick: () => set("")}, "✕")]
+      : sug ? h("button", {class: "linkbtn fusuggest", type: "button", "data-date": sug,
+        tip: "Suggested from your follow-up rules ([plugins.applied])", onclick: () => set(sug)}, `Set ${sug}`) : null);
+}
+
+// Calendar file (RFC 5545): one all-day event per follow-up, CRLF lines folded at 75 octets.
+const icsEscape = s => String(s ?? "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+function icsFold(line) {
+  const enc = new TextEncoder(), parts = [];
+  let cur = "", n = 0;
+  for (const ch of line) {
+    const b = enc.encode(ch).length;
+    if (n + b > (parts.length ? 74 : 75)) { parts.push(cur); cur = ""; n = 0; }
+    cur += ch; n += b;
+  }
+  parts.push(cur);
+  return parts.join("\r\n ");
+}
+function fuHash(s) {  // FNV-1a: the same application keeps the same event UID across downloads
+  let x = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 0x01000193) >>> 0; }
+  return x.toString(16).padStart(8, "0");
+}
+function icsText(rows, now = new Date()) {
+  const stamp = now.toISOString().replace(/\.\d{3}/, "").replace(/[-:]/g, "");
+  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//resume-toolkit//Applied page//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
+  for (const r of rows) {
+    if (!ISO_RE.test(r.follow_up || "")) continue;
+    const desc = [`Applied ${r.applied || "(no date)"}`, r.status ? `Status: ${r.status}` : "", httpsUrl(r.url) || ""].filter(Boolean).join("\n");
+    L.push("BEGIN:VEVENT",
+      `UID:${fuHash([r.company, r.role, r.applied, r.url].join("|"))}-follow-up@resume-toolkit`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${r.follow_up.replace(/-/g, "")}`,
+      `DTEND;VALUE=DATE:${fuAddDays(r.follow_up, 1).replace(/-/g, "")}`,
+      `SUMMARY:${icsEscape(`Follow up: ${r.role || "application"} at ${r.company}`)}`,
+      `DESCRIPTION:${icsEscape(desc)}`,
+      ...(httpsUrl(r.url) ? [`URL:${r.url}`] : []),
+      "TRANSP:TRANSPARENT", "END:VEVENT");
+  }
+  L.push("END:VCALENDAR");
+  return L.map(icsFold).join("\r\n") + "\r\n";
+}
+function downloadIcs(rows) {
+  const dated = rows.filter(r => ISO_RE.test(r.follow_up || ""));
+  if (!dated.length) { toast("No follow-up dates to add"); return; }
+  const slug = s => (s || "application").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const a = h("a", {href: URL.createObjectURL(new Blob([icsText(dated)], {type: "text/calendar;charset=utf-8"})),
+    download: dated.length === 1 ? `follow-up-${slug(dated[0].company)}.ics` : `follow-ups-${today()}.ics`});
+  document.body.append(a); a.click(); a.remove();
+  toast(dated.length === 1 ? "Calendar reminder downloaded: open it to add it" : `${dated.length} calendar reminders downloaded: open the file to add them`);
+}
+
+// Replace one application's row, writing every column the file has (and adding an
+// optional column to the header when this row is the first to use it). The rest of
+// the file stays byte for byte as it was.
+const replaceRowObj = (orig, row) => text => {
+  const recs = records(text);
+  if (!recs.length) throw new Error(`${relPath("applications")} is empty`);
+  const header = recs[0].fields.map(x => x.trim());
+  const add = OPT_COLS.filter(c => (row[c] || "") !== "" && !header.includes(c));
+  const r = recs.slice(1).find(x => sameRow(rowObj(header, x.fields), orig));
+  if (!r) throw new Error(`That row isn't in ${relPath("applications")} any more (the file changed). Reload and try again.`);
+  const fields = [...header, ...add].map((c, i) => (c in row ? row[c] : r.fields[i]) ?? "");
+  let out = text.slice(0, r.start) + csvLine(fields) + text.slice(r.end);
+  if (add.length) out = out.slice(0, recs[0].end) + "," + add.join(",") + out.slice(recs[0].end);
+  return out;
+};
+
+// ---- interview stages: screen, technical, onsite, offer, other, each with a date and a short note
+// Kept in the log's optional `stages` column: "screen:2026-01-05; technical:2026-01-12:take-home".
+// Adding a stage that's the latest (on or after the last update) moves the status along
+// (screen, technical, onsite: Interviewing; offer: Offer; other: no change) and sets `updated`.
+const STAGES = ["screen", "technical", "onsite", "offer", "other"];
+const STAGE_LABEL = {screen: "Screen", technical: "Technical", onsite: "Onsite", offer: "Offer", other: "Other"};
+const STAGE_STATUS = {screen: "Interviewing", technical: "Interviewing", onsite: "Interviewing", offer: "Offer"};
+let STAGE_EDIT = null;  // {key, i}: the stage form open under that row (i = -1: a new stage)
+function parseStages(s) {
+  return String(s || "").split(";").map(x => x.trim()).filter(Boolean).map(x => {
+    const m = x.match(/^([a-z]+):(\d{4}-\d{2}-\d{2})(?::(.*))?$/i);
+    return m ? {stage: m[1].toLowerCase(), date: m[2], note: (m[3] || "").trim()} : {raw: x};  // kept as written
+  });
+}
+const cleanNote = s => String(s || "").replace(/[;\r\n]+/g, ",").replace(/\s+/g, " ").trim().slice(0, 80);
+function formatStages(list) {
+  const ok = list.filter(x => x.raw == null).sort((a, b) => a.date.localeCompare(b.date));
+  return [...ok, ...list.filter(x => x.raw != null)]
+    .map(x => x.raw != null ? x.raw : `${x.stage}:${x.date}${cleanNote(x.note) ? ":" + cleanNote(x.note) : ""}`).join("; ");
+}
+const spelled = (status, rows) => statusList(rows).find(s => s.toLowerCase() === status.toLowerCase()) || status;
+function saveStages(r, list, moved) {
+  const ch = {stages: formatStages(list)};
+  const latest = list.filter(x => x.raw == null).sort((a, b) => a.date.localeCompare(b.date)).at(-1);
+  if (moved && latest && latest.date >= (r.updated || r.applied || "")) {
+    if (STAGE_STATUS[latest.stage]) ch.status = spelled(STAGE_STATUS[latest.stage], LOG.rows);
+    ch.updated = latest.date;
+  }
+  STAGE_EDIT = null;
+  updateApp(r, ch, {touch: false});
+}
+function stageLine(r, key) {
+  const list = parseStages(r.stages);
+  if (!list.length) return null;
+  return h("div", {class: "stages", "aria-label": `Interview stages, ${r.company}`},
+    list.map((x, i) => x.raw != null ? h("span", {class: "chip warnchip", tip: "Not in the stage:YYYY-MM-DD form, kept as written"}, x.raw)
+      : h("button", {class: "chip stagechip", type: "button", "data-stage": x.stage, tip: x.note ? `${STAGE_LABEL[x.stage] || x.stage}: ${x.note}` : "Edit this stage",
+        onclick: () => { STAGE_EDIT = {key, i}; renderApps(); }}, `${STAGE_LABEL[x.stage] || x.stage} · ${x.date}`)));
+}
+function stageFormRow(r, key, span) {
+  if (!STAGE_EDIT || STAGE_EDIT.key !== key) return null;
+  const list = parseStages(r.stages), i = STAGE_EDIT.i, cur = i >= 0 ? list[i] : {stage: "screen", date: today(), note: ""};
+  const stage = h("select", {class: "stage-name", "aria-label": "Stage"},
+    STAGES.map(s => h("option", {value: s, selected: s === cur.stage}, STAGE_LABEL[s])));
+  const date = h("input", {type: "date", class: "stage-date", value: cur.date, "aria-label": "Stage date"});
+  const note = h("input", {type: "text", class: "stage-note", value: cur.note || "", maxLength: 80, placeholder: "Short note (optional)", "aria-label": "Stage note"});
+  const save = () => {
+    if (!ISO_RE.test(date.value)) { toast("Pick the stage's date"); return; }
+    const x = {stage: stage.value, date: date.value, note: cleanNote(note.value)};
+    const next = list.slice();
+    if (i >= 0) next[i] = x; else next.push(x);
+    saveStages(r, next, true);
+  };
+  return h("tr", {class: "stage-form"}, h("td", {colSpan: span},
+    h("div", {class: "fgrid"}, h("strong", {}, i >= 0 ? `Edit stage (${r.company})` : `New stage (${r.company})`),
+      stage, date, note,
+      h("button", {class: "btn primary stage-save", type: "button", onclick: save}, "Save stage"),
+      i >= 0 ? h("button", {class: "btn stage-remove", type: "button",
+        onclick: () => saveStages(r, list.filter((_, k) => k !== i), false)}, "Remove") : null,
+      h("button", {class: "linkbtn", type: "button", onclick: () => { STAGE_EDIT = null; renderApps(); }}, "Cancel"))));
 }
 
 // ---- companies: ratings and layoff notices for the companies in view

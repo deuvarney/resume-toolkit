@@ -10,6 +10,12 @@ status and filling blank cells from the others.
 
 Rows that look garbled (letters and digits interleaved, as from a bad paste) are
 reported, never changed: only you know what they should say.
+
+Two optional columns, added by the results page's Applied page when you first set
+one (never added here): `follow_up` (YYYY-MM-DD, other date formats are fixed like
+`applied`) and `stages`, interview stages as `screen:2026-01-05; technical:2026-01-12:note`
+(stage names: screen, technical, onsite, offer, other). Bad stage names or dates are
+reported, never changed.
 """
 
 import datetime as dt
@@ -21,6 +27,9 @@ from .applied import company_norm, row_url
 
 COLUMNS = ["company", "role", "salary", "applied", "updated", "status", "url"]
 DATE_COLUMNS = ("applied", "updated")
+OPTIONAL_COLUMNS = ("follow_up", "stages")  # the results page adds them; kept when present, never added
+STAGES = ("screen", "technical", "onsite", "offer", "other")
+STAGE_RX = re.compile(r"^([A-Za-z]+):([^:]*)(?::(.*))?$")
 DATE_FORMATS = [
     "%Y-%m-%d",
     "%m/%d/%Y",
@@ -66,6 +75,24 @@ def looks_garbled(text):
     return len(re.findall(r"(?=[A-Za-z][\d$][A-Za-z])", text or "")) >= 3
 
 
+def stage_problems(text):
+    """What's wrong with a `stages` cell ("screen:2026-01-05; technical:2026-01-12:note")."""
+    out = []
+    for entry in (x.strip() for x in (text or "").split(";")):
+        if not entry:
+            continue
+        m = STAGE_RX.match(entry)
+        if not m:
+            out.append(f"{entry!r} isn't stage:YYYY-MM-DD")
+            continue
+        name, date = m.group(1).lower(), m.group(2).strip()
+        if name not in STAGES:
+            out.append(f"{entry!r}: unknown stage {m.group(1)!r} (use {', '.join(STAGES)})")
+        if not re.fullmatch(r"\d{4}-\d\d-\d\d", date) or iso_date(date) is None:
+            out.append(f"{entry!r}: {date!r} isn't a YYYY-MM-DD date")
+    return out
+
+
 def role_key(role):
     return " ".join(re.findall(r"[a-z0-9]+", (role or "").lower()))
 
@@ -101,7 +128,7 @@ def tidy(rows, columns, merge=False):
             if v != row[c]:
                 out.fixes.append(f"{_label(i, row)}: extra spaces in `{c}`")
                 row[c] = v
-        for c in DATE_COLUMNS:
+        for c in DATE_COLUMNS + (("follow_up",) if "follow_up" in cols else ()):
             if row[c] and not re.fullmatch(r"\d{4}-\d\d-\d\d", row[c]):
                 d = iso_date(row[c])
                 if d:
@@ -109,6 +136,8 @@ def tidy(rows, columns, merge=False):
                     row[c] = d
                 else:
                     out.warnings.append(f"{_label(i, row)}: `{c}` {row[c]!r} isn't a date")
+        if "stages" in cols and row["stages"]:
+            out.warnings.extend(f"{_label(i, row)}: `stages` {x}" for x in stage_problems(row["stages"]))
         if looks_garbled(row["role"]) or looks_garbled(row["company"]):
             out.warnings.append(f"{_label(i, row)}: looks garbled (letters and digits interleaved); left as is")
         work.append((i, row))

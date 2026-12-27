@@ -270,3 +270,200 @@ def test_applied_page_copy_mode_follow_up_and_waiting_edit(run_page, job):
     assert got["pending"] == 1
     assert "replace the row" in got["request"] and "Acme Corp,Engineer,,2025-01-02," in got["request"]
     assert ",Interviewing,https://example.com/1" in got["request"]
+
+
+# ---------------------------------------------------- follow-ups (#68), interview stages (#69)
+ACME = 'Acme Corp,"Engineer, Platform",$150K,2025-12-01,,Pending,https://example.com/1'
+OPEN_APPS = """
+await connectFolder();
+await T.wait(() => isConnected("applications"));
+location.hash = "applications";
+await T.wait("#apps-table tr.app-row");
+const rowOf = name => T.$$("#apps-table tr.app-row").find(tr => tr.textContent.includes(name));
+const setVal = (el, v) => { el.value = v; el.dispatchEvent(new Event("change", {bubbles: true})); };
+const file = () => FAKE.files["reference/applications.csv"];
+// writes can be slow (browser storage for the backups), and the first change of the day
+// also writes a backup copy: wait for the file's text to change, not for a write count
+const changed = async before => { await T.wait(() => file() !== before, 15000); return file(); };
+"""
+NO_API = "window.showOpenFilePicker = undefined; window.showDirectoryPicker = undefined;"
+
+
+def test_optional_columns_in_the_header(run_page, job):
+    got = run_page(
+        {DAY: [job(id="a")]},
+        f"""
+        const H = "{HEADER}";
+        return [H + ",follow_up,stages\\n", H + ",stages\\n", H + ",notes\\n", H + ",stages,stages\\n"]
+          .map(t => headerProblem("applications", t));
+        """,
+    )
+    assert got[0] is None and got[1] is None
+    assert "has the header" in got[2] and "has the header" in got[3]
+
+
+def test_follow_up_date_adds_the_column_once_and_keeps_updated(run_page, job):
+    log = f"{HEADER}\n{ACME}\n{GLOBEX}\n"
+    got = run_page(
+        {DAY: [job(id="a")]},
+        OPEN_APPS
+        + """
+        let before = file();
+        setVal(rowOf("Acme").querySelector("input.app-follow"), "2027-02-01");
+        const one = await changed(before);
+        await T.wait(() => rowOf("Acme").querySelector("button.fuclear"), 15000);
+        setVal(rowOf("Globex").querySelector("input.app-follow"), "2027-03-01");
+        const two = await changed(one);
+        await T.wait(() => rowOf("Globex").querySelector("button.fuclear"), 15000);
+        T.click(rowOf("Acme").querySelector("button.fuclear"));
+        return {one, two, three: await changed(two)};
+        """,
+        before=fake_fs({"toolkit.toml": "", "reference/applications.csv": log}),
+    )
+    assert got["one"] == f"{HEADER},follow_up\n{ACME},2027-02-01\n{GLOBEX}\n"  # `updated` untouched
+    assert got["two"] == f"{HEADER},follow_up\n{ACME},2027-02-01\n{GLOBEX},2027-03-01\n"  # header once
+    assert got["three"] == f"{HEADER},follow_up\n{ACME},\n{GLOBEX},2027-03-01\n"
+
+
+def test_due_filter_count_suggestion_and_calendar_download(run_page, job):
+    rows = [
+        {
+            **row("Acme Corp", "Engineer", "2025-12-01", "Pending", "https://example.com/1", n=1),
+            "follow_up": "2026-01-02",
+        },
+        {**row("Globex", "Staff Engineer", "2025-11-20", "Interviewing", n=2), "follow_up": "2099-01-01"},
+        row("Initech", "Frontend Engineer", "2025-01-02", "Pending", n=3),
+    ]
+    got = run_page(
+        {DAY: [job(id="a")]},
+        TODAY_JS
+        + """
+        await T.wait("#apps-table tr.app-row");
+        const rowOf = name => T.$$("#apps-table tr.app-row").find(tr => tr.textContent.includes(name));
+        const out = {summary: T.text("#apps-summary"), chip: rowOf("Acme").querySelector(".duechip").textContent,
+                     globexChip: !!rowOf("Globex").querySelector(".duechip"),
+                     suggest: rowOf("Initech").querySelector("button.fusuggest").dataset.date, td};
+        T.click("#apps-due");
+        await T.wait(() => T.$$("#apps-table tr.app-row").length === 1);
+        out.due = T.texts("#apps-table tr.app-row td:first-child");
+        T.click("#apps-ics");
+        await T.wait(() => T.dl.length === 2);
+        out.file = T.dl[1];
+        out.ics = await T.dl[0].text();
+        return out;
+        """,
+        before=snapshot(rows)
+        + NO_API
+        + "T.dl = []; URL.createObjectURL = b => { T.dl.push(b); return 'about:blank'; };"
+        + "HTMLAnchorElement.prototype.click = function () { T.dl.push(this.download); };",
+        hash="applications",
+    )
+    assert "1 follow-up due" in got["summary"]
+    assert got["chip"] == "overdue" and not got["globexChip"]
+    assert got["suggest"] == got["td"]  # Pending since 2025: stale already, so today
+    assert got["due"] == ["Acme Corp"]
+    assert got["file"] == "follow-up-acme-corp.ics"  # one reminder: named after its company
+    ics = got["ics"]
+    assert ics.count("BEGIN:VEVENT") == 1 and "DTSTART;VALUE=DATE:20260102\r\n" in ics
+    assert "SUMMARY:Follow up: Engineer at Acme Corp\r\n" in ics
+
+
+def test_ics_text_escapes_folds_and_keeps_uids(run_page, job):
+    got = run_page(
+        {DAY: [job(id="a")]},
+        """
+        const now = new Date(Date.UTC(2026, 0, 5, 9, 30, 0));
+        const r = {company: "Acme, Inc.", role: "Engineer; Platform", applied: "2025-12-01", status: "Pending",
+                   url: "https://example.com/" + "x".repeat(120), follow_up: "2026-01-20"};
+        const a = icsText([r, {company: "Globex", role: "Engineer", follow_up: ""}], now);
+        const b = icsText([r], new Date(Date.UTC(2026, 0, 6)));
+        return {a, uidA: a.match(/UID:[^\\r]+/)[0], uidB: b.match(/UID:[^\\r]+/)[0]};
+        """,
+    )
+    a = got["a"]
+    assert a.startswith("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n") and a.endswith("END:VCALENDAR\r\n")
+    lines = a.split("\r\n")
+    assert "\n" not in a.replace("\r\n", "")  # CRLF only
+    assert all(len(x.encode()) <= 75 for x in lines)  # folded at 75 octets
+    assert any(x.startswith(" ") for x in lines)  # the long URL line was folded
+    flat = a.replace("\r\n ", "")
+    assert a.count("BEGIN:VEVENT") == 1  # the row without a date is skipped
+    assert "SUMMARY:Follow up: Engineer\\; Platform at Acme\\, Inc.\r\n" in flat
+    assert "DTSTART;VALUE=DATE:20260120\r\nDTEND;VALUE=DATE:20260121\r\n" in flat
+    assert "DTSTAMP:20260105T093000Z\r\n" in flat
+    assert "DESCRIPTION:Applied 2025-12-01\\nStatus: Pending\\nhttps://example.com/" in flat
+    assert got["uidA"] == got["uidB"]  # the same application, the same event
+
+
+def test_stages_add_edit_remove_and_move_the_status(run_page, job):
+    rejected = "Globex,Staff Engineer,,2025-11-20,2026-01-20,Rejected,https://example.com/globex"
+    log = f"{HEADER}\n{ACME}\n{rejected}\n"
+    got = run_page(
+        {DAY: [job(id="a")]},
+        OPEN_APPS
+        + """
+        const chip = (name, stage) => rowOf(name) && rowOf(name).querySelector(`.stagechip[data-stage="${stage}"]`);
+        const addStage = async (name, stage, date, note) => {
+          const before = file();
+          T.click(rowOf(name).querySelector("button.addstage"));
+          await T.wait("tr.stage-form");
+          T.$("tr.stage-form select.stage-name").value = stage;
+          T.$("tr.stage-form input.stage-date").value = date;
+          T.$("tr.stage-form input.stage-note").value = note;
+          T.click("tr.stage-form .stage-save");
+          const after = await changed(before);
+          await T.wait(() => chip(name, stage), 15000);
+          return after;
+        };
+        const one = await addStage("Acme", "technical", "2026-01-12", "pair; take-home");
+        const two = await addStage("Acme", "screen", "2026-01-05", "");
+        const three = await addStage("Globex", "onsite", "2026-01-10", "");
+        T.click(chip("Acme", "screen"));
+        await T.wait("tr.stage-form");
+        T.$("tr.stage-form input.stage-note").value = "recruiter";
+        T.click("tr.stage-form .stage-save");
+        const four = await changed(three);
+        await T.wait(() => chip("Acme", "technical") && !T.$("tr.stage-form"), 15000);
+        T.click(chip("Acme", "technical"));
+        await T.wait("tr.stage-form .stage-remove");
+        T.click("tr.stage-form .stage-remove");
+        const five = await changed(four);
+        await T.wait(() => !chip("Acme", "technical"), 15000);
+        return {one, two, three, five, chips: T.texts("#apps-table .stagechip")};
+        """,
+        before=fake_fs({"toolkit.toml": "", "reference/applications.csv": log}),
+    )
+    acme = 'Acme Corp,"Engineer, Platform",$150K,2025-12-01'
+    assert got["one"] == (
+        f'{HEADER},stages\n{acme},2026-01-12,Interviewing,https://example.com/1,"technical:2026-01-12:pair, take-home"\n'
+        f"{rejected}\n"
+    )
+    two = f'{acme},2026-01-12,Interviewing,https://example.com/1,"screen:2026-01-05; technical:2026-01-12:pair, take-home"'
+    assert two in got["two"]
+    # an earlier stage than the last update: the Rejected status stays
+    assert got["three"].endswith(f"{rejected},onsite:2026-01-10\n")
+    # removing a stage leaves status and updated as they were
+    assert f"{acme},2026-01-12,Interviewing,https://example.com/1,screen:2026-01-05:recruiter\n" in got["five"]
+    assert got["five"].count("stages") == 1
+    assert got["chips"] == ["Screen · 2026-01-05", "Onsite · 2026-01-10"]
+
+
+def test_stage_in_copy_mode_queues_the_row_with_its_columns(run_page, job):
+    rows = [row("Acme Corp", "Engineer", "2025-12-01", "Pending", "https://example.com/1", n=1)]
+    got = run_page(
+        {DAY: [job(id="a")]},
+        TODAY_JS
+        + """
+        await T.wait("#apps-table tr.app-row");
+        T.click("#apps-table tr.app-row button.addstage");
+        await T.wait("tr.stage-form");
+        T.click("tr.stage-form .stage-save");
+        await T.wait(() => T.text("#logcount") === "1");
+        return {request: saveRequest(), td};
+        """,
+        before=snapshot(rows) + NO_API,
+        hash="applications",
+    )
+    td = got["td"]
+    assert "columns company,role,salary,applied,updated,status,url,stages; add stages to the header" in got["request"]
+    assert f"Acme Corp,Engineer,,2025-12-01,{td},Interviewing,https://example.com/1,screen:{td}" in got["request"]
