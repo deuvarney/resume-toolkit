@@ -147,7 +147,7 @@ def test_compare_two_jobs_side_by_side(run_page, job):
     assert r["Your stack in it"]["cells"][1] == "none of yours named"
     assert r["Workplace"] == {"diff": False, "cells": ["Remote", "Remote"]}
     assert r["Level"]["cells"] == ["Senior", "not given"]
-    assert r["Posted"]["cells"] == ["2 Days Ago", "not given"]
+    assert r["Posted"]["cells"] == ["1 Hours Ago", "not given"]  # the harness job()'s posted text
     assert r["Company rating"]["cells"][0].startswith("4.2 overall") and r["Company rating"]["cells"][1] == "not given"
     assert r["Applied before"]["cells"] == ["Jan 2025 · Engineer · Rejected", "No"]
     assert r["Found"]["cells"] == [DAY, DAY] and not r["Found"]["diff"]
@@ -237,4 +237,4 @@ def test_live_alerts_off_by_default_and_never_on_reload(run_page, job):
         before=seed("jobwatch.alerts", {"on": True, "min": 70})
         + 'Object.defineProperty(window, "Notification", {value: undefined, configurable: true});',
     )
-    assert reload == {"alerted": [], "title": f"Job matches · {DAY}", "checked": True}
+    assert reload == {"alerted": [], "title": f"Job matches · {DAY} · by posting date", "checked": True}

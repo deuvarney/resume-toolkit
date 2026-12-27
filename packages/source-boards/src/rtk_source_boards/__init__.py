@@ -19,7 +19,7 @@ import datetime as dt
 from rtk_ats import LISTERS, get_job, lever_job
 from rtk_core.api import Page, RateLimited, Source
 from rtk_core.plugins import PluginError
-from rtk_core.util import posted_text
+from rtk_core.util import local_iso, posted_text
 from rtk_source_kit import Budget, Http, description_lines, workplace
 from rtk_source_kit import is_us as kit_is_us
 
@@ -98,9 +98,10 @@ class Boards(Source):
                     self._lever_html[jid] = j["_html"]  # the listing has the whole posting
                 updated = j.get("updated", "")
                 try:
-                    posted = posted_text(dt.datetime.fromisoformat(updated)) if updated else ""
+                    when = dt.datetime.fromisoformat(updated) if updated else None
                 except ValueError:
-                    posted = ""
+                    when = None
+                posted = posted_text(when) if when else ""
                 loc = j.get("location") or ""
                 jobs.append(
                     {
@@ -114,6 +115,8 @@ class Boards(Source):
                         "level": "",
                         "salary": "",
                         "posted": posted,
+                        # the board's own timestamp (last update for some boards), local time
+                        "posted_at": local_iso(when) if when else "",
                         "top_skills": "",
                         "industries": [],
                         "is_us": is_us(loc),

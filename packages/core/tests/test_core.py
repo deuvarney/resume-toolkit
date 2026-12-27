@@ -7,7 +7,17 @@ from rtk_core.api import Check, Scorer
 from rtk_core.config import Config, ConfigError
 from rtk_core.plugins import PluginError, create, plugin_class, register, unregister
 from rtk_core.testing import sample_config, sandbox
-from rtk_core.util import age_minutes, posted_text, salary_range, salary_top, skill_list, skill_name
+from rtk_core.util import (
+    age_minutes,
+    job_dates,
+    local_iso,
+    posted_at_from,
+    posted_text,
+    salary_range,
+    salary_top,
+    skill_list,
+    skill_name,
+)
 
 
 # --------------------------------------------------------------------- config
@@ -197,3 +207,33 @@ def test_local_plugin_folder_without_pyproject(tmp_path, monkeypatch):
     finally:
         monkeypatch.delenv(plugins.LOCAL_ENV)
         plugins.reset()
+
+
+def test_local_iso():
+    import datetime as dt
+
+    assert local_iso(dt.date(2026, 1, 5)) == "2026-01-05T00:00:00"
+    assert local_iso(dt.datetime(2026, 1, 5, 9, 30, 15, 999)) == "2026-01-05T09:30:15"
+    aware = dt.datetime(2026, 1, 5, 12, 0, tzinfo=dt.UTC)
+    assert local_iso(aware) == aware.astimezone().replace(tzinfo=None).isoformat(timespec="seconds")
+
+
+def test_posted_at_from_listing_text():
+    assert posted_at_from("3 Hours Ago", "2026-01-05T09:00:00") == "2026-01-05T06:00:00"
+    assert posted_at_from("Yesterday", "2026-01-05T09:00:00") == "2026-01-04T09:00:00"
+    assert posted_at_from("", "2026-01-05T09:00:00") == ""  # no age in the text
+    assert posted_at_from("2 Days Ago", "") == ""  # found time unknown
+    assert posted_at_from("2 Days Ago", "garbage") == ""
+
+
+def test_job_dates_backfill():
+    runs = [{"n": 1, "at": "08:00"}, {"n": 2, "at": "14:15", "started_at": "2026-01-05T14:15:02"}]
+    assert job_dates({"run": 1, "posted": "1 Hours Ago"}, "2026-01-05", runs) == (
+        "2026-01-05T07:00:00",
+        "2026-01-05T08:00:00",
+    )
+    assert job_dates({"run": 2}, "2026-01-05", runs) == ("", "2026-01-05T14:15:02")
+    assert job_dates({"run": 9}, "2026-01-05", runs) == ("", "2026-01-05T00:00:00")  # run record missing
+    saved = {"posted_at": "2026-01-01T00:00:00", "found_at": "2026-01-02T03:04:05", "posted": "2 Hours Ago"}
+    assert job_dates(saved, "2026-01-05", runs) == ("2026-01-01T00:00:00", "2026-01-02T03:04:05")  # kept as saved
+    assert job_dates({"run": 1}, "dry-run", runs) == ("", "")

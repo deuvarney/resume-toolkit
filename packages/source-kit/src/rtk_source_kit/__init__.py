@@ -24,7 +24,7 @@ from typing import Any
 from rtk_ats import Budget, Http
 from rtk_core.api import Job, RateLimited, Source
 from rtk_core.plugins import PluginError
-from rtk_core.util import posted_text
+from rtk_core.util import local_iso, posted_text
 from rtk_eligibility.rules import CODES, STATES
 
 __all__ = [
@@ -206,6 +206,7 @@ class FeedSource(Source):
             "level": level,
             "salary": salary,
             "posted": posted_text(when) if when else "",
+            "posted_at": local_iso(when) if when else "",
             "top_skills": ", ".join(t for t in tags if t),
             "industries": [],
             "is_us": is_us(location or ""),

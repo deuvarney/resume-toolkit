@@ -298,6 +298,44 @@ def posted_text(when, now=None):
     return f"{mins // 1440} Days Ago"
 
 
+def local_iso(when):
+    """A datetime/date -> local wall-clock ISO text "YYYY-MM-DDTHH:MM:SS" (no zone), the
+    form `posted_at` / `found_at` are stored in. Dates count as local midnight."""
+    if isinstance(when, dt.date) and not isinstance(when, dt.datetime):
+        return dt.datetime(when.year, when.month, when.day).isoformat(timespec="seconds")
+    if when.tzinfo is not None:
+        when = when.astimezone().replace(tzinfo=None)
+    return when.isoformat(timespec="seconds")
+
+
+def posted_at_from(posted, found_at):
+    """`posted_at` from listing text ("2 Hours Ago") read when the job was found:
+    found time minus that age. "" when the text gives no age or found_at is unknown."""
+    mins = age_minutes(posted)
+    if mins >= 99999 or not found_at:
+        return ""
+    try:
+        found = dt.datetime.fromisoformat(found_at)
+    except ValueError:
+        return ""
+    return local_iso(found - dt.timedelta(minutes=mins))
+
+
+def job_dates(j, day="", runs=()):
+    """(posted_at, found_at) for a saved job, filling in what older day files lack:
+    found_at from its run's start (or the run's HH:MM on `day`), posted_at from the
+    listing text it had when found. Either can be "" when nothing says."""
+    found = j.get("found_at") or ""
+    if not found and day:
+        at = next((r.get("started_at") or r.get("at") for r in runs if r.get("n") == j.get("run")), None)
+        if at and "T" in at:
+            found = at
+        elif re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+            found = f"{day}T{at}:00" if at and re.fullmatch(r"\d{2}:\d{2}", at) else f"{day}T00:00:00"
+    posted = j.get("posted_at") or posted_at_from(j.get("posted"), found)
+    return posted, found
+
+
 def help_formatter():
     """rich-argparse's colored help if installed, plain argparse's otherwise."""
     try:

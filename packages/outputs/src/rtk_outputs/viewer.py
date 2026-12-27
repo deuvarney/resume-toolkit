@@ -10,10 +10,17 @@ every few seconds. Only local files change; nothing is requested from any site.
 It also writes data/applications.js: the application log's rows as they are now
 (a read-only snapshot for the page's Applied view when the log isn't connected),
 the paths of your CSV files, and the follow-up rules of [plugins.applied].
+
+Every card carries `posted_at` and `found_at` (local "YYYY-MM-DDTHH:MM:SS"). The page
+can group days by posting date: `data/dates.json` (mirrored as `JOBWATCH.posted` in
+`data/index.js`) records which posting days each found day holds, for the Day menu.
 """
 
 import csv
+import datetime as dt
 import json
+import re
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +28,23 @@ from rtk_core.api import Output
 from rtk_core.util import write_atomic
 
 TEMPLATE = Path(__file__).resolve().parent / "viewer.html"
+# A job is filed under its posting day only within this many days before the day it
+# was found (the longest listing window); older or odd dates stay on the found day.
+POSTED_LOOKBACK_DAYS = 7
+DAY_RX = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def post_day(view, found_day):
+    """The day a card is filed under when grouping by posting date (the page does the same)."""
+    pa = (view.get("posted_at") or "")[:10]
+    if not DAY_RX.fullmatch(pa) or not DAY_RX.fullmatch(found_day):
+        return found_day
+    found = dt.date.fromisoformat(found_day)
+    posted = dt.date.fromisoformat(pa)
+    if posted > found or (found - posted).days > POSTED_LOOKBACK_DAYS:
+        return found_day
+    return pa
+
 
 # What the page needs from [plugins.applied] and [plugins.company_signals] (their defaults)
 APPLIED = {
@@ -111,8 +135,11 @@ class Viewer(Output):
             f"JOBWATCH[{json.dumps(label)}] = {json.dumps(data, ensure_ascii=False)};\n",
         )
         days = sorted(p.stem for p in data_dir.glob("????-??-??.js"))
+        posted = self.posted_index(data_dir, label, views, days)
         write_atomic(
-            data_dir / "index.js", f"window.JOBWATCH = window.JOBWATCH || {{}};\nJOBWATCH.days = {json.dumps(days)};\n"
+            data_dir / "index.js",
+            f"window.JOBWATCH = window.JOBWATCH || {{}};\nJOBWATCH.days = {json.dumps(days)};\n"
+            f"JOBWATCH.posted = {json.dumps(posted, sort_keys=True)};\n",
         )
         log = application_log(self.ctx)
         write_atomic(
@@ -125,3 +152,19 @@ class Viewer(Output):
         if not viewer.exists() or viewer.read_text() != template:
             write_atomic(viewer, template)
         return f"{viewer.as_uri()}#{label}"
+
+    def posted_index(self, data_dir, label, views, days):
+        """{found day: {posting day: cards}} for the Day menu's "group by posting date",
+        kept in data/dates.json (days published before it existed are simply absent;
+        `--rebuild DAY` adds one)."""
+        path = data_dir / "dates.json"
+        try:
+            index = json.loads(path.read_text()) if path.exists() else {}
+        except ValueError:
+            index = {}
+        if DAY_RX.fullmatch(label):
+            counts = Counter(post_day(v, label) for v in views if v.get("status") in ("match", "less"))
+            index[label] = dict(sorted(counts.items()))
+        index = {d: v for d, v in index.items() if d in days}
+        write_atomic(path, json.dumps(index, indent=1, sort_keys=True) + "\n")
+        return index
