@@ -72,8 +72,15 @@ Job watcher outputs:
   `scripts/jobwatch.sh` command for one run, and previews how the stack points of the
   latest day's cards would move. The viewer writes `data/settings.js` (each plugin's
   settings schema, your settings as written, profiles, the templates,
-  `data/skills.json`'s skill counts), `preferences.html` and `shared.js` (the
-  file-access code both pages use) at every publish.
+  `data/skills.json`'s skill counts), `preferences.html`, `shared.js` (the
+  file-access code both pages use) and `shared.css` (their shared look: tokens, buttons,
+  badges, tooltips, dialogs) at every publish.
+- The results page has tabs Jobs · Applications · Files · Preferences. Its date
+  calendar picks a day, a range (`#from..to`) or several days (`#a,b,c`), with a dot
+  on each date that has data. The Files page (`#files`) lists every file the pages
+  read or write (the application log, ratings, layoffs, page data, `toolkit.toml`) with
+  its connection, last read and written times, header check and backups (Download,
+  Restore after a confirmation and a backup of the current text).
 - `report` is the day's results as Markdown (`user/jobs/<day>.md`).
 
 <!-- generated: uv run toolkit readmes (edit above this line, not below) -->

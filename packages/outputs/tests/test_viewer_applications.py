@@ -226,7 +226,8 @@ def test_applied_page_changes_a_status_in_the_connected_file(run_page, job):
         sel.value = "Rejected"; sel.dispatchEvent(new Event("change", {bubbles: true}));
         await T.wait(() => FAKE.writes > 0);
         return {text: FAKE.files["reference/applications.csv"], source: T.text("#window"), td,
-                menu: T.$$("#day option").map(o => o.textContent)};
+                menu: T.$$("#day option").map(o => o.textContent), tab: T.text("#tab-apps"),
+                current: T.$("#tab-apps").getAttribute("aria-current")};
         """,
         before=fake_fs({"toolkit.toml": "", "reference/applications.csv": log}),
     )
@@ -235,7 +236,9 @@ def test_applied_page_changes_a_status_in_the_connected_file(run_page, job):
         f'{HEADER}\nAcme Corp,"Engineer, Platform",$150K,2025-12-01,{td},Rejected,https://example.com/1\n{GLOBEX}\n'
     )
     assert got["source"].startswith("Live from reference/applications.csv")
-    assert "📋 Applications (2)" in got["menu"]
+    # Applications is a page tab now, not an entry in the Day menu
+    assert got["tab"] == "Applications (2)" and got["current"] == "page"
+    assert not any("Applications" in m for m in got["menu"])
 
 
 def test_applied_page_copy_mode_follow_up_and_waiting_edit(run_page, job):

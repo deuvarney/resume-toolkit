@@ -28,7 +28,7 @@ import pytest
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "rtk_outputs"
 TEMPLATE = SRC / "viewer.html"
-PAGE_FILES = ("shared.js", "preferences.html")
+PAGE_FILES = ("shared.js", "shared.css", "preferences.html")
 CHROME_PATHS = [
     os.environ.get("CHROME", ""),
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -179,7 +179,7 @@ def write_site(root, days, before="", script="return null;", hash_="", page="ind
     return (root / page).as_uri() + (f"#{hash_}" if hash_ else "")
 
 
-def chrome_dom(url, profile, timeout=60):
+def chrome_dom(url, profile, timeout=60, window=None):
     """The page's DOM after the test script ran. Headless Chrome can linger after
     dumping it, so watch the output file and stop Chrome once the result is there."""
     out = Path(str(profile) + ".html")
@@ -193,6 +193,7 @@ def chrome_dom(url, profile, timeout=60):
         "--allow-file-access-from-files",
         f"--user-data-dir={profile}",
         "--virtual-time-budget=15000",
+        *([f"--window-size={window[0]},{window[1]}"] if window else []),
         "--dump-dom",
         url,
     ]
@@ -232,12 +233,12 @@ def run_page(tmp_path):
         pytest.skip("Chrome not installed")
     n = 0
 
-    def run(days, script, before="", hash="", page="index.html", files=None, ready=None):
+    def run(days, script, before="", hash="", page="index.html", files=None, ready=None, window=None):
         nonlocal n
         n += 1
         root = tmp_path / f"site{n}" / "jobs"
         url = write_site(root, days, before=before, script=script, hash_=hash, page=page, files=files, ready=ready)
-        return result_of(chrome_dom(url, tmp_path / f"profile{n}"))
+        return result_of(chrome_dom(url, tmp_path / f"profile{n}", window=window))
 
     return run
 

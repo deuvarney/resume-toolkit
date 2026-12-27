@@ -200,7 +200,7 @@ def test_nothing_connected_changes_nothing_and_a_chosen_file_works(run_page, job
         const before = {writes: FAKE.writes, status: T.text("#pdsec .pdstatus")};
         await pdConnectFile();
         await T.wait(() => FAKE.written.includes("elsewhere/my-marks.json"));
-        $("filesdlg").close(); openFiles();
+        renderFiles();  // the Files page (it replaced the dialog)
         return {before, marks: Object.keys(JSON.parse(FAKE.files["elsewhere/my-marks.json"])["jobwatch.marks"]),
                 status: T.text("#pdsec .pdstatus")};
         """,
