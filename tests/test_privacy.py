@@ -2,10 +2,11 @@
 
 The identifying strings are read at test time from the user's PRIVATE files
 (CLAUDE.local.md, user/reference/applicant-profile.toml, user/toolkit.toml),
-so this test file itself contains nothing personal. On a machine without those
-files (a fresh clone) it skips.
+so this test file itself contains nothing personal. In a git worktree they're read
+from the main checkout. On a machine without those files (a fresh clone) it skips.
 """
 
+import os
 import re
 import shutil
 import subprocess
@@ -15,9 +16,35 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-LOCAL = ROOT / "CLAUDE.local.md"
-PROFILE = ROOT / "user" / "reference" / "applicant-profile.toml"
-CONFIG = ROOT / "user" / "toolkit.toml"
+# git commands here never take git's GIT_* variables: inside the pre-commit hook they
+# point at the repository being committed to and would redirect commands run elsewhere.
+GIT_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def private_root(root=ROOT):
+    """Where the private files are: this checkout, or, in a `git worktree` (which has
+    no git-ignored files), the main checkout it belongs to."""
+    if (root / "CLAUDE.local.md").exists():
+        return root
+    try:
+        common = subprocess.run(
+            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=True,
+            env=GIT_ENV,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return root
+    main = Path(common).parent
+    return main if (main / "CLAUDE.local.md").exists() else root
+
+
+PRIVATE = private_root()
+LOCAL = PRIVATE / "CLAUDE.local.md"
+PROFILE = PRIVATE / "user" / "reference" / "applicant-profile.toml"
+CONFIG = PRIVATE / "user" / "toolkit.toml"
 
 
 def identifying_strings():
@@ -84,3 +111,29 @@ def test_no_personal_details_in_tracked_files():
             for m in pattern.finditer(line):
                 hits.append(f"{f.relative_to(ROOT)}:{n}: …{line[max(0, m.start() - 30) : m.end() + 30]}…")
     assert not hits, "personal details in files git would track:\n" + "\n".join(hits[:40])
+
+
+@pytest.mark.skipif(not shutil.which("git"), reason="needs git")
+def test_private_files_are_found_from_a_worktree(tmp_path, monkeypatch):
+    def git(*args, cwd):
+        subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, env=GIT_ENV)
+
+    main = tmp_path / "main"
+    main.mkdir()
+    git("init", "-q", "-b", "main", cwd=main)
+    (main / "README.md").write_text("x\n")
+    git("add", "README.md", cwd=main)
+    git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "init", cwd=main)
+    git("worktree", "add", "-q", "-b", "side", str(tmp_path / "side"), cwd=main)
+    side = tmp_path / "side"
+    # as inside a pre-commit hook: GIT_DIR points at another repository (a decoy here)
+    decoy = tmp_path / "decoy"
+    decoy.mkdir()
+    git("init", "-q", cwd=decoy)
+    monkeypatch.setenv("GIT_DIR", str(decoy / ".git"))
+    monkeypatch.setenv("GIT_INDEX_FILE", str(decoy / ".git" / "index"))
+    assert private_root(side) == side  # no private files anywhere: stays put (and the guard skips)
+    (main / "CLAUDE.local.md").write_text("private\n")
+    assert private_root(side).resolve() == main.resolve()
+    assert private_root(main) == main
+    assert not (decoy / ".git" / "refs" / "heads" / "side").exists()  # nothing reached the decoy

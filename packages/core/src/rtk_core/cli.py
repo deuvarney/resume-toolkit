@@ -6,6 +6,7 @@ uv run toolkit init               copy the samples into user/ (never overwrites)
 uv run toolkit version            package, plugin API and config versions
 uv run toolkit migrate <old.toml> upgrade an older config into user/toolkit.toml
 uv run toolkit readmes            regenerate the reference part of every package README
+uv run toolkit changelog          pending changelog entries (changes/*.md); --collect, --check BASE
 """
 
 import argparse
@@ -175,6 +176,22 @@ def cmd_version(paths):
     return 0
 
 
+def cmd_changelog(paths, args):
+    from . import changelog
+
+    if args.check:
+        problem = changelog.check(paths.repo, args.check)
+        print(problem or "changelog: OK")
+        return 1 if problem else 0
+    if args.collect:
+        n = changelog.collect(paths.repo)
+        print(f"moved {n} fragment(s) into CHANGELOG.md")
+        return 0
+    text = changelog.pending(paths.repo)
+    print(text.rstrip() if text else "no pending changelog fragments")
+    return 0
+
+
 def main(argv=None):
     """See installed plugins, check the config, set up a new user, migrate configs, regenerate READMEs."""
     ap = argparse.ArgumentParser(prog="toolkit", formatter_class=help_formatter(), description=__doc__.split("\n\n")[0])
@@ -187,12 +204,17 @@ def main(argv=None):
         ("readmes", "regenerate the reference part of every package README"),
     ):
         sub.add_parser(name, help=helptext)
+    c = sub.add_parser("changelog", help="pending changelog fragments (changes/*.md)")
+    c.add_argument("--collect", action="store_true", help="move them into CHANGELOG.md (release time)")
+    c.add_argument("--check", metavar="BASE", help="fail if this branch changes packages/ without a fragment")
     m = sub.add_parser("migrate", help="upgrade an older config into user/toolkit.toml")
     m.add_argument("old", help="the old file, e.g. the pre-plugin jobwatch_rules.toml")
     args = ap.parse_args(argv)
     paths = Paths()
     if args.cmd == "migrate":
         return cmd_migrate(paths, args.old)
+    if args.cmd == "changelog":
+        return cmd_changelog(paths, args)
     if args.cmd == "readmes":
         from .readme import update_all
 

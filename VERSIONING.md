@@ -25,6 +25,10 @@ avoids a compatibility matrix. Bump it with every change worth noting in
 - Once someone else depends on it: semver. Patch = fixes, minor = additions,
   major = something a user or plugin must change.
 
+Changelog entries are written as fragments in `changes/` (see `changes/README.md`),
+one file per change, and collected into `CHANGELOG.md` at release time with
+`uv run toolkit changelog --collect`.
+
 Independent per-package versions only become worth it if packages are
 published separately (e.g. one plugin on PyPI). Until then, lockstep.
 

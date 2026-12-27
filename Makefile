@@ -53,7 +53,7 @@ hooks:  ## turn on the repo's git hooks (.githooks/pre-commit)
 	git config core.hooksPath .githooks
 	@echo "pre-commit hook on: lint, types, privacy, READMEs, fast tests"
 
-ci:  ## what CI runs (no private data, no Chrome)
+ci:  ## what CI runs (no private data; Chrome for the results-page tests)
 	$(UV) ruff check $(PY_PATHS)
 	$(UV) ruff format --check $(PY_PATHS)
 	$(UV) mypy
