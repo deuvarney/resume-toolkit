@@ -77,6 +77,11 @@ class Report(Output):
         ]
         if j.get("posting"):
             L.append(f"- [Saved description]({j['posting']})")
+        lc = view.get("labor_cert")
+        if lc:
+            L.append(
+                f"- ⚖ {lc['level'].capitalize()} green-card labor-certification (PERM) ad: {', '.join(lc['signals'])}"
+            )
         for reason in j.get("less_preferred", []):
             L.append(f"- ☕ {reason}")
         if j.get("top_skills"):

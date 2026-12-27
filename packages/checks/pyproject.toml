@@ -11,6 +11,7 @@ dependencies = ["rtk-core"]
 "check.title" = "rtk_checks:Title"
 "check.us_location" = "rtk_checks:USLocation"
 "check.stack" = "rtk_checks:Stack"
+"check.labor_cert" = "rtk_checks:LaborCert"
 
 [tool.uv.sources]
 rtk-core = { workspace = true }

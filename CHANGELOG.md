@@ -4,6 +4,13 @@ All packages share one version (see VERSIONING.md).
 
 ## Unreleased
 
+- **`labor_cert` check:** labels postings that read like a US green-card
+  labor-certification (PERM) ad ("⚖ Likely / Possible green-card (PERM) ad" on the
+  card, with what it matched; a line in the report). Weighted signals such as
+  "in the job offered or related occupation", "(Company, Inc.; City, State):",
+  "In the alternative, the employer will accept", #LI-DNI; thresholds and signals
+  are settings. Never rejects a job. Works on older days' saved postings too.
+
 - **Shared source filters** (#35): `[jobwatch.filters]` (`days`, `workplace`
   any/remote/fully_remote, `location`, `keywords`, `max_jobs`), overridden by a
   profile's `filters = {...}` and a source's own `filters` in `[plugins.<name>]`.

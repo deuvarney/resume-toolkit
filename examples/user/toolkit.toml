@@ -55,7 +55,7 @@ max_jobs = 0                # new jobs opened per source per run (0 = no cap)
 [profiles.default]
 description = "Company job boards; every check and scorer; results page + report"
 sources = ["boards"]
-checks = ["title", "us_location", "stack", "eligibility"]
+checks = ["title", "us_location", "stack", "eligibility", "labor_cert"]
 scorers = ["salary", "skills", "level", "title_bonus", "industry", "remote", "freshness",
            "warnings", "applied", "required_section", "company_signals", "backend_focus"]
 outputs = ["viewer", "report"]
@@ -126,6 +126,16 @@ delay_seconds = [2.0, 4.0]          # floor 2 s
 cache_hours = 2
 
 # ==================================================================== checks
+# labor_cert labels postings that read like a US labor-certification (PERM) ad,
+# the notice an employer publishes while sponsoring a specific person for a green
+# card ("likely" / "possible" chip on the card; never rejects a job). Each signal
+# is [description, weight, regex]; weights add up. Defaults cover the usual
+# wording ("in the job offered or related occupation", "(Company, Inc.; City,
+# State):", "In the alternative, the employer will accept", #LI-DNI, ...).
+[plugins.labor_cert]
+possible_at = 3.5
+likely_at = 5
+
 [plugins.title]
 # A title passes with at least one AREA word and one ROLE word, and no EXCLUDE
 # word. Case-insensitive; "-" and spaces are interchangeable.
