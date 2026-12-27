@@ -29,7 +29,7 @@ employer" chip instead, read from your applicant profile.
 | `scorer.skills` | Points per listed top skill that's one of your skills (from the posting when a job has no skill tags) |
 | `scorer.level` | Points for the title's level (first matching pattern wins) |
 | `scorer.title_bonus` | Extra points for title patterns (all matches add up) |
-| `scorer.industry` | Extra points when the listing's industry tags match a pattern |
+| `scorer.industry` | Extra points when the listing's industry tags match a pattern (or, with no tags, its company intro) |
 | `scorer.remote` | Points for fully remote (fewer for remote-or-hybrid) |
 | `scorer.freshness` | Points for jobs posted in the last few hours |
 | `scorer.warnings` | Points off per warning and per top skill that's a stack you lack |
@@ -58,6 +58,19 @@ my_skills = []
 skill_points_each = 6
 skill_points_max = 30
 from_description = true
+common_skills = []
+common_points_each = 0
+few_tools_threshold = 4
+few_tools_points = 0
+known_tools = [
+  'React', 'Angular', 'Vue', 'Svelte', 'Next.js', 'Nuxt', 'Redux', 'TypeScript',
+  'JavaScript', 'Node.js', 'Python', 'Django', 'Flask', 'FastAPI', 'Java', 'Spring Boot',
+  'Kotlin', 'Scala', 'Golang', 'Rust', 'Ruby', 'Rails', 'PHP', 'Laravel', 'C#', '.NET',
+  'C++', 'Swift', 'Elixir', 'Clojure', 'GraphQL', 'PostgreSQL', 'Postgres', 'MySQL',
+  'MongoDB', 'DynamoDB', 'Redis', 'Cassandra', 'Elasticsearch', 'Snowflake', 'BigQuery',
+  'Kafka', 'Spark', 'Airflow', 'AWS', 'Azure', 'GCP', 'Google Cloud', 'Kubernetes',
+  'Terraform', 'Lambda', 'React Native', 'Flutter', 'Tailwind'
+]
 ```
 
 #### `scorer.level`
@@ -86,6 +99,13 @@ Settings, with their defaults, in `user/toolkit.toml`:
 [plugins.industry]
 pattern = '(?!x)x'
 points = 5
+from_description = false
+intro_lines = 8
+role_heading = "(?i)^\\W*(about (the|this) (role|position|job|opportunity)|the (role|position|opportunity)|(what|who) you('ll| will)|your (role|impact|responsibilities)|responsibilities|in this role|the team|job (summary|description)|role (summary|overview)|position (summary|overview)|requirements|qualifications)\\b"
+skip_lines = '(?i)benefit|insurance (plan|coverage|options)|medical, dental|dental|401\(?k|\bpto\b|paid (time|leave|parental)|stipend|wellness|well-being|equal (employment )?opportunit|\beeo\b|disabilit|veteran|accommodat|e-verify|background check|salary|compensation|pay range|\$\d|privacy|recruit(ing|ment) (fraud|scam)|security clearance|\bfraud\b|\bscam|never ask|work-life|contractor|job type'
+ignore_words = '(?i)^(healthy|healthier|healthiest|healthily|financially)$'
+weak_words = '(?i)^(security|payments?|insurance)$'
+company_cue = "(?i)\\b(we are|we're|is an?|is the|are an?|leader|leading|compan(y|ies)|platform|solutions|provider|mission|helping|serv(e|es|ing)|industry|institutions|carriers?|firm)\\b"
 ```
 
 #### `scorer.remote`
