@@ -16,6 +16,21 @@ All packages share one version (see VERSIONING.md).
   60–90). Each card at or above it that arrives during a live run alerts once: a
   silent browser notification when allowed, otherwise a message on the page and a
   count in the tab title. Nothing on reload; off by default.
+- **Card tools on the results page** (#51–#54):
+  - **Prepare application** (icon, `p`): copies `uv run ats fetch <url>` (the
+    company's application page when the source gives one, else the posting), the
+    saved posting path and a tailoring request. It only copies; nothing is fetched.
+    Cards now carry `apply_url`; `Shift+O` opens it.
+  - **Notes** (pencil, `n`): a line or two per job, shown under the title, found by
+    the search box, listed in the Marked view ("With a note").
+  - **Snooze a company** (moon menu on a card or in the Companies dialog): 2 weeks,
+    1 month, 3 months or until turned off; its cards hide (scores unchanged) behind
+    an "N hidden (snoozed)" switch; the Companies dialog lists snoozes with their
+    end dates. Names match like the applied scorer (Inc/LLC/Corp ignored).
+  - **Shortcuts:** `?` opens a list (also a toolbar button and in the Filters
+    dialog); new `n`, `p`, `s` (interested), `Shift+O`.
+  - **Export / Import** now carries marks, notes and snoozes (a `STORED` registry:
+    one entry per kind); older marks-only exports still import.
 - **Results page tests** (part of #23): `packages/outputs/tests/conftest.py` runs the
   real `viewer.html` in headless Chrome with made-up day data and a scripted
   interaction (`run_page` fixture; clipboard stubbed). Marked slow; skips without Chrome.
