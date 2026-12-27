@@ -284,7 +284,8 @@ def test_restore_asks_first_then_backs_up_the_current_text(run_page, job):
         await T.wait('#filesbody tr[data-kind="applications"] [data-act=restore]');
         window.__asked = 0; window.confirm = () => (++window.__asked, false);
         T.click('#filesbody tr[data-kind="applications"] [data-act=restore]');
-        await T.sleep(300);
+        await T.wait(() => window.__asked === 1);  // asked (and said no) before anything was written
+        await T.sleep(100);
         const kept = FAKE.files["reference/applications.csv"];
         window.confirm = () => (++window.__asked, true);
         T.click('#filesbody tr[data-kind="applications"] [data-act=restore]');

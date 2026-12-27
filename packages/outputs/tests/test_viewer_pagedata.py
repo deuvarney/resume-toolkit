@@ -197,7 +197,8 @@ def test_nothing_connected_changes_nothing_and_a_chosen_file_works(run_page, job
         doMark(JOBS.get("a"), "interested");
         await T.sleep(2000);
         openFiles();
-        const before = {writes: FAKE.writes, status: T.text("#pdsec .pdstatus")};
+        const before = {writes: FAKE.writes, status: T.text("#pdsec .pdstatus") ||
+          T.text('#filesbody tr[data-kind="pagedata"] .fstatus, #filesbody tr[data-kind="pagedata"] td:nth-child(2)')};
         await pdConnectFile();
         await T.wait(() => FAKE.written.includes("elsewhere/my-marks.json"));
         renderFiles();  // the Files page (it replaced the dialog)
@@ -206,7 +207,11 @@ def test_nothing_connected_changes_nothing_and_a_chosen_file_works(run_page, job
         """,
         before=fake_fs({}),
     )
-    assert got["before"] == {"writes": 0, "status": "Not connected: kept in this browser only"}
+    # not connected: no page-data options box; the Files table's row says where the data is
+    assert got["before"]["writes"] == 0
+    assert (
+        got["before"]["status"].startswith("Not connected") and "kept in this browser only" in got["before"]["status"]
+    )
     assert got["marks"] == ["a"] and got["status"].startswith("Saved to my-marks.json")
 
 

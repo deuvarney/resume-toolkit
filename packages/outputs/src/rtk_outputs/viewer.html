@@ -2302,7 +2302,10 @@ function renderFiles() {
       h("div", {class: "tablewrap"}, h("table", {class: "ftable"},
         h("thead", {}, h("tr", {}, ["File", "Status", "Activity", "Check", "Backups", ""].map(t => h("th", {}, t)))),
         h("tbody", {}, rows)))),
-    h("section", {class: "fcard", id: "pdcard"}, pageDataSection())));
+    // page-data options (save now, allow, conflicts, folder on/off) only when they apply:
+    // not connected, the table's page-data row already says so and offers Choose file
+    PD.state.s && !["none", "unsupported"].includes(PD.state.s) && (CONN.pagedata || CONN.home)
+      ? h("section", {class: "fcard", id: "pdcard"}, pageDataSection()) : null));
   for (const k of FILE_ROWS) if (BAK_SEEN[k] === undefined) scanDatedCopies(k).then(() => { if (DAY === FILES_VIEW) renderFiles(); });
 }
 async function showFilesPage() {
@@ -4071,9 +4074,9 @@ function pageDataSection() {
     : st.s === "off" ? "Not saved to the folder (turned off)" : st.s === "conflict" ? `Not saved: ${plural(st.n, "entry")} to decide`
     : st.s === "error" ? `Problem: ${st.msg}` : st.s === "unsupported" ? "This browser can't write files" : "Not connected: kept in this browser only";
   return h("section", {class: "savesec", id: "pdsec"},
-    h("h3", {}, "Your page data", h("span", {class: "t-muted"}, " (marks, notes, snoozed companies, saved views, alert settings)")),
-    h("p", {class: "hint"}, "Saved automatically to a file of yours, so clearing this browser or using another one doesn't lose them. ",
-      "Connecting the home folder uses ", h("code", {}, path), "; or choose a file. Another browser connected to the same file picks up the changes."),
+    h("h3", {}, "Page data options", h("span", {class: "t-muted"}, " (marks, notes, snoozed companies, saved views, alert settings)")),
+    h("p", {class: "hint"}, "Saved automatically to ", h("code", {}, path),
+      " or the file you chose; another browser connected to the same file picks up the changes."),
     h("p", {class: "pdstatus", "data-state": st.s}, label),
     h("div", {class: "fgrid"},
       st.s === "prompt" ? h("button", {class: "btn primary", type: "button", onclick: () => pdSync({ask: true})}, "Allow") : null,
