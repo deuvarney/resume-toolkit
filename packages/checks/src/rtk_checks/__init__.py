@@ -1,4 +1,4 @@
-"""Job checks: title filter, US location, required stack.
+"""Job checks: title filter, US location, required stack, labor-certification ads.
 
 Settings live in [plugins.title], [plugins.us_location] and [plugins.stack] of
 user/toolkit.toml; examples/user/toolkit.toml explains each one.
@@ -165,3 +165,75 @@ class Stack(Check):
     def annotate(self, view, job):
         view["lacking_skills"] = [x for x in view["skills"] if any(rx.search(x) for rx in self.dealbreakers.values())]
         view["lacking_stacks"] = [n for n, rx in self.dealbreakers.items() if rx.search(job.get("top_skills") or "")]
+
+
+class LaborCert(Check):
+    """Postings that read like a US labor-certification (PERM) ad: the notice an
+    employer publishes while sponsoring a specific person for a green card. They're
+    real openings, but often written around the person already in the role, so the
+    odds for anyone else are lower. Never rejects a job: it labels the card."""
+
+    name = "labor_cert"
+    description = "Labels postings that read like a green-card labor-certification (PERM) ad"
+    defaults = {
+        # [what it looks like, weight, regex]: weights add up across the posting
+        "signals": [
+            [
+                "company and work site in the first line",
+                2,
+                r"\((?:[^()\n]*?\b(?:Inc|LLC|L\.L\.C|Corp|Corporation|Ltd|LLP)\b\.?)[^()\n]*;\s*[^()\n]+\)",
+            ],
+            [
+                "experience 'in the job offered' or 'related occupation'",
+                2,
+                r"(?i)\bin the (?:position|job|occupation) offered\b|\bor (?:a |any )?related (?:occupation|role)\b",
+            ],
+            ["'in the alternative, the employer will accept'", 2, r"(?i)\bin the alternative\b[^.\n]{0,80}\baccept"],
+            ["'... permitted pursuant to company policy'", 2, r"(?i)\bpermitted pursuant to company policy\b"],
+            [
+                "names the labor certification",
+                3,
+                r"(?i)\bPERM\b|\blabor certification\b|\bnotice of filing\b|\bETA[- ]?9089\b",
+            ],
+            ["'multiple positions'", 1.5, r"(?i)\bmultiple (?:positions|openings)\b"],
+            ["#LI-DNI (kept off LinkedIn)", 1, r"#LI-DNI\b"],
+            ["degree 'or foreign equivalent'", 1, r"(?i)\bforeign (?:educational )?equivalent\b"],
+            ["'any interested applicant may ...'", 1, r"(?i)\bany interested applicant\b"],
+            [
+                "years spelled out, 'five (5) years'",
+                0.5,
+                r"(?i)\b(?:one|two|three|four|five|six|seven|eight|nine|ten|twelve)\s*\(\d+\)\s*(?:years?|months?)\b",
+            ],
+            ["salary quoted to the cent", 0.5, r"\$\s?\d{1,3}(?:,\d{3})+\.\d{2}\b"],
+        ],
+        "possible_at": 3.5,  # total weight for "possible"
+        "likely_at": 5,  # total weight for "likely"
+    }
+
+    def setup(self):
+        try:
+            self.signals = [(str(n), float(w), re.compile(rx)) for n, w, rx in self.settings["signals"]]
+        except (ValueError, TypeError, re.error) as e:
+            raise PluginError(f"[plugins.labor_cert] signals: use [name, weight, regex] entries ({e})") from None
+
+    def assess(self, title, text):
+        """{"level": "likely" | "possible", "score", "signals"} or None."""
+        hay = f"{title or ''}\n{text or ''}"
+        hits = [(n, w) for n, w, rx in self.signals if rx.search(hay)]
+        score = sum(w for _, w in hits)
+        s = self.settings
+        if score >= s["likely_at"]:
+            level = "likely"
+        elif score >= s["possible_at"]:
+            level = "possible"
+        else:
+            return None
+        return {"level": level, "score": score, "signals": [n for n, _ in hits]}
+
+    def check(self, job, lines):
+        job["labor_cert"] = self.assess(job.get("title"), "\n".join(lines))
+
+    def annotate(self, view, job):
+        # the saved posting when there is one (older days too), else what check() found
+        found = self.assess(view.get("title"), view["description"]) if view.get("description") else None
+        view["labor_cert"] = found or job.get("labor_cert")

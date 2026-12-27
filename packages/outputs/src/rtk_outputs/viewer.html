@@ -505,6 +505,19 @@ function setSourceLabels(jobs) {
 const sourceHue = n => [...n].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
 const FIELD_NAMES = {salary: "salary", level: "level", location: "location", hq: "HQ", employees: "company size",
   industries: "industries", description: "description", skills: "skills"};
+// Postings that read like a green-card labor-certification (PERM) ad (check labor_cert).
+function laborCertChip(j) {
+  const L = j.labor_cert;
+  if (!L) return null;
+  const likely = L.level === "likely";
+  return h("span", {class: "chip warnchip", tip: () => [
+    h("div", {class: "t-head"}, likely ? "Likely a green-card labor-certification ad" : "Possibly a green-card labor-certification ad"),
+    h("div", {}, "It reads like the notice an employer publishes while sponsoring a specific person for a green card (PERM). "
+      + "The opening is real, but it's often written around the person already in the role, so the odds for anyone else are lower."),
+    h("div", {class: "t-muted"}, "What it matched:"),
+    h("ul", {}, (L.signals || []).map(s => h("li", {}, s))),
+  ]}, likely ? "⚖ Likely green-card (PERM) ad" : "⚖ Possible green-card (PERM) ad");
+}
 function sourceChips(j) {
   if (!j.source || j.source === "unknown") return null;
   const label = n => SOURCE_LABELS[n] || n[0].toUpperCase();
@@ -885,6 +898,7 @@ function card(j) {
         `↺ Reposted (first shown ${j.repost_of.day})`) : null,
       locationChip(j.location),
       [j.level, j.posted].filter(Boolean).map(x => h("span", {class: "chip"}, x)),
+      laborCertChip(j),
       j.has_required_section ? null : h("span", {class: "chip warnchip", tip: "No clear required section.\nThe whole posting was checked for your stack (−3)."}, "⚠ no required section")),
     whyLine(j),
     skillChips(j),

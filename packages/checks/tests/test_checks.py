@@ -157,3 +157,39 @@ def test_bad_settings_are_reported(tmp_path):
         Stack(sandbox(tmp_path), {**settings("stack"), "reject_on_title": ["Cobol"]})
     with pytest.raises(PluginError, match="needs area_words"):
         Title(sandbox(tmp_path), {})
+
+
+PERM_AD = """Software Developer (Acme, Inc.; Springfield, Oregon): Build web features with React.
+## Experience Requirements
+: Five (5) years of experience in the position offered or related occupation.
+Bachelor's degree or foreign equivalent in Computer Science. Any interested applicant may apply. #LI-DNI
+Salary: $150,000.00 per year"""
+
+ORDINARY = """Senior Software Engineer at Acme. Build React apps with TypeScript.
+Requirements: five (5) years of experience; a Bachelor's degree or foreign equivalent.
+Salary: $150,000.00 - $180,000.00"""
+
+
+@pytest.mark.parametrize(
+    "title, text, level",
+    [
+        ("Software Developer", PERM_AD, "likely"),
+        ("Senior Software Engineer", ORDINARY, None),  # common wording alone isn't enough
+        (
+            "Engineer (Multiple Positions)",
+            "In the alternative, the employer will accept a Master's degree.",
+            "possible",
+        ),
+    ],
+)
+def test_labor_cert(tmp_path, title, text, level):
+    from rtk_checks import LaborCert
+
+    lc = LaborCert(sandbox(tmp_path), {})
+    got = lc.assess(title, text)
+    assert (got or {}).get("level") == level
+    job = {"title": title}
+    lc.check(job, text.splitlines())
+    view = {"title": title, "description": text}
+    lc.annotate(view, job)
+    assert view["labor_cert"] == job["labor_cert"] == got
