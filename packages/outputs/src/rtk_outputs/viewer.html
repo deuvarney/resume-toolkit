@@ -246,6 +246,12 @@ tr.justadded>td{animation:added 2.4s ease-out}
 .ff span{display:flex;gap:6px}
 @media (max-width:560px){.addrow{grid-template-columns:1fr}}
 
+.apps-view #tiles,.apps-view #rundetails,.apps-view #q,.apps-view #sort,.apps-view #openfilters,.apps-view #active{display:none!important}
+.apps-summary{margin:0 0 10px}.apps-summary .chips{display:flex;flex-wrap:wrap;gap:6px}
+button.chip{cursor:pointer;font:inherit}button.chip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.apps-controls{margin:0 0 10px}.apps-controls .spacer{flex:1}
+.apps-table select,.apps-table input{font:inherit;max-width:100%}.apps-table tr.pending td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.apps-table .followup{font-size:12px}.sortbtn{color:inherit;font-weight:600}
 .hidden,.folded{display:none!important}
 @media (max-width:560px){
   .wrap{padding-top:16px}
@@ -402,8 +408,16 @@ tr.justadded>td{animation:added 2.4s ease-out}
     <div class="dlg-foot">
       <button type="button" class="btn" id="logcopyreq">Copy one request for Claude Code</button>
       <span class="spacer"></span>
+      <button type="button" class="btn primary hidden" id="logwrite">Write to files</button>
       <button type="button" class="btn primary" id="logdone">Mark all as saved</button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="filesdlg" class="wide" aria-labelledby="filestitle">
+  <form method="dialog" novalidate>
+    <div class="dlg-head"><h2 id="filestitle">Your files</h2><button class="btn" value="done" aria-label="Close">✕</button></div>
+    <div class="dlg-body" id="filesbody"></div>
   </form>
 </dialog>
 
@@ -1112,6 +1126,7 @@ async function doMark(j, mark) {
   const undo = setMark(j, next);
   refreshMarks(); apply(); updateLog();
   if (next === "applied") {
+    if (await onApplied(j, undo)) return;  // already in the log, or written to the connected file
     const n = toLog().length;
     toast(`Marked applied · ${plural(n, "application")} waiting in To save`, undo, ["Open", openLog]);
   } else if (next === "skip") toast(`Skipped ${j.title}`, undo);
@@ -1413,7 +1428,7 @@ function arrange(list) {
 }
 
 function apply() {
-  if (!DATA) return;
+  if (!DATA || DAY === APPS) return;
   const term = $("q").value.trim().toLowerCase();
   let shown = 0, total = 0, snoozedN = 0;
   const per = {};
@@ -1551,7 +1566,7 @@ const toLog = () => Object.entries(MARKS).filter(([, m]) => m.mark === "applied"
 const loggedMarks = () => Object.entries(MARKS).filter(([, m]) => m.mark === "applied" && m.logged);
 const pend = (kind, saved = false) => PENDING.filter(p => p.kind === kind && !!p.saved === saved);
 const pendingFor = (company, kind) => PENDING.filter(p => p.kind === kind && !p.saved && p.company.toLowerCase() === company.toLowerCase());
-const waiting = () => toLog().length + pend("rating").length + pend("layoff").length;
+const waiting = () => toLog().length + pend("rating").length + pend("layoff").length + pend("appedit").length;
 
 function updateLog() {
   const n = waiting(), any = n || loggedMarks().length || PENDING.length;
@@ -1587,7 +1602,8 @@ function saveRequest() {
     "don't change rows that are already there.\n" +
     part("applications", " — jobs I applied to") +
     part("rating", " — ratings I read myself on these pages") +
-    part("layoff", " — layoff / WARN notices I found");
+    part("layoff", " — layoff / WARN notices I found") +
+    appEditRequest();
 }
 function markAllSaved() {
   const apps = toLog(), rest = PENDING.filter(p => !p.saved);
@@ -1620,9 +1636,9 @@ function section(kind, title, table, lines) {
 function renderLog() {
   const apps = toLog(), ratings = pend("rating"), layoffs = pend("layoff"), L = allLines();
   const saved = loggedMarks().length + PENDING.filter(p => p.saved).length;
-  const body = [h("p", {class: "hint"}, "Rows for your own files, waiting to be copied (the page can't write files). " +
+  const body = [h("p", {class: "hint"}, "Rows for your own files, waiting to be copied (or written, once a file is connected). " +
     "Paste them into each file, or copy one request for Claude Code that covers them all, then mark them as saved. " +
-    "The next page rebuild picks them up.")];
+    "The next page rebuild picks them up."), fileModeNote()];
   if (apps.length) body.push(section("applications", "Applications",
     dtable(["Company", "Role", "Salary", "Applied", ""], apps.map(([id, m]) => h("tr", {},
       h("td", {}, m.company),
@@ -1643,13 +1659,16 @@ function renderLog() {
       h("td", {}, p.company), h("td", {}, p.notice_date), h("td", {class: "num"}, p.workers || "–"), h("td", {}, p.state || "–"),
       h("td", {}, removeBtn(`Remove the notice for ${p.company}`, dropPending(p)))))),
     L.layoff));
-  if (body.length === 1) body.push(h("p", {class: "empty"}, "Nothing waiting. Mark a job applied, or add a rating or a notice in Companies."));
+  const edits = appEditSection();
+  if (edits) body.push(edits);
+  if (body.length === 2) body.push(h("p", {class: "empty"}, "Nothing waiting. Mark a job applied, or add a rating or a notice in Companies."));
   if (saved) body.push(h("p", {class: "hint"}, `${plural(saved, "row")} saved earlier. `,
     h("button", {class: "linkbtn", type: "button", onclick: () => {
       PENDING = PENDING.filter(p => !p.saved); lsSet("jobwatch.pending", PENDING); updateLog();
     }}, "Forget saved ratings and notices"), " (applied marks stay, so their cards keep the ✓)."));
   $("logbody").replaceChildren(...body);
-  for (const id of ["logcopyreq", "logdone"]) $(id).disabled = !(apps.length || ratings.length || layoffs.length);
+  for (const id of ["logcopyreq", "logdone"]) $(id).disabled = !(apps.length || ratings.length || layoffs.length || pend("appedit").length);
+  renderLogFiles();
 }
 function openLog() { renderLog(); $("logdlg").showModal(); }
 $("openlog").addEventListener("click", openLog);
@@ -1657,6 +1676,597 @@ $("logcopyreq").addEventListener("click", async () => {
   toast(await copyText(saveRequest()) ? "Request copied. Paste it into Claude Code." : "Couldn't reach the clipboard");
 });
 $("logdone").addEventListener("click", markAllSaved);
+$("logwrite").addEventListener("click", writeWaiting);
+
+// ---- connected files: the page writes your CSVs itself once you connect them
+// (the browser's File System Access API: Chrome and Edge, also on file:// pages).
+// Two ways in, both remembered in this browser (IndexedDB), which asks for
+// permission again after a restart:
+//   - the home folder (user/): reaches every file at its configured path, creates
+//     a missing file with its header, and keeps a dated copy beside the file before
+//     the first change of each day (<name>.bak-YYYYMMDD);
+//   - one file at a time: no folder access, so the backups stay in the browser.
+// Either way the last 20 versions of each file stay in this browser for undo and
+// "Download backup". Writes only append rows or replace one row; every other byte
+// of the file stays as it was. A file whose header isn't the expected one is never
+// written. Nothing connected, permission refused, or no API: copy and paste, as before.
+const APPS = "applications";  // the Day-menu value of the Applied page
+const LOGDATA = () => JOBWATCH.applications || null;  // data/applications.js: snapshot from the last rebuild
+const KINDS = ["applications", "rating", "layoff"];
+const KIND_LABEL = {applications: "Application log", rating: "Company ratings", layoff: "Layoff / WARN notices"};
+const DEFAULT_PATHS = {applications: "reference/applications.csv", rating: "reference/company-ratings.csv",
+  layoff: "reference/layoffs/manual.csv"};
+const relPath = kind => (LOGDATA() && LOGDATA().files && LOGDATA().files[kind]) || DEFAULT_PATHS[kind];
+const LOG_COLS = FILES.applications.header.split(",");
+const fsSupported = () => typeof window.showOpenFilePicker === "function" || typeof window.showDirectoryPicker === "function";
+const CONN = {home: null, applications: null, rating: null, layoff: null};  // file / folder handles
+const STATE = {};    // kind -> {s: "ok" | "missing" | "prompt" | "header" | "error" | "none", via, msg}
+const BACKUPS = {};  // kind -> [{at, text}], mirrors IndexedDB
+
+let IDB = null;
+// Browser storage can be slow, blocked or missing (private windows, some file:// setups):
+// never wait on it for long; the page then keeps connections for this visit only.
+const within = (p, ms = 1500) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("storage timed out")), ms))]);
+function idb() {
+  if (!IDB) IDB = within(new Promise((res, rej) => {
+    let r;
+    try { r = indexedDB.open("jobwatch-files", 1); } catch (e) { rej(e); return; }
+    r.onupgradeneeded = () => { r.result.createObjectStore("handles"); r.result.createObjectStore("backups"); };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  }));
+  return IDB;
+}
+async function idbReq(store, mode, fn) {
+  const db = await idb();
+  return within(new Promise((res, rej) => {
+    const tx = db.transaction(store, mode);
+    let req;
+    try { req = fn(tx.objectStore(store)); } catch (e) { rej(e); return; }  // e.g. a handle that can't be stored
+    tx.oncomplete = () => res(req && req.result);
+    tx.onerror = tx.onabort = () => rej(tx.error);
+  }));
+}
+const idbPut = (store, key, v) => idbReq(store, "readwrite", st => st.put(v, key)).catch(() => null);
+const idbDel = (store, key) => idbReq(store, "readwrite", st => st.delete(key)).catch(() => null);
+async function idbEntries(store) {
+  try {
+    const keys = await idbReq(store, "readonly", st => st.getAllKeys());
+    const vals = await idbReq(store, "readonly", st => st.getAll());
+    return (keys || []).map((k, i) => [k, vals[i]]);
+  } catch (e) { return []; }
+}
+
+// CSV records with their character spans, so one row can be replaced in place.
+function csvRecords(text) {
+  const out = [];
+  let i = text.charCodeAt(0) === 0xFEFF ? 1 : 0;
+  const n = text.length;
+  while (i < n) {
+    const start = i, fields = [];
+    let f = "", q = false;
+    for (;;) {
+      if (i >= n) { fields.push(f); break; }
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { f += '"'; i += 2; continue; } q = false; i++; continue; }
+        f += c; i++; continue;
+      }
+      if (c === '"') { q = true; i++; continue; }
+      if (c === ",") { fields.push(f); f = ""; i++; continue; }
+      if (c === "\r" || c === "\n") { fields.push(f); break; }
+      f += c; i++;
+    }
+    const end = i;
+    if (text[i] === "\r") i++;
+    if (text[i] === "\n") i++;
+    out.push({fields, start, end, blank: fields.length === 1 && fields[0].trim() === ""});
+  }
+  return out;
+}
+const records = text => csvRecords(text).filter(r => !r.blank);
+function headerProblem(kind, text) {
+  const recs = records(text);
+  if (!recs.length) return null;  // empty: the header is added with the first row
+  const got = recs[0].fields.map(x => x.trim()).join(","), want = FILES[kind].header;
+  if (got === want) return null;
+  return `has the header “${got}”, not “${want}”` +
+    (kind === "applications" ? ". Run uv run applications --write to tidy it, then connect it again." : ".");
+}
+function rowObj(header, fields) {
+  const o = {};
+  header.forEach((k, i) => { o[k] = fields[i] ?? ""; });
+  if (!o.url) {
+    const extra = fields.slice(header.length).find(v => /^https?:\/\//.test(v.trim()));
+    if (extra) o.url = extra.trim();
+  }
+  return o;
+}
+// The same application: company, role, applied date and link (status may change).
+const sameRow = (a, b) => ["company", "role", "applied", "url"].every(k => (a[k] || "").trim() === (b[k] || "").trim());
+
+async function permitted(handle, ask) {
+  if (!handle) return false;
+  try {
+    const o = {mode: "readwrite"};
+    if (!handle.queryPermission) return true;
+    let p = await handle.queryPermission(o);
+    if (p === "prompt" && ask && handle.requestPermission) p = await handle.requestPermission(o);
+    return p === "granted";
+  } catch (e) { return false; }
+}
+async function fileHandle(kind, {create = false, ask = false} = {}) {
+  if (CONN[kind]) return await permitted(CONN[kind], ask) ? {file: CONN[kind], dir: null, name: CONN[kind].name} : null;
+  const rel = relPath(kind);
+  if (!CONN.home || rel.startsWith("/") || !(await permitted(CONN.home, ask))) return null;
+  try {
+    const parts = rel.split("/");
+    let dir = CONN.home;
+    for (const p of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(p, {create});
+    return {file: await dir.getFileHandle(parts.at(-1), {create}), dir, name: parts.at(-1)};
+  } catch (e) { return null; }  // not there (yet)
+}
+const readText = async fh => (await fh.getFile()).text();
+async function writeText(fh, text) { const w = await fh.createWritable(); await w.write(text); await w.close(); }
+
+async function backup(kind, text, loc) {
+  const list = BACKUPS[kind] || [];
+  list.push({at: new Date().toISOString(), text});
+  while (list.length > 20) list.shift();
+  BACKUPS[kind] = list;
+  await idbPut("backups", kind, list);
+  if (loc.dir && text) {  // a dated copy beside the file, before the day's first change
+    const name = `${loc.name}.bak-${today().replace(/-/g, "")}`;
+    let exists = true;
+    try { await loc.dir.getFileHandle(name); } catch (e) { exists = false; }
+    if (!exists) { try { await writeText(await loc.dir.getFileHandle(name, {create: true}), text); } catch (e) { /* the browser copy has it */ } }
+  }
+}
+// Change one connected file: edit(text) returns the new text. Backup first; returns
+// an undo function (which refuses if the file changed again since).
+async function changeFile(kind, edit) {
+  const loc = await fileHandle(kind, {create: true, ask: true});
+  if (!loc) throw new Error(`${KIND_LABEL[kind]} isn't connected`);
+  const before = await readText(loc.file);
+  const bad = headerProblem(kind, before);
+  if (bad) throw new Error(`Not written: ${relPath(kind)} ${bad}`);
+  const after = edit(before);
+  if (after === before) return async () => {};
+  await backup(kind, before, loc);
+  await writeText(loc.file, after);
+  return async () => {
+    if (await readText(loc.file) !== after) throw new Error(`${relPath(kind)} changed since, so it wasn't undone. Its backup is under Files.`);
+    await writeText(loc.file, before);
+  };
+}
+const appendRows = (kind, lines) => text => {
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  let base = text;
+  if (!records(text).length) base = FILES[kind].header + eol;
+  else if (!/\n$/.test(base)) base += eol;
+  return base + lines.join(eol) + eol;
+};
+const replaceRow = (orig, fields) => text => {
+  const recs = records(text), header = recs.length ? recs[0].fields.map(x => x.trim()) : LOG_COLS;
+  const r = recs.slice(1).find(x => sameRow(rowObj(header, x.fields), orig));
+  if (!r) throw new Error(`That row isn't in ${relPath("applications")} any more (the file changed). Reload and try again.`);
+  return text.slice(0, r.start) + csvLine(fields) + text.slice(r.end);
+};
+
+async function connState(kind) {
+  const viaFile = !!CONN[kind], handle = CONN[kind] || CONN.home, via = viaFile ? "file" : "folder";
+  if (!handle) return {s: "none"};
+  if (!(await permitted(handle, false))) return {s: "prompt", via};
+  const loc = await fileHandle(kind);
+  if (!loc) return {s: relPath(kind).startsWith("/") ? "error" : "missing", via,
+    msg: relPath(kind).startsWith("/") ? "outside the home folder: choose the file itself" : ""};
+  try {
+    const bad = headerProblem(kind, await readText(loc.file));
+    return bad ? {s: "header", via, msg: bad, name: loc.name} : {s: "ok", via, name: loc.name};
+  } catch (e) { return {s: "error", via, msg: String(e.message || e)}; }
+}
+// Writable now: connected with permission (a missing file under the folder is created).
+const isConnected = kind => !!STATE[kind] && (STATE[kind].s === "ok" || (STATE[kind].s === "missing" && STATE[kind].via === "folder"));
+async function refreshConn() {
+  for (const k of KINDS) STATE[k] = await connState(k);
+  await loadLog();
+  updateLog();
+  updateDayMenu();
+  if ($("filesdlg").open) renderFiles();
+  if (DAY === APPS) renderApps();
+}
+async function restoreConnections() {
+  for (const [k, v] of await idbEntries("handles")) if (k in CONN) CONN[k] = v;
+  for (const [k, v] of await idbEntries("backups")) BACKUPS[k] = v;
+  await refreshConn();
+}
+async function rememberHandle(key, handle) {
+  CONN[key] = handle;
+  if (handle) await idbPut("handles", key, handle); else await idbDel("handles", key);
+  await refreshConn();
+}
+async function connectFolder() {
+  let d;
+  try { d = await window.showDirectoryPicker({id: "rtk-home", mode: "readwrite"}); }
+  catch (e) { if (e.name !== "AbortError") toast("Couldn't open the folder: " + e.message); return; }
+  let looks = false;
+  try { await d.getFileHandle("toolkit.toml"); looks = true; } catch (e) { /* try reference/ */ }
+  if (!looks) { try { await d.getDirectoryHandle("reference"); looks = true; } catch (e) { /* not the home folder */ } }
+  if (!looks) { toast(`“${d.name}” has no toolkit.toml or reference folder. Pick your home folder (usually user/).`); return; }
+  if (!(await permitted(d, true))) { toast("Permission not given, so the page stays in copy mode"); return; }
+  await rememberHandle("home", d);
+  toast(`Connected the folder “${d.name}”`);
+}
+async function connectFile(kind) {
+  let fh;
+  try { [fh] = await window.showOpenFilePicker({id: "rtk-" + kind, multiple: false,
+    types: [{description: "CSV file", accept: {"text/csv": [".csv"]}}]}); }
+  catch (e) { if (e.name !== "AbortError") toast("Couldn't open the file: " + e.message); return; }
+  if (!(await permitted(fh, true))) { toast("Permission not given, so the page stays in copy mode"); return; }
+  const bad = headerProblem(kind, await readText(fh));
+  if (bad) { toast(`Not connected: ${fh.name} ${bad}`); return; }
+  await rememberHandle(kind, fh);
+  toast(`Connected ${fh.name}`);
+}
+function downloadBackup(kind) {
+  const b = (BACKUPS[kind] || []).at(-1);
+  if (!b) return;
+  const a = h("a", {href: URL.createObjectURL(new Blob([b.text], {type: "text/csv"})),
+    download: `${relPath(kind).split("/").at(-1)}.backup-${b.at.slice(0, 19).replace(/[-:T]/g, "")}.csv`});
+  document.body.append(a); a.click(); a.remove();
+}
+
+function renderFiles() {
+  const body = [h("p", {class: "hint"}, "Connect your CSV files and the page adds and updates their rows itself: ",
+    "applications you mark applied, ratings and notices from Companies, status changes on the Applied page. ",
+    "It backs up the file first and never touches other rows. Your browser remembers the connection and asks ",
+    "for permission again after a restart. Not connected, everything works as before: copy the rows and paste them.")];
+  if (!fsSupported()) {
+    body.push(h("p", {class: "errors"}, "This browser can't write files from a page. Chrome or Edge can; until then, copy and paste."));
+    $("filesbody").replaceChildren(...body);
+    return;
+  }
+  const hs = CONN.home ? (STATE.applications && STATE.applications.via === "folder" && STATE.applications.s === "prompt" ? "needs permission" : "connected") : "not connected";
+  body.push(h("section", {class: "savesec"},
+    h("h3", {}, "Your home folder", h("span", {class: "t-muted"}, " (the one with toolkit.toml, usually user/)")),
+    h("p", {class: "hint"}, CONN.home ? `“${CONN.home.name}”: ${hs}. Reaches every file below at its path, creates a missing one, ` +
+      "and keeps a dated copy beside a file before its first change each day." : "Recommended: one connection for every file, with backups beside them."),
+    h("div", {class: "fgrid"},
+      h("button", {class: "btn" + (CONN.home ? "" : " primary"), type: "button", onclick: connectFolder}, CONN.home ? "Choose another folder…" : "Connect folder…"),
+      CONN.home && hs === "needs permission" ? h("button", {class: "btn", type: "button", onclick: async () => { await permitted(CONN.home, true); refreshConn(); }}, "Allow again") : null,
+      CONN.home ? h("button", {class: "linkbtn", type: "button", onclick: () => rememberHandle("home", null)}, "Disconnect") : null)));
+  const label = st => !st || st.s === "none" ? "Not connected" : st.s === "ok" ? `Connected (${st.via === "file" ? st.name : "folder"})`
+    : st.s === "missing" ? (st.via === "folder" ? "Created with the first row" : "Not found") : st.s === "prompt" ? "Needs permission"
+    : st.s === "header" ? `Not used: it ${st.msg}` : `Problem: ${st.msg}`;
+  body.push(dtable(["File", "Path", "Status", ""], KINDS.map(k => {
+    const st = STATE[k], n = (BACKUPS[k] || []).length;
+    return h("tr", {"data-kind": k},
+      h("td", {}, KIND_LABEL[k]), h("td", {class: "wrap"}, h("code", {}, relPath(k))),
+      h("td", {class: "wrap status"}, label(st)),
+      h("td", {class: "links"},
+        h("button", {class: "linkbtn", type: "button", onclick: () => connectFile(k)}, CONN[k] ? "Choose again…" : "Choose file…"),
+        st && st.s === "prompt" ? [" · ", h("button", {class: "linkbtn", type: "button",
+          onclick: async () => { await permitted(CONN[k] || CONN.home, true); refreshConn(); }}, "Allow")] : null,
+        CONN[k] ? [" · ", h("button", {class: "linkbtn", type: "button", onclick: () => rememberHandle(k, null)}, "Disconnect")] : null,
+        n ? [" · ", h("button", {class: "linkbtn", type: "button", tip: `${plural(n, "earlier version")} kept in this browser`,
+          onclick: () => downloadBackup(k)}, "Download backup")] : null));
+  })));
+  $("filesbody").replaceChildren(...body);
+}
+function openFiles() { renderFiles(); $("filesdlg").showModal(); }
+
+// The To save dialog: which mode it's in, and a "Write to files" button when it can.
+function fileModeNote() {
+  const on = KINDS.filter(isConnected);
+  const link = h("button", {class: "linkbtn", type: "button", onclick: openFiles}, on.length ? "Files" : "Connect your files");
+  if (!fsSupported()) return h("p", {class: "hint mode", "data-mode": "copy"}, "Copy mode: this browser can't write files from a page (Chrome or Edge can).");
+  if (!on.length) return h("p", {class: "hint mode", "data-mode": "copy"}, "Copy mode: no files connected. ", link, " to have the page write them for you.");
+  return h("p", {class: "hint mode", "data-mode": "write"}, `Write mode for ${on.map(k => KIND_LABEL[k].toLowerCase()).join(", ")}: `,
+    "“Write to files” adds these rows (after a backup); the rest still need copying. ", link);
+}
+const writable = () => {
+  const L = allLines();
+  return KINDS.filter(k => isConnected(k) && (L[k].length || (k === "applications" && pend("appedit").length)));
+};
+function renderLogFiles() {
+  const w = writable();
+  $("logwrite").classList.toggle("hidden", !w.length);
+  $("logwrite").disabled = !w.length;
+}
+async function writeWaiting() {
+  const L = allLines(), undos = [], errors = [], marked = [];
+  let rows = 0;
+  for (const k of writable()) {
+    try {
+      if (L[k].length) {
+        undos.push(await changeFile(k, appendRows(k, L[k])));
+        rows += L[k].length;
+        if (k === "applications") for (const [, m] of toLog()) { m.logged = true; marked.push(m); }
+        else for (const p of pend(k)) { p.saved = true; marked.push(p); }
+      }
+      if (k === "applications") {
+        for (const p of pend("appedit")) {
+          undos.push(await changeFile(k, replaceRow(p.key, LOG_COLS.map(c => p.row[c] ?? ""))));
+          p.saved = true; marked.push(p); rows++;
+        }
+      }
+    } catch (e) { errors.push(e.message); }
+  }
+  lsSet("jobwatch.pending", PENDING); saveMarks(); await loadLog();
+  if (DAY === APPS) renderApps();
+  const msg = rows ? `${plural(rows, "row")} written` + (errors.length ? ` · ${errors[0]}` : "") : errors[0] || "Nothing to write";
+  toast(msg, rows ? async () => {
+    for (const u of undos.reverse()) { try { await u(); } catch (e) { toast(e.message); return; } }
+    for (const m of marked) { if ("logged" in m) m.logged = false; else m.saved = false; }
+    lsSet("jobwatch.pending", PENDING); saveMarks(); await loadLog();
+    if (DAY === APPS) renderApps();
+  } : null);
+}
+
+// The application log as the page knows it: the connected file, else the snapshot
+// written at the last page rebuild.
+let LOG = {rows: [], from: "none"};
+async function loadLog() {
+  try {
+    const loc = isConnected("applications") ? await fileHandle("applications") : null;
+    if (loc) {
+      const text = await readText(loc.file), recs = records(text);
+      if (!headerProblem("applications", text)) {
+        const header = recs.length ? recs[0].fields.map(x => x.trim()) : LOG_COLS;
+        LOG = {rows: recs.slice(1).map((r, i) => ({...rowObj(header, r.fields), _n: i + 1})), from: "file"};
+        return LOG;
+      }
+    }
+  } catch (e) { /* fall back to the snapshot */ }
+  const d = LOGDATA();
+  LOG = d && d.exists ? {rows: d.rows.map(r => ({...r})), from: "snapshot", generated: d.generated} : {rows: [], from: "none"};
+  return LOG;
+}
+const normCo = s => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ")
+  .replace(/\b(the|inc|llc|ltd|corp|corporation|co|company)\b/g, " ").replace(/\s+/g, " ").trim();
+const normRole = s => (s || "").toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+function findLogged(j) {
+  return LOG.rows.find(r => r.url && j.url && r.url.trim() === j.url) ||
+    LOG.rows.find(r => normCo(r.company) === normCo(j.company) && normRole(r.role) === normRole(j.title));
+}
+// A card marked applied (doMark): already in the log → say so instead of queueing a
+// duplicate; log connected → write the row now. Returns true when it handled the toast.
+async function onApplied(j, undoMark) {
+  await loadLog();
+  const m = MARKS[j.id];
+  if (!m) return false;
+  const dup = findLogged(j);
+  if (dup) {
+    m.logged = true; saveMarks();
+    toast(`Already logged on ${dup.applied || "an unknown date"}${dup.status ? ` (${dup.status})` : ""}, so it wasn't added again`, undoMark,
+      ["Add anyway", () => { m.logged = false; saveMarks(); toast("Added to To save as a new application", null, ["Open", openLog]); }]);
+    return true;
+  }
+  if (!isConnected("applications")) return false;
+  try {
+    const undoFile = await changeFile("applications", appendRows("applications", [csvRow(m)]));
+    m.logged = true; saveMarks(); await loadLog();
+    toast(`Added to ${relPath("applications")}`, async () => {
+      try { await undoFile(); } catch (e) { toast(e.message); return; }
+      undoMark(); await loadLog();
+    });
+  } catch (e) { toast(`${e.message} · it's waiting in To save`, undoMark, ["Open", openLog]); }
+  return true;
+}
+
+// Application updates made on the Applied page in copy mode, waiting in To save.
+const editLine = p => csvLine(LOG_COLS.map(c => p.row[c] ?? ""));
+function appEditSection() {
+  const edits = pend("appedit");
+  if (!edits.length) return null;
+  const f = FILES.applications, lines = edits.map(editLine);
+  return h("section", {class: "savesec", "data-kind": "appedit"},
+    h("h3", {}, "Application updates", h("span", {class: "t-muted"}, " → " + relPath("applications"))),
+    h("p", {class: "hint"}, "Replace each matching row (same company, role and applied date) with the new one."),
+    dtable(["Company", "Role", "Applied", "Now", ""], edits.map(p => h("tr", {},
+      h("td", {}, p.row.company), h("td", {class: "wrap"}, p.row.role), h("td", {}, p.row.applied || "–"),
+      h("td", {class: "wrap"}, [p.row.status, p.row.updated && `updated ${p.row.updated}`].filter(Boolean).join(" · ")),
+      h("td", {}, removeBtn(`Drop the update for ${p.row.company}`, () => { PENDING = PENDING.filter(x => x !== p); savePending(); if (DAY === APPS) renderApps(); }))))),
+    h("textarea", {class: "preview", readOnly: true, value: lines.join("\n"), "aria-label": `Updated rows for ${f.path}`}),
+    h("div", {class: "fgrid"}, h("button", {class: "btn", type: "button",
+      onclick: async () => toast(await copyText(lines.join("\n")) ? `${plural(lines.length, "row")} copied` : "Couldn't reach the clipboard")}, "Copy rows")));
+}
+function appEditRequest() {
+  const edits = pend("appedit");
+  if (!edits.length) return "";
+  return `\n${FILES.applications.path} — replace the row with the same company, role and applied date by these:\n` +
+    edits.map(editLine).join("\n") + "\n";
+}
+
+// ---- applied page: every application in the log, with its status
+const DEFAULT_STATUSES = ["Pending", "Recruiter contact", "Interview request", "Interviewing", "Offer", "Rejected", "Withdrawn"];
+const INTERVIEW_STATUSES = ["Interviewing", "Interview request"];
+let APF = {q: "", status: "all", age: "any", follow: false, sort: "applied", dir: -1, ...lsGet("jobwatch.appsview", {})};
+let APP_EDIT = null;
+function daysSince(d) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d || "")) return null;
+  const [y, m, dd] = d.split("-").map(Number), now = new Date();
+  return Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(y, m - 1, dd)) / 86400000);
+}
+// The applied scorer's staleness rules ([plugins.applied]), counted from the last update.
+function followUp(r) {
+  const R = {stale_pending_days: 30, stale_pending_statuses: ["Pending"], stale_pending_label: "Not followed up",
+    stale_interview_days: 28, stale_interview_label: "Interviews ended", ...((LOGDATA() && LOGDATA().rules) || {})};
+  const age = daysSince(r.updated || r.applied);
+  if (R.stale_pending_statuses.includes(r.status) && (age == null || age > R.stale_pending_days)) return R.stale_pending_label;
+  if (INTERVIEW_STATUSES.includes(r.status) && (age == null || age > R.stale_interview_days)) return R.stale_interview_label;
+  return null;
+}
+function statusList(rows) {
+  const seen = new Map();
+  for (const s of [...rows.map(r => r.status), ...DEFAULT_STATUSES]) if (s && !seen.has(s.toLowerCase())) seen.set(s.toLowerCase(), s);
+  return [...seen.values()];
+}
+function shownLogRows() {
+  const edits = LOG.from === "file" ? [] : pend("appedit");
+  return LOG.rows.map(r => {
+    const p = edits.find(e => sameRow(e.key, r));
+    return p ? {...p.row, _key: r, _pending: true} : {...r, _key: r};
+  });
+}
+function cardFor(r) {
+  const hit = Object.entries(MARKS).find(([, m]) => (r.url && m.url === r.url) ||
+    (normCo(m.company) === normCo(r.company) && normRole(m.title) === normRole(r.role)));
+  return hit && hit[1].day ? hit[1].day : null;
+}
+function passesApp(r) {
+  const term = APF.q.trim().toLowerCase();
+  if (term && ![r.company, r.role, r.status].join(" ").toLowerCase().includes(term)) return false;
+  if (APF.status !== "all" && (r.status || "").toLowerCase() !== APF.status.toLowerCase()) return false;
+  if (APF.follow && !followUp(r)) return false;
+  const age = daysSince(r.applied);
+  if (APF.age !== "any") {
+    const n = Number(APF.age.replace("older", ""));
+    if (age == null) return false;
+    if (APF.age.startsWith("older") ? age <= n : age > n) return false;
+  }
+  return true;
+}
+function cmpApp(a, b) {
+  const k = APF.sort, num = ["salary"].includes(k);
+  const va = (a[k] || ""), vb = (b[k] || "");
+  if (!va && vb) return 1;
+  if (va && !vb) return -1;
+  const c = num ? (parseFloat(va.replace(/[^\d.]/g, "")) || 0) - (parseFloat(vb.replace(/[^\d.]/g, "")) || 0)
+    : String(va).localeCompare(String(vb), undefined, {sensitivity: "base", numeric: true});
+  return c * APF.dir || (a._n || 0) - (b._n || 0);
+}
+const saveAPF = () => lsSet("jobwatch.appsview", {...APF});
+
+// Change one application (status, role, salary, link); `updated` becomes today.
+async function updateApp(r, changes) {
+  const row = {}, key = r._key || r;
+  for (const c of LOG_COLS) row[c] = (c in changes ? changes[c] : r[c]) ?? "";
+  row.updated = today();
+  if (LOG.from === "file") {
+    try {
+      const undo = await changeFile("applications", replaceRow(key, LOG_COLS.map(c => row[c])));
+      await loadLog(); renderApps();
+      toast(`Updated ${r.company} in ${relPath("applications")}`, async () => {
+        try { await undo(); } catch (e) { toast(e.message); return; }
+        await loadLog(); renderApps();
+      });
+    } catch (e) { toast(e.message); await loadLog(); renderApps(); }
+    return;
+  }
+  const before = PENDING.slice();
+  PENDING = PENDING.filter(p => !(p.kind === "appedit" && !p.saved && sameRow(p.key, key)));
+  PENDING.push({kind: "appedit", company: row.company, key: {company: key.company, role: key.role, applied: key.applied, url: key.url}, row, saved: false});
+  savePending(); renderApps();
+  toast(`Update for ${r.company} waiting in To save`, () => { PENDING = before; savePending(); renderApps(); }, ["Open", openLog]);
+}
+
+function appsSourceLine() {
+  if (LOG.from === "file") return `Live from ${relPath("applications")} (connected): changes are written to the file`;
+  if (LOG.from === "snapshot") return `From ${relPath("applications")} as of the last page rebuild (${LOG.generated}). ` +
+    "Connect the file to change it from here; until then, changes wait in To save.";
+  return `No application log found at ${relPath("applications")}`;
+}
+function appsShell() {
+  const sel = (id, label, opts, value, onchange) => h("label", {}, label, " ",
+    h("select", {id, onchange: e => { onchange(e.target.value); saveAPF(); renderApps(); }},
+      opts.map(([v, t]) => h("option", {value: v, selected: v === value}, t))));
+  const box = h("div", {class: "apps", id: "apps"},
+    h("div", {class: "apps-summary", id: "apps-summary"}),
+    h("div", {class: "fgrid apps-controls"},
+      h("input", {type: "search", id: "apps-q", placeholder: "Company, role or status", "aria-label": "Search applications", value: APF.q,
+        oninput: e => { APF.q = e.target.value; saveAPF(); renderApps(); }}),
+      h("span", {id: "apps-status-wrap"}),
+      sel("apps-age", "Applied", [["any", "any time"], ["30", "in the last 30 days"], ["90", "in the last 90 days"],
+        ["365", "in the last year"], ["older365", "over a year ago"]], APF.age, v => { APF.age = v; }),
+      h("label", {}, h("input", {type: "checkbox", id: "apps-follow", checked: APF.follow,
+        onchange: e => { APF.follow = e.target.checked; saveAPF(); renderApps(); }}), " Needs follow-up"),
+      h("span", {class: "spacer"}),
+      h("button", {class: "btn", type: "button", id: "apps-files", onclick: openFiles}, "Files…")),
+    h("div", {id: "apps-table"}));
+  $("main").replaceChildren(box);
+}
+function renderApps() {
+  if (DAY !== APPS) return;
+  if (!$("apps")) appsShell();
+  $("window").textContent = appsSourceLine();
+  const all = shownLogRows(), rows = all.filter(passesApp).sort(cmpApp), statuses = statusList(all);
+  // summary: counts by status, and how many need a follow-up
+  const counts = new Map();
+  for (const r of all) { const s = r.status || "no status"; counts.set(s, (counts.get(s) || 0) + 1); }
+  const stale = all.filter(followUp).length;
+  $("apps-summary").replaceChildren(
+    h("div", {class: "chips"},
+      h("span", {class: "chip"}, plural(all.length, "application")),
+      [...counts].sort((a, b) => b[1] - a[1]).map(([s, n]) => h("button", {class: "chip linkchip", type: "button", "aria-pressed": String(APF.status === s),
+        onclick: () => { APF.status = APF.status === s ? "all" : s; saveAPF(); renderApps(); }}, `${s} ${n}`)),
+      stale ? h("button", {class: "chip warnchip", type: "button", "aria-pressed": String(APF.follow),
+        onclick: () => { APF.follow = !APF.follow; saveAPF(); renderApps(); }}, `${stale} need a follow-up`) : null),
+    h("p", {class: "hint"}, "Counts come from your log, and statuses weren't always kept up to date, so read them as a rough picture, not outcomes."));
+  $("apps-status-wrap").replaceChildren(h("label", {}, "Status ", h("select", {id: "apps-status",
+    onchange: e => { APF.status = e.target.value; saveAPF(); renderApps(); }},
+    h("option", {value: "all", selected: APF.status === "all"}, "all"),
+    statuses.map(s => h("option", {value: s, selected: APF.status === s}, s)))));
+  if ($("apps-follow")) $("apps-follow").checked = APF.follow;
+  const th = (key, label) => h("th", {"aria-sort": APF.sort === key ? (APF.dir > 0 ? "ascending" : "descending") : "none"},
+    h("button", {class: "linkbtn sortbtn", type: "button", "data-sort": key, onclick: () => {
+      if (APF.sort === key) APF.dir = -APF.dir; else { APF.sort = key; APF.dir = ["applied", "updated"].includes(key) ? -1 : 1; }
+      saveAPF(); renderApps();
+    }}, label, APF.sort === key ? (APF.dir > 0 ? " ▲" : " ▼") : ""));
+  const keyText = r => [r._key.company, r._key.role, r._key.applied, r._key.url].join("|");
+  const rowEl = r => {
+    const fu = followUp(r), day = cardFor(r), editing = APP_EDIT === keyText(r);
+    const status = h("select", {class: "app-status", "aria-label": `Status for ${r.company}, ${r.role}`,
+      onchange: e => updateApp(r, {status: e.target.value})},
+      statusList([r, ...all]).map(s => h("option", {value: s, selected: s === r.status}, s)));
+    if (!r.status) status.prepend(h("option", {value: "", selected: true}, "–"));
+    if (editing) {
+      const inp = (k, label) => h("input", {class: "app-edit", "data-field": k, value: r[k] || "", "aria-label": label});
+      return h("tr", {class: "app-row editing", "data-key": keyText(r)},
+        h("td", {}, r.company), h("td", {class: "wrap"}, inp("role", "Role")), h("td", {}, r.applied || "–"), h("td", {}, r.updated || "–"),
+        h("td", {}, status), h("td", {}, inp("salary", "Salary")), h("td", {class: "wrap"}, inp("url", "Link")),
+        h("td", {class: "links"},
+          h("button", {class: "linkbtn", type: "button", onclick: e => {
+            const tr = e.target.closest("tr"), ch = {};
+            tr.querySelectorAll(".app-edit").forEach(x => { ch[x.dataset.field] = x.value.trim(); });
+            APP_EDIT = null; updateApp(r, ch);
+          }}, "Save"), " · ",
+          h("button", {class: "linkbtn", type: "button", onclick: () => { APP_EDIT = null; renderApps(); }}, "Cancel")));
+    }
+    return h("tr", {class: "app-row" + (r._pending ? " pending" : ""), "data-key": keyText(r)},
+      h("td", {}, r.company),
+      h("td", {class: "wrap"}, httpsUrl(r.url) ? h("a", {href: r.url, target: "_blank", rel: "noopener"}, r.role || "(no role)") : r.role || "(no role)"),
+      h("td", {}, r.applied || "–"), h("td", {}, r.updated || "–"),
+      h("td", {}, status, fu ? h("div", {class: "t-muted followup"}, fu) : null,
+        r._pending ? h("div", {class: "t-muted"}, "waiting in To save") : null),
+      h("td", {class: "num"}, r.salary || "–"),
+      h("td", {class: "links"}, day ? h("a", {href: "#" + day, tip: "The card, on the day it was found"}, "Card") : null),
+      h("td", {class: "links"}, h("button", {class: "linkbtn", type: "button", "aria-label": `Edit ${r.company}, ${r.role}`,
+        onclick: () => { APP_EDIT = keyText(r); renderApps(); }}, "Edit")));
+  };
+  $("apps-table").replaceChildren(rows.length ? h("table", {class: "dtable apps-table"},
+    h("thead", {}, h("tr", {}, th("company", "Company"), th("role", "Role"), th("applied", "Applied"), th("updated", "Updated"),
+      th("status", "Status"), th("salary", "Salary"), h("th", {}, "Card"), h("th", {}, ""))),
+    h("tbody", {}, rows.map(rowEl)))
+    : h("p", {class: "empty"}, all.length ? "No applications match these filters." : appsSourceLine()));
+}
+async function showApps() {
+  document.body.classList.add("apps-view");
+  $("title").textContent = document.title = "Applications";
+  $("main").replaceChildren();
+  await loadLog();
+  renderApps();
+}
+function appsMenuOption(sel) {
+  let opt = sel.querySelector(`option[value="${APPS}"]`);
+  if (!opt) {
+    opt = h("option", {value: APPS});
+    const marked = sel.querySelector(`option[value="${SAVED}"]`);
+    if (marked) marked.after(opt); else sel.prepend(opt);
+  }
+  const n = LOG.rows.length || (LOGDATA() ? LOGDATA().rows.length : 0);
+  opt.textContent = `📋 Applications${n ? ` (${n})` : ""}`;
+}
 
 // ---- companies: ratings and layoff notices for the companies in view
 let CO_SCOPE = "shown";
@@ -1866,6 +2476,7 @@ function updateDayMenu() {
   let opt = sel.querySelector(`option[value="${SAVED}"]`);
   if (!opt) { opt = h("option", {value: SAVED}); sel.prepend(opt); }
   opt.textContent = `★ Marked, all days (${n})`;
+  appsMenuOption(sel);
 }
 
 async function loadSaved() {
@@ -1886,6 +2497,8 @@ async function loadSaved() {
 
 async function show(day) {
   stopPolling();
+  document.body.classList.toggle("apps-view", day === APPS);
+  if (day === APPS) { DAY = APPS; CURSOR = null; $("day").value = APPS; await showApps(); return; }
   try {
     if (day === SAVED) {
       DATA = await loadSaved();
@@ -2254,16 +2867,17 @@ $("a-min").addEventListener("change", () => { ALERTS.min = +$("a-min").value || 
 syncAlerts();
 
 // ---- start
-loadScript("data/index.js").catch(() => {}).then(() => {
+Promise.all([loadScript("data/index.js").catch(() => {}), loadScript("data/applications.js").catch(() => {})]).then(() => {
   const days = (JOBWATCH.days || []).slice().sort().reverse();
   const {day, params} = parseHash();
   F = [...params.keys()].length ? filtersFrom(params) : (defaultViewFilters() || {...DEFAULTS, ...lsGet("jobwatch.filters", {})});
   if (!Array.isArray(F.levelsoff)) F.levelsoff = [];
   const want = day || days[0];
-  if (want && want !== SAVED && !days.includes(want)) days.unshift(want);   // e.g. dry-run
+  if (want && want !== SAVED && want !== APPS && !days.includes(want)) days.unshift(want);   // e.g. dry-run
   $("day").replaceChildren(...days.map(d => h("option", {value: d}, d)));
   updateDayMenu();
   updateLog();
+  restoreConnections();
   if (want) show(want); else $("main").replaceChildren(h("p", {class: "empty"}, "No results yet. Run scripts/jobwatch.sh."));
 });
 </script>

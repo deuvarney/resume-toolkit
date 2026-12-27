@@ -17,6 +17,23 @@ Job watcher outputs:
   snoozes in localStorage only (export/import in the Filters dialog). The page
   reads local data files only. Its template is `viewer.html` in this package; to use your own, set
   `[plugins.viewer] template`.
+- **Connected files** (the "Files" dialog): in Chrome or Edge the page can write your
+  CSVs itself through the browser's File System Access API (no server). Connect the
+  home folder (`user/`, recommended: every file at its configured path, a missing one
+  created with its header, and a dated copy `<name>.bak-YYYYMMDD` beside a file before
+  its first change each day) or pick single files. Writes only append rows or replace
+  one row, never touch other bytes, refuse a file whose header isn't the expected one,
+  and can be undone from the toast; the last 20 versions of each file also stay in the
+  browser ("Download backup"). Not connected, permission refused, or another browser:
+  the To save copy-and-paste flow, as before (the dialog says which mode it's in).
+- **Applied page** ("📋 Applications" in the Day menu): every row of the application
+  log, sortable, filtered by status, age and "needs follow-up" (the `applied` scorer's
+  staleness rules, counted from the last update). Change a status (sets `updated`) or
+  edit role, salary and link: written to the connected log, or queued in To save.
+  Without a connected file it shows `data/applications.js`, a snapshot the viewer
+  writes at every publish. Marking a card applied checks the log first and says
+  "Already logged on <date>" instead of adding a duplicate ("Add anyway" for a real
+  re-application).
 - `report` is the day's results as Markdown (`user/jobs/<day>.md`).
 
 <!-- generated: uv run toolkit readmes (edit above this line, not below) -->
