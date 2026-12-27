@@ -193,3 +193,23 @@ def test_labor_cert(tmp_path, title, text, level):
     view = {"title": title, "description": text}
     lc.annotate(view, job)
     assert view["labor_cert"] == job["labor_cert"] == got
+
+
+def test_us_location_reads_the_places_when_the_source_gives_them(tmp_path):
+    """#19: "8 Locations" decides nothing once the places are known."""
+    c = USLocation(sandbox(tmp_path), settings("us_location"))
+    abroad = [{"name": "Toronto, Canada", "us": False}, {"name": "London, UK", "us": False}]
+    mixed = abroad + [{"name": "Austin, TX", "us": True}]
+    assert c.prefilter({"location": "2 Locations", "locations": abroad}) == NON_US
+    assert c.prefilter({"location": "3 Locations", "locations": mixed}) is None  # any US place counts
+    assert c.prefilter({"location": "2 Locations"}) is None  # places unknown: the count still passes
+    # plain names from a source that didn't read them: the US patterns, minus the count one
+    assert c.prefilter({"location": "", "locations": ["Berlin", "Remote, USA"]}) is None
+    assert c.prefilter({"location": "", "locations": ["Berlin", "Paris"]}) == NON_US
+    strict = USLocation(sandbox(tmp_path), {**settings("us_location"), "require": "all"})
+    assert strict.prefilter({"location": "3 Locations", "locations": mixed}) == NON_US
+
+
+def test_us_location_require_must_be_any_or_all(tmp_path):
+    with pytest.raises(PluginError):
+        USLocation(sandbox(tmp_path), {**settings("us_location"), "require": "most"})

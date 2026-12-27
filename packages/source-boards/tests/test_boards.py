@@ -37,6 +37,7 @@ class FakeHttp:
                 {
                     "title": "Senior Software Engineer",
                     "absolute_url": "https://acme.example/jobs/11",
+                    "offices": [{"location": "Toronto, Canada"}, {"location": "London, UK"}],
                     "content": "&lt;h3&gt;Requirements&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;5+ years of Go&lt;/li&gt;&lt;/ul&gt;",
                 }
             )
@@ -68,6 +69,8 @@ def test_details_keep_headings_for_the_stack_check(boards):
     job = next(iter(boards.pages(1, 1))).jobs[0]
     lines, info = boards.details(job)
     assert lines == ["## Requirements", "• 5+ years of Go"] and info["apply_url"] == "https://acme.example/jobs/11"
+    # the job page's offices come back as places (#19), read for the US check
+    assert info["locations"] == [{"name": "Toronto, Canada", "us": False}, {"name": "London, UK", "us": False}]
 
 
 @pytest.mark.parametrize(

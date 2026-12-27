@@ -155,9 +155,13 @@ exclude_patterns = ['(?i)\bengineer\s+(i|1)$']   # "Software Engineer I"; II+ pa
 
 [plugins.us_location]
 # Jobs matching none of these go to "Outside the US" (listed, not checked).
-# Empty locations count as US, and so do "N Locations". Job-board sources say
-# directly whether a job is in the US, so this matters for sources that don't.
+# Empty locations count as US, and so do "N Locations" while the places are
+# unknown. Job-board sources say directly whether a job is in the US, so this
+# matters for sources that don't. When a source gives a job's places (several
+# offices), they decide instead: US if "any" of them is in the US, or only if
+# "all" are (require).
 us_patterns = ['\b(USA|US|United States)\b', '\bU\.S\.(A\.?)?', '(?i)\d+ Locations']
+require = "any"
 
 [plugins.stack]
 # Checked against the posting's REQUIRED section. A required line naming a

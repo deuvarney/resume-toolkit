@@ -20,7 +20,7 @@ from rtk_ats import LISTERS, get_job, lever_job
 from rtk_core.api import Page, RateLimited, Source
 from rtk_core.plugins import PluginError
 from rtk_core.util import local_iso, posted_text
-from rtk_source_kit import Budget, Http, description_lines, workplace
+from rtk_source_kit import Budget, Http, description_lines, places, workplace
 from rtk_source_kit import is_us as kit_is_us
 
 __all__ = ["Boards", "description_lines", "is_us", "workplace"]
@@ -120,6 +120,7 @@ class Boards(Source):
                         "top_skills": "",
                         "industries": [],
                         "is_us": is_us(loc),
+                        "locations": places(j.get("locations")) if len(j.get("locations") or []) > 1 else [],
                         "group": f"{platform}:{board}",  # a run's max_jobs is shared across boards
                     }
                 )
@@ -140,4 +141,7 @@ class Boards(Source):
         if not got:
             raise ValueError(f"{platform}:{board}: job {jid} not found (closed?)")
         lines = description_lines(got["html"]) if got.get("html") else got["lines"]
-        return lines, {"apply_url": got.get("url", "")}
+        info = {"apply_url": got.get("url", "")}
+        if len(got.get("locations") or []) > 1:  # several offices on the job page (#19)
+            info["locations"] = places(got["locations"])
+        return lines, info

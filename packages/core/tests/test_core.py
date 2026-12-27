@@ -11,6 +11,7 @@ from rtk_core.util import (
     age_minutes,
     job_dates,
     local_iso,
+    norm_url,
     posted_at_from,
     posted_text,
     salary_range,
@@ -237,3 +238,46 @@ def test_job_dates_backfill():
     saved = {"posted_at": "2026-01-01T00:00:00", "found_at": "2026-01-02T03:04:05", "posted": "2 Hours Ago"}
     assert job_dates(saved, "2026-01-05", runs) == ("2026-01-01T00:00:00", "2026-01-02T03:04:05")  # kept as saved
     assert job_dates({"run": 1}, "dry-run", runs) == ("", "")
+
+
+def test_package_tests_never_see_the_real_home_or_local_plugins():
+    """#6: the root conftest gives every package test an empty home of its own."""
+    import os
+
+    from rtk_core import plugins
+    from rtk_core.paths import Paths
+
+    p = Paths()
+    assert p.home != p.repo / "user"
+    assert not p.config.exists()
+    assert "RTK_PLUGIN_DIRS" not in os.environ
+    assert plugins.local_dirs() == []
+
+
+def test_local_dirs_reads_the_config_of_the_paths_given(tmp_path):
+    from rtk_core import plugins
+    from rtk_core.paths import Paths
+
+    home = tmp_path / "elsewhere"
+    home.mkdir()
+    (home / "toolkit.toml").write_text('[toolkit]\nplugin_dirs = ["plug"]\n')
+    got = plugins.local_dirs(Paths(home=home))
+    assert [d.name for d in got] == ["plug"]
+    assert plugins.local_dirs() == []  # the default (isolated) home has no config
+
+
+@pytest.mark.parametrize(
+    "a, b, same",
+    [
+        ("https://jobs.example.com/acme/1", "http://www.Jobs.Example.com/acme/1/", True),
+        ("https://example.com/j/1?utm_source=x&gh_src=y&ref=z", "https://example.com/j/1", True),
+        ("https://example.com/j/1#apply", "example.com/j/1", True),
+        ("https://example.com/j?gh_jid=5&b=2", "https://example.com/j?b=2&gh_jid=5&utm_medium=m", True),
+        ("https://example.com/j/1", "https://example.com/j/2", False),
+        ("https://example.com/j?gh_jid=5", "https://example.com/j?gh_jid=6", False),
+    ],
+)
+def test_norm_url(a, b, same):
+    """#20: tracking parameters, scheme, "www.", case of the host and a trailing slash don't count."""
+    assert (norm_url(a) == norm_url(b)) is same and norm_url(a)
+    assert norm_url("") == "" and norm_url(None) == ""

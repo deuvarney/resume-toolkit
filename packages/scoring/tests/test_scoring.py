@@ -293,3 +293,38 @@ def test_skills_from_description_when_a_job_has_no_tags(tmp_path):
     tagged = view(description="React and AWS", skills=["Go"])  # tags win when a job has them
     sk.annotate(tagged, {})
     assert tagged["skills"] == ["Go"] and sk.score(tagged, {})[0] == 0
+
+
+def test_applied_to_this_job_ignores_tracking_and_matches_other_sources(applied):
+    """#20: the log has https://example.com/job/1 for Acme Corp."""
+    v = view()
+    applied.annotate(v, {"company": "Acme Corp", "url": "http://www.example.com/job/1/?utm_source=feed&gh_src=x"})
+    assert v["applied"]["this_job"] is True
+    # the same job found by another source: linked as "Also on" before scoring
+    v = view(url="https://board.example/acme/77")
+    v["also_on"] = [{"source": "boards", "url": "https://example.com/job/1#apply"}]
+    applied.annotate(v, {"company": "Acme Corp", "url": "https://board.example/acme/77"})
+    assert v["applied"]["this_job"] is True
+    # another job at the same company: only the company-level "Applied" chip
+    v = view()
+    applied.annotate(v, {"company": "Acme Corp", "url": "https://example.com/job/2?utm_source=feed"})
+    assert v["applied"] is not None and v["applied"]["this_job"] is False
+    v = view()
+    applied.annotate(v, {"company": "Acme Corp", "url": "https://example.com/job/1?id=other"})
+    assert v["applied"]["this_job"] is False  # a real query parameter still tells postings apart
+
+
+def test_applied_reads_a_log_saved_with_a_byte_order_mark(tmp_path):
+    """#82: Excel's "CSV UTF-8" starts the file with a BOM; the header must still read."""
+    ctx = sandbox(tmp_path)
+    ref = ctx.paths.home / "reference"
+    ref.mkdir()
+    (ref / "applications.csv").write_bytes(
+        "company,role,salary,applied,updated,status,url\nAcme Corp,Engineer,,2026-01-02,,Pending,https://example.com/j/9\n".encode(
+            "utf-8-sig"
+        )
+    )
+    a = Applied(ctx, {**settings("applied"), "dirs": []})
+    v = view()
+    a.annotate(v, {"company": "Acme Corp", "url": "https://example.com/j/9"})
+    assert v["applied"] is not None and v["applied"]["this_job"] is True

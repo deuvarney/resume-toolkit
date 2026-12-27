@@ -551,3 +551,48 @@ def test_dry_run_never_reads_or_writes_the_retry_list(tmp_path):
     src = FlakySource(ctx, two_jobs()[:1], fail={"1000": 1})
     go(ctx, src)
     assert src.fetched == ["1000"] and (ctx.paths.jobs / "retry.json").read_text() == before
+
+
+def test_a_job_whose_places_are_all_abroad_goes_outside_the_us(ctx):
+    """#19: the listing said "2 Locations"; the job page listed Toronto and London."""
+
+    class Places(FakeSource):
+        def details(self, job):
+            lines, info = super().details(job)
+            if job["id"] == "1000":
+                info["locations"] = [{"name": "Toronto, Canada", "us": False}, {"name": "London, UK", "us": False}]
+            if job["id"] == "1001":
+                info["locations"] = [{"name": "London, UK", "us": False}, {"name": "Austin, TX", "us": True}]
+            return lines, info
+
+    jobs = [dict(j, location="2 Locations") for j in fake_jobs()[:2]]
+    go(ctx, Places(ctx, jobs))
+    s = state_of(ctx)
+    assert "1000" in s["non_us"] and "1000" not in s["matches"]
+    assert "1001" in s["matches"]  # one US place is enough
+    card = {v["id"]: v for v in page_data(ctx, ctx.today.isoformat())["jobs"]}["1001"]
+    assert [p["name"] for p in card["locations"]] == ["London, UK", "Austin, TX"]
+
+
+def test_failed_pages_are_named_on_the_page_with_what_happened_since(ctx):
+    """#4: a structured record per failed job page; the page data says its status."""
+    go(ctx, FlakySource(ctx, two_jobs(), fail={"1001": 1}))
+    s = state_of(ctx)
+    (rec,) = s["runs"][-1]["error_jobs"]
+    assert (rec["job_id"], rec["kind"], rec["attempt"]) == ("1001", "retry", 1)
+    assert rec["message"] == "connection reset by peer" and rec["text"] in s["runs"][-1]["errors"]
+    (item,) = page_data(ctx, ctx.today.isoformat())["error_jobs"]
+    assert (item["status"], item["attempt"], item["title"]) == ("retrying", 1, rec["title"])
+
+    go(ctx, FlakySource(ctx, []))  # the next run reads it
+    s = state_of(ctx)
+    (item,) = page_data(ctx, ctx.today.isoformat())["error_jobs"]
+    assert item["status"] == "fixed" and item["by"] == s["runs"][-1]["at"]
+
+
+def test_a_page_given_up_on_says_so(ctx):
+    go(ctx, FlakySource(ctx, two_jobs(), fail={"1001": 99}))
+    for _ in range(2):
+        go(ctx, FlakySource(ctx, [], fail={"1001": 99}))
+    (item,) = page_data(ctx, ctx.today.isoformat())["error_jobs"]
+    assert item["status"] == "gave_up"

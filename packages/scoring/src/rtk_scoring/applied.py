@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from rtk_core.api import Scorer
+from rtk_core.util import norm_url
 
 
 def row_url(row):
@@ -102,10 +103,10 @@ class Applied(Scorer):
         self._urls = set()
         tpath = self._resolve(s["table"]) if s.get("table") else None
         if tpath and tpath.exists():
-            with tpath.open(newline="") as f:
+            with tpath.open(newline="", encoding="utf-8-sig") as f:  # Excel's "CSV UTF-8" adds a BOM (#82)
                 for row in csv.DictReader(f):
                     if row_url(row):
-                        self._urls.add(row_url(row))
+                        self._urls.add(norm_url(row_url(row)))
                     for part in re.split(r"\s*[|/]\s*", row.get("company", "")):
                         e = entry(part)
                         if not e:
@@ -205,8 +206,12 @@ class Applied(Scorer):
     def annotate(self, view, job):
         view["applied"] = self.match(job.get("company", ""))
         if view["applied"] is not None:
-            # this very posting is in the log (by its URL), not just the company
-            view["applied"]["this_job"] = bool(job.get("url")) and job.get("url") in self._urls
+            # this very posting is in the log (by its URL), not just the company: tracking
+            # parameters, "www." and trailing slashes don't count, and the same job found
+            # by another source ("Also on", linked before scoring) counts too (#20)
+            urls = [job.get("url"), view.get("url"), job.get("apply_url")]
+            urls += [a.get("url") for a in view.get("also_on") or []]
+            view["applied"]["this_job"] = any(norm_url(u) in self._urls for u in urls if norm_url(u))
 
     def score(self, view, job):
         a = view.get("applied")

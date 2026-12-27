@@ -6,7 +6,16 @@ import pytest
 
 from rtk_core.api import Filters
 from rtk_core.testing import check_source, sandbox
-from rtk_source_kit import FeedSource, description_lines, is_us, parse_epoch, parse_iso, salary_text, workplace
+from rtk_source_kit import (
+    FeedSource,
+    description_lines,
+    is_us,
+    parse_epoch,
+    parse_iso,
+    places,
+    salary_text,
+    workplace,
+)
 
 
 @pytest.mark.parametrize(
@@ -63,3 +72,36 @@ def test_feed_source_floors_filters_and_contract(tmp_path):
     assert [j["id"] for j in check_source(src)] == ["tiny:1"]  # Canada isn't US; job 3 is too old
     src.use_filters(Filters(location="any", days=0))
     assert [j["id"] for j in next(iter(src.pages(1, 1))).jobs] == ["tiny:1", "tiny:2", "tiny:3"]
+
+
+def test_places_read_each_place_once():
+    """#19: a job's places as the us_location check reads them."""
+    assert places(["Austin, TX", " Toronto,  Canada ", "Austin, TX", ""]) == [
+        {"name": "Austin, TX", "us": True},
+        {"name": "Toronto, Canada", "us": False},
+    ]
+    assert places(None) == []
+
+
+@pytest.mark.parametrize(
+    "location, us",
+    [
+        ("Berlin, DE", False),  # Germany, not Delaware (#84)
+        ("Bangalore, IN", False),  # India, not Indiana
+        ("Bengaluru, KA", False),
+        ("Milan, MI", False),  # Milan's province code, not Michigan
+        ("Toronto, CA", False),
+        ("Remote - Americas (LATAM)", False),
+        ("Remote - South America", False),
+        ("Remote - US or LATAM", True),  # the US is named
+        ("Ann Arbor, MI", True),
+        ("Detroit, MI", True),
+        ("Indianapolis, IN", True),
+        ("Wilmington, DE", True),
+        ("Paris, TX", True),  # a US Paris with its state
+        ("Remote - Americas", True),
+        ("Berlin, DE or New York, USA", True),
+    ],
+)
+def test_is_us_reads_foreign_cities_and_latam(location, us):
+    assert is_us(location) is us

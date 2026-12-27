@@ -38,3 +38,42 @@ def test_index_merges_days_and_drops_missing_ones(tmp_path):
     v.publish("dry-run", "2026-01-06", state, cards, None)
     index = json.loads((data / "dates.json").read_text())
     assert list(index) == ["2026-01-06"]  # dry runs don't add, gone days drop out
+
+
+def rec(jid, kind="retry", attempt=1):
+    return {
+        "at": "09:00",
+        "kind": kind,
+        "attempt": attempt,
+        "job_id": jid,
+        "title": f"Job {jid}",
+        "company": "Acme",
+        "url": f"https://example.com/{jid}",
+        "message": "reset",
+        "text": f"09:00: {jid}",
+    }
+
+
+def test_error_jobs_status_from_the_day_the_retry_list_and_seen(tmp_path):
+    """#4: what happened to each job page that couldn't be read."""
+    from rtk_outputs.viewer import error_jobs
+
+    jobs = tmp_path / "jobs"
+    jobs.mkdir()
+    state = {
+        "runs": [
+            {"n": 1, "at": "09:00", "error_jobs": [rec("a"), rec("b"), rec("c", "gave_up", 3), rec("d")]},
+            {"n": 2, "at": "13:30"},
+        ],
+        "matches": {"a": {"run": 2}},
+        "rejected": {},
+        "non_us": {},
+    }
+    (jobs / "retry.json").write_text(json.dumps({"jobs": {"b": {"attempts": 2}}}))
+    (jobs / "seen.json").write_text(json.dumps({"ids": {"d": "2026-01-06"}}))
+    got = {e["job_id"]: e for e in error_jobs(state, jobs)}
+    assert (got["a"]["status"], got["a"]["by"]) == ("fixed", "13:30")
+    assert (got["b"]["status"], got["b"]["attempt"]) == ("retrying", 2)
+    assert got["c"]["status"] == "gave_up"
+    assert (got["d"]["status"], got["d"]["day"]) == ("fixed", "2026-01-06")  # read on a later day
+    assert error_jobs({"runs": [{"n": 1, "at": "09:00", "errors": ["old text"]}]}, jobs) == []  # older days
