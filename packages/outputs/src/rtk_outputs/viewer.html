@@ -254,6 +254,26 @@ tr.justadded>td{animation:added 2.4s ease-out}
   dialog[open]{display:flex;flex-direction:column}
   .dlg-body{max-height:none;flex:1}
 }
+/* saved views, compare, live alerts */
+.vsave{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.vsave .ff{flex:1;min-width:200px}
+.vlist{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.vitem{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center}
+.vitem input[type=text]{font:inherit;border:1px solid var(--line);border-radius:6px;padding:3px 6px;background:var(--bg);color:var(--ink);min-width:0}
+.vitem .vdesc{grid-column:1/-1;color:var(--muted);font-size:12.5px}
+.vitem .vbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cmp[aria-pressed=true]{color:#fff;background:var(--accent);border-color:var(--accent)}
+.card:has(.cmp[aria-pressed=true]){outline:2px solid var(--accent);outline-offset:1px}
+.cmpbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:20;display:flex;gap:12px;align-items:center;
+  padding:8px 14px;border:1px solid var(--accent);border-radius:999px;background:var(--card);box-shadow:var(--shadow);font-size:14px}
+.cmptable{border-collapse:collapse;width:100%;font-size:13px}
+.cmptable th,.cmptable td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.cmptable thead th{position:sticky;top:0;background:var(--card)}
+.cmptable tbody th{color:var(--muted);font-weight:600;white-space:nowrap}
+.cmptable tr.diff td{background:var(--accent-soft)}
+.cmptable ul{margin:0;padding-left:16px}
+.cmptable .t-muted{color:var(--muted);font-style:italic}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 </style>
 </head>
 <body>
@@ -277,6 +297,7 @@ tr.justadded>td{animation:added 2.4s ease-out}
         <option value="age">Sort: Newest</option><option value="company">Sort: Company</option>
       </select>
       <button class="btn" id="openfilters" type="button" aria-haspopup="dialog">Filters<span class="badge hidden" id="fcount"></span></button>
+      <button class="btn tool" id="openviews" type="button" aria-haspopup="dialog">Views</button>
       <button class="btn tool" id="opencompanies" type="button" aria-haspopup="dialog">Companies</button>
       <button class="btn tool hidden" id="openlog" type="button" aria-haspopup="dialog">To save<span class="badge" id="logcount"></span></button>
     </div>
@@ -342,6 +363,15 @@ tr.justadded>td{animation:added 2.4s ease-out}
           <button type="button" class="linkbtn" id="importmarks">Import</button>
           <input type="file" id="importfile" accept="application/json,.json" class="hidden"></p>
       </fieldset>
+      <fieldset><legend>Live run alerts</legend>
+        <div class="fgrid">
+          <label><input type="checkbox" id="a-on"> Alert me when a job scoring at least</label>
+          <label><select id="a-min" aria-label="Alert score">
+            <option value="60">60</option><option value="70">70</option><option value="80">80</option>
+            <option value="90">90</option></select> turns up during a live run</label>
+        </div>
+        <p class="hint" id="a-hint">Off by default. A browser notification if you allow it, otherwise a message on this page and a count in the tab title. No sound.</p>
+      </fieldset>
       <fieldset><legend>Keyboard</legend>
         <div class="keys">
           <span><kbd>/</kbd></span><span>Search</span>
@@ -386,6 +416,39 @@ tr.justadded>td{animation:added 2.4s ease-out}
     </div>
   </form>
 </dialog>
+
+<dialog id="viewsdlg" aria-labelledby="vtitle">
+  <form method="dialog" novalidate>
+    <div class="dlg-head"><h2 id="vtitle">Views</h2><button class="btn" value="done" aria-label="Close">✕</button></div>
+    <div class="dlg-body">
+      <div class="vsave">
+        <label class="ff"><span>Save the current filters and sort as</span><input id="viewname" type="text" maxlength="60" placeholder="e.g. Remote frontend 60+"></label>
+        <button type="button" class="btn primary" id="saveview">Save view</button>
+      </div>
+      <p class="hint" id="viewnow"></p>
+      <div id="viewlist"></div>
+    </div>
+    <div class="dlg-foot"><span class="spacer"></span><button class="btn primary" value="done">Done</button></div>
+  </form>
+</dialog>
+
+<dialog id="cmpdlg" class="wide" aria-labelledby="cmptitle">
+  <form method="dialog" novalidate>
+    <div class="dlg-head"><h2 id="cmptitle">Compare jobs</h2><button class="btn" value="done" aria-label="Close">✕</button></div>
+    <div class="dlg-body" id="cmpbody"></div>
+    <div class="dlg-foot">
+      <span class="hint">Highlighted rows differ.</span>
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="cmpclear2">Clear selection</button>
+      <button class="btn primary" value="done">Done</button>
+    </div>
+  </form>
+</dialog>
+<div id="comparebar" class="cmpbar hidden" role="region" aria-label="Compare jobs">
+  <span id="cmpcount"></span>
+  <button type="button" class="btn primary" id="cmpopen">Compare</button>
+  <button type="button" class="linkbtn" id="cmpclear">Clear</button>
+</div>
 
 <button id="totop" type="button" aria-label="Back to top">↑</button>
 <div id="tip" role="tooltip" aria-hidden="true"></div>
@@ -916,6 +979,7 @@ function card(j) {
       j.posting ? h("a", {class: "ib", href: j.posting, target: "_blank", "aria-label": "Saved posting",
         tip: "Open the saved posting\n(the local copy, in case the listing goes away)"}, icon("file")) : null,
       researchMenu(j),
+      compareButton(j),
       h("button", {class: "ib", type: "button", "aria-label": "Copy tailoring request",
         tip: "Copy a tailoring request (t)\nPaste it into Claude Code",
         onclick: async () => toast(await copyText(tailorRequest(j)) ? "Tailoring request copied. Paste it into Claude Code." : "Couldn't reach the clipboard")}, icon("clipboard"))),
@@ -982,7 +1046,7 @@ function render(keep = false) {
   autoLogged(d);
   const title = d.saved ? "Marked jobs · all days" : "Job matches · " + d.day;
   $("title").textContent = title;
-  document.title = title;
+  document.title = alertPrefix() + title;
   $("f-newwrap").classList.toggle("hidden", d.saved || d.runs.length <= 1);
   buildLevels(d);
   if (d.saved) {
@@ -1159,6 +1223,7 @@ function apply() {
   renderActive(msg + (shown === total ? sum : "") + (folded ? ` · ${folded} folded under their company` : ""));
   renderTiles();
   saveFilters();
+  updateViewsButton();
   if (CURSOR) {
     const c = document.querySelector(`#main .card[data-id="${CSS.escape(CURSOR)}"]`);
     document.querySelectorAll("#main .card.cursor").forEach(x => x.classList.remove("cursor"));
@@ -1551,9 +1616,11 @@ async function poll() {
   if (day !== DAY) return;  // the user switched days meanwhile
   const next = JOBWATCH[day];
   if (next && next.live && DATA.live && next.live.updated !== DATA.live.updated) {
+    const fresh = next.jobs.filter(j => !KNOWN.has(j.id) && !ARRIVED.has(j.id));
     for (const j of next.jobs) if (!KNOWN.has(j.id)) ARRIVED.add(j.id);
     DATA = next;
     render(true);
+    liveAlerts(fresh);
   } else {
     liveBanner();  // re-check "stopped responding"
   }
@@ -1674,11 +1741,254 @@ document.addEventListener("click", e => {
   document.querySelectorAll("details.menu[open]").forEach(m => { if (!m.contains(e.target)) m.open = false; });
 });
 
+// ---- saved views: named filters + sort + grouping, kept on this browser.
+// A view is the query part of the page's URL ("score=70&remote=1"), so every view
+// is also a link ("#<day>&<query>") and old URLs keep working unchanged.
+// [{name, qs, default}]. Export/import: "jobwatch.views" (VIEWS_KEY) belongs in the stored-keys list.
+const VIEWS_KEY = "jobwatch.views";
+function loadViews() {
+  const v = lsGet(VIEWS_KEY, []);
+  return Array.isArray(v) ? v.filter(x => x && typeof x.name === "string" && typeof x.qs === "string") : [];
+}
+let VIEWS = loadViews();
+const viewMatching = () => VIEWS.find(v => v.qs === filtersTo(F)) || null;
+function defaultViewFilters() {
+  const v = VIEWS.find(x => x.default);
+  return v ? filtersFrom(new URLSearchParams(v.qs)) : null;
+}
+const viewUrl = v => location.href.split("#")[0] + "#" + (DAY || "") + (v.qs ? "&" + v.qs : "");
+const SORT_NAMES = {score: "Recommended", salary: "Salary", age: "Newest", company: "Company"};
+// "Score 70+ · Fully remote · Sort: Salary", from a view's query
+function describeQs(qs) {
+  const saved = F;
+  F = filtersFrom(new URLSearchParams(qs));
+  const parts = activeFilters().map(([label]) => label);
+  if (F.sort !== DEFAULTS.sort) parts.push("Sort: " + (SORT_NAMES[F.sort] || F.sort));
+  F = saved;
+  return parts.length ? parts.join(" · ") : "No filters (everything except skipped, recommended order)";
+}
+function updateViewsButton() {
+  const v = viewMatching();
+  $("openviews").textContent = v ? `View: ${v.name}` : "Views";
+}
+function saveViews() {
+  lsSet(VIEWS_KEY, VIEWS);
+  updateViewsButton();
+  if ($("viewsdlg").open) renderViews();
+}
+function applyView(v) {
+  F = filtersFrom(new URLSearchParams(v.qs));
+  syncDialog();
+  apply();
+  toast(`Showing view “${v.name}”`);
+}
+function saveCurrentView() {
+  const name = $("viewname").value.trim();
+  if (!name) { toast("Give the view a name first"); $("viewname").focus(); return; }
+  const qs = filtersTo(F), old = VIEWS.find(v => v.name.toLowerCase() === name.toLowerCase());
+  if (old) old.qs = qs; else VIEWS.push({name, qs, default: false});
+  $("viewname").value = "";
+  saveViews();
+  toast(old ? `Updated view “${old.name}”` : `Saved view “${name}”`);
+}
+function moveView(i, step) {
+  const k = i + step;
+  if (k < 0 || k >= VIEWS.length) return;
+  [VIEWS[i], VIEWS[k]] = [VIEWS[k], VIEWS[i]];
+  saveViews();
+}
+function setDefaultView(i) {
+  VIEWS.forEach((v, n) => { v.default = n === i; });
+  saveViews();
+}
+function deleteView(i) {
+  const [gone] = VIEWS.splice(i, 1);
+  saveViews();
+  toast(`Deleted view “${gone.name}”`, () => { VIEWS.splice(i, 0, gone); saveViews(); });
+}
+function renderViews() {
+  $("viewnow").textContent = "Now: " + describeQs(filtersTo(F));
+  const none = h("label", {}, h("input", {type: "radio", name: "defview", checked: !VIEWS.some(v => v.default),
+    onchange: () => setDefaultView(-1)}), " Open the page with the filters I used last");
+  $("viewlist").replaceChildren(
+    VIEWS.length ? h("ol", {class: "vlist"}, VIEWS.map((v, i) => h("li", {class: "vitem", "data-view": v.name},
+      h("input", {type: "text", value: v.name, "aria-label": `Rename view ${v.name}`, maxLength: 60,
+        onchange: e => { const n = e.target.value.trim(); if (n) { v.name = n; saveViews(); } else e.target.value = v.name; }}),
+      h("span", {class: "vbtns"},
+        h("button", {class: "btn primary", type: "button", "data-act": "apply", onclick: () => { applyView(v); $("viewsdlg").close(); }}, "Show"),
+        h("button", {class: "linkbtn", type: "button", "data-act": "up", "aria-label": `Move ${v.name} up`, disabled: i === 0, onclick: () => moveView(i, -1)}, "↑"),
+        h("button", {class: "linkbtn", type: "button", "data-act": "down", "aria-label": `Move ${v.name} down`, disabled: i === VIEWS.length - 1, onclick: () => moveView(i, 1)}, "↓"),
+        h("button", {class: "linkbtn", type: "button", "data-act": "link", onclick: async () => toast(await copyText(viewUrl(v)) ? "Link copied" : "Couldn't reach the clipboard")}, "Copy link"),
+        h("button", {class: "linkbtn", type: "button", "data-act": "delete", "aria-label": `Delete view ${v.name}`, onclick: () => deleteView(i)}, "Delete")),
+      h("span", {class: "vdesc"}, describeQs(v.qs)),
+      h("label", {class: "vdesc"}, h("input", {type: "radio", name: "defview", checked: !!v.default, "data-act": "default",
+        onchange: () => setDefaultView(i)}), " Open the page with this view")))) : h("p", {class: "hint"}, "No saved views yet."),
+    VIEWS.length ? h("p", {class: "hint"}, none) : null);
+}
+$("openviews").addEventListener("click", () => { renderViews(); $("viewsdlg").showModal(); $("viewname").focus(); });
+$("saveview").addEventListener("click", saveCurrentView);
+$("viewname").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveCurrentView(); } });
+
+// ---- compare: pick 2–3 cards, see them side by side. The picks are kept while
+// you switch days (in memory only) until cleared.
+const COMPARE = new Map();  // id -> job
+const COMPARE_MAX = 3;
+function compareButton(j) {
+  const on = COMPARE.has(j.id);
+  return h("button", {class: "ib cmp", type: "button", "aria-pressed": String(on), "aria-label": "Compare",
+    tip: `Compare with other jobs (up to ${COMPARE_MAX})`, onclick: () => toggleCompare(j)}, "⇄");
+}
+function toggleCompare(j) {
+  if (COMPARE.has(j.id)) COMPARE.delete(j.id);
+  else if (COMPARE.size >= COMPARE_MAX) { toast(`Compare up to ${COMPARE_MAX} jobs at a time`); return; }
+  else COMPARE.set(j.id, {...j, _day: j._day || DAY});
+  refreshCompare();
+}
+function clearCompare() { COMPARE.clear(); refreshCompare(); if ($("cmpdlg").open) $("cmpdlg").close(); }
+function refreshCompare() {
+  document.querySelectorAll("#main .card.job").forEach(el => {
+    const b = el.querySelector(".cmp"); if (b) b.setAttribute("aria-pressed", String(COMPARE.has(el.dataset.id)));
+  });
+  const n = COMPARE.size;
+  $("comparebar").classList.toggle("hidden", !n);
+  $("cmpcount").textContent = n === 1 ? "1 job picked · pick another to compare" : `${n} jobs picked`;
+  $("cmpopen").disabled = n < 2;
+  if ($("cmpdlg").open) { if (n < 2) $("cmpdlg").close(); else renderCompare(); }
+}
+const listOrNull = xs => (xs && xs.length ? xs : null);
+function eligibilityText(j) {
+  const e = j.eligibility;
+  if (e && e.verdict) return [`${e.verdict}${e.reason ? ": " + e.reason : ""}`, ...(e.evidence || []).map(x => `“${x}”`)];
+  const loc = (j.warnings || []).filter(w => (w.stacks || []).includes("Location"));
+  return loc.length ? loc.map(w => `${w.reason}: “${w.line}”`) : null;
+}
+function ratingText(j) {
+  const s = j.signals, r = s && overallRating(s);
+  if (r == null) return null;
+  return [`${r.toFixed(1)} overall`, ...(s.ratings || []).map(x => `${x.source} ${x.rating}${x.reviews ? ` (${x.reviews} reviews)` : ""}`)];
+}
+function appliedText(j) {
+  const a = j.applied;
+  if (!a) return "No";
+  if (a.current) return "Current employer";
+  return listOrNull(a.history) || [["Applied", a.when, a.status].filter(Boolean).join(" · ")];
+}
+// [label, value(job) -> string | string[] | Node | null, what an empty list means]
+const COMPARE_ROWS = [
+  ["Score", j => (j.score != null ? String(j.score) : null)],
+  ["What added points", j => listOrNull((j.score_why || []).filter(w => /^\+/.test(w))), "nothing"],
+  ["What took points off", j => listOrNull((j.score_why || []).filter(w => /^[−-]/.test(w))), "nothing"],
+  ["Your stack in it", j => listOrNull(j.my_skills), "none of yours named"],
+  ["Stack you lack", j => listOrNull(j.lacking_skills), "none"],
+  ["Dealbreakers", j => listOrNull([...(j.lacking_stacks || []), ...(j.blockers || [])]), "none"],
+  ["Warnings", j => listOrNull((j.warnings || []).map(w => `${(w.stacks || []).join("/")} ${w.reason}`)), "none"],
+  ["Salary", j => j.salary || null],
+  ["Workplace", j => j.workplace || null],
+  ["Location", j => j.location || null],
+  ["Location check", j => eligibilityText(j), "no limits found"],
+  ["Level", j => j.level || null],
+  ["Company rating", j => ratingText(j)],
+  ["Layoffs", j => (j.signals && j.signals.layoffs ? layoffNote(j.signals).textContent.trim() : null), "none recorded"],
+  ["Applied before", j => appliedText(j)],
+  ["Posted", j => j.posted_at || j.posted || null],
+  ["Found", j => j.found_at || j._day || null],
+];
+const cellText = v => (v == null ? "" : Array.isArray(v) ? v.join("\n") : String(v));
+function compareRows(jobs) {
+  return COMPARE_ROWS.map(([label, get, empty]) => {
+    const values = jobs.map(j => { const v = get(j); return v == null && empty ? empty : v; });
+    const texts = values.map(cellText);
+    return {label, values, diff: new Set(texts).size > 1};
+  });
+}
+function renderCompare() {
+  const jobs = [...COMPARE.values()];
+  const cell = v => v == null ? h("span", {class: "t-muted"}, "not given")
+    : Array.isArray(v) ? (v.length === 1 ? v[0] : h("ul", {}, v.map(x => h("li", {}, x)))) : v;
+  const head = h("tr", {}, h("th", {scope: "col"}, h("span", {class: "sr-only"}, "Field")), jobs.map(j => h("th", {scope: "col", "data-id": j.id},
+    h("a", {href: safeUrl(j.url), target: "_blank", rel: "noopener"}, j.title), h("br"), j.company,
+    h("br"), h("button", {class: "linkbtn", type: "button", "aria-label": `Remove ${j.title} from compare`, onclick: () => { COMPARE.delete(j.id); refreshCompare(); }}, "Remove"))));
+  const rows = compareRows(jobs).map(r => h("tr", {class: r.diff ? "diff" : "", "data-row": r.label},
+    h("th", {scope: "row"}, r.label, r.diff ? h("span", {class: "sr-only"}, " (differs)") : null), r.values.map(v => h("td", {}, cell(v)))));
+  const links = h("tr", {"data-row": "Links"}, h("th", {scope: "row"}, "Links"), jobs.map(j => h("td", {},
+    h("a", {href: safeUrl(j.url), target: "_blank", rel: "noopener"}, "Posting"),
+    j.posting ? [" · ", h("a", {href: j.posting, target: "_blank"}, "Saved copy")] : null)));
+  $("cmpbody").replaceChildren(h("table", {class: "cmptable"}, h("thead", {}, head), h("tbody", {}, rows, links)));
+}
+$("cmpopen").addEventListener("click", () => { if (COMPARE.size < 2) return; renderCompare(); $("cmpdlg").showModal(); });
+$("cmpclear").addEventListener("click", clearCompare);
+$("cmpclear2").addEventListener("click", clearCompare);
+
+// ---- live alerts: opt-in. While a run is live, each newly arrived card at or above
+// the chosen score alerts once: a browser notification when allowed, otherwise a
+// message on the page and a count in the tab title. Never on a reload (only cards
+// that arrive while the page is open), never a sound.
+const ALERTS_KEY = "jobwatch.alerts";
+let ALERTS = {on: false, min: 70, ...lsGet(ALERTS_KEY, {})};
+const ALERTED = new Set();
+let ALERT_UNSEEN = 0;
+function alertPrefix() { return ALERT_UNSEEN ? `(${ALERT_UNSEEN}) ` : ""; }
+function setAlertTitle() { document.title = alertPrefix() + document.title.replace(/^\(\d+\) /, ""); }
+const canNotify = () => typeof Notification !== "undefined" && Notification.permission === "granted";
+function focusCard(id) {
+  const el = document.querySelector(`#main .card[data-id="${CSS.escape(id)}"]`);
+  if (!el) return;
+  document.querySelectorAll("#main .card.cursor").forEach(x => x.classList.remove("cursor"));
+  CURSOR = id;
+  el.classList.add("cursor");
+  el.scrollIntoView({block: "start", behavior: "auto"});
+}
+function liveAlerts(fresh) {
+  if (!ALERTS.on) return [];
+  const hits = fresh.filter(j => (j.status === "match" || j.status === "less") && (j.score ?? 0) >= ALERTS.min && !ALERTED.has(j.id));
+  const onPage = [];
+  for (const j of hits) {
+    ALERTED.add(j.id);
+    if (canNotify()) {
+      try {
+        const n = new Notification(`★ ${j.score} · ${j.title}`, {body: j.company, tag: "jobwatch-" + j.id, silent: true});
+        n.onclick = () => { window.focus(); focusCard(j.id); if (n.close) n.close(); };
+        continue;
+      } catch (e) { /* fall back to the page */ }
+    }
+    onPage.push(j);
+  }
+  if (onPage.length) {
+    ALERT_UNSEEN += onPage.length;
+    setAlertTitle();
+    const first = onPage[0];
+    toast(onPage.length === 1 ? `New job scoring ${first.score}: ${first.title} at ${first.company}`
+      : `${onPage.length} new jobs scoring ${ALERTS.min}+`, null, ["Show", () => focusCard(first.id)]);
+  }
+  return hits.map(j => j.id);
+}
+function clearAlertCount() { if (ALERT_UNSEEN) { ALERT_UNSEEN = 0; setAlertTitle(); } }
+window.addEventListener("focus", clearAlertCount);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") clearAlertCount(); });
+function syncAlerts() {
+  $("a-on").checked = !!ALERTS.on;
+  $("a-min").value = String(ALERTS.min);
+  const perm = typeof Notification === "undefined" ? "unsupported" : Notification.permission;
+  $("a-hint").textContent = !ALERTS.on ? "Off. A browser notification if you allow it, otherwise a message on this page and a count in the tab title. No sound."
+    : perm === "granted" ? "On: browser notifications (no sound)."
+    : "On: a message on this page and a count in the tab title" + (perm === "denied" ? " (notifications are blocked for this page)." : ".");
+}
+$("a-on").addEventListener("change", () => {
+  ALERTS.on = $("a-on").checked;
+  lsSet(ALERTS_KEY, ALERTS);
+  if (ALERTS.on && typeof Notification !== "undefined" && Notification.permission === "default") {
+    try { Promise.resolve(Notification.requestPermission()).then(syncAlerts, syncAlerts); } catch (e) { /* page fallback */ }
+  }
+  syncAlerts();
+});
+$("a-min").addEventListener("change", () => { ALERTS.min = +$("a-min").value || 70; lsSet(ALERTS_KEY, ALERTS); syncAlerts(); });
+syncAlerts();
+
 // ---- start
 loadScript("data/index.js").catch(() => {}).then(() => {
   const days = (JOBWATCH.days || []).slice().sort().reverse();
   const {day, params} = parseHash();
-  F = [...params.keys()].length ? filtersFrom(params) : {...DEFAULTS, ...lsGet("jobwatch.filters", {})};
+  F = [...params.keys()].length ? filtersFrom(params) : (defaultViewFilters() || {...DEFAULTS, ...lsGet("jobwatch.filters", {})});
   if (!Array.isArray(F.levelsoff)) F.levelsoff = [];
   const want = day || days[0];
   if (want && want !== SAVED && !days.includes(want)) days.unshift(want);   // e.g. dry-run
