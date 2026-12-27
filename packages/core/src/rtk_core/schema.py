@@ -78,7 +78,10 @@ def settings_schema(cls) -> dict[str, dict[str, Any]]:
             spec["advanced"] = True
         if key == "delay_seconds" and hasattr(cls, "min_delay"):  # a source's pacing floor
             spec["min"] = cls.min_delay
-        spec.update(declared.get(key, {}))
+        mine = declared.get(key, {})
+        if "type" in mine and mine["type"] != spec["type"] and "advanced" not in mine:
+            spec.pop("advanced", None)  # inferred from a bare default ([] -> "list"); the declared type decides
+        spec.update(mine)
         if spec["type"] not in TYPES:
             raise ValueError(f"{getattr(cls, 'name', cls)}: setting {key!r} has unknown type {spec['type']!r}")
         spec.setdefault("label", label_of(key))

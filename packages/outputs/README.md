@@ -44,23 +44,36 @@ Job watcher outputs:
   `stages` (`screen:2026-01-05; technical:2026-01-12:note`), added to the header the
   first time a row uses them; older logs without them load and are written as they are.
 - **Preferences page** (`user/jobs/preferences.html`, "Preferences" in the results
-  page toolbar): your skills (with suggestions from skill names seen on saved cards),
+  page toolbar), in sections with a side navigation (Profile, Skills, Unwanted,
+  Scoring, Role focus, Sources, Tracking, Advanced), a settings search and a "Changed
+  only" filter: your skills (with suggestions from skill names seen on saved cards),
   what you don't want (dealbreakers and less-preferred stacks, added by name as
-  whole-word patterns; title words that skip a job), scoring, and each source's limits,
-  per profile. Every value shows where it comes from (default, `[plugins.*]`, or a
-  profile), and changes go either to every profile (`[plugins.<name>]`) or to the
-  chosen profile only (`[profiles.<name>.plugins.<plugin>]`). "New profile…" adds one
-  that extends another, optionally from the frontend-leaning template. With
-  `toolkit.toml` connected (the home folder, shared with the results page's Files, or
-  the file itself) "Save" edits it in place: only the changed values, comments and
-  layout kept, read back and checked before writing, a dated copy beside it and a
-  changelog line first, undo from the toast. What it can't change safely (a table
-  written inline, dotted keys) it refuses and shows the TOML snippet instead; not
-  connected, copy the snippet. It also builds the `scripts/jobwatch.sh` command for one
-  run, and previews how the stack points of the latest day's cards would move. The
-  viewer writes `data/settings.js` (each plugin's settings schema, your settings as
-  written, profiles, the template, `data/skills.json`'s skill counts), `preferences.html`
-  and `shared.js` (the file-access code both pages use) at every publish.
+  whole-word patterns; title words that skip a job), scoring, role focus (title
+  bonuses, levels, industries, the backend deduction), each source's limits, and
+  tracking, per profile. Plumbing (URLs, files, caches, back-off) sits under each
+  part's Advanced. Every value carries a coloured, labelled badge for where it comes
+  from (default, `[plugins.*]`, a profile, unsaved, a problem; legend in the nav) and an
+  ⓘ tooltip with its help; changes go either to every profile (`[plugins.<name>]`) or
+  to the chosen profile only (`[profiles.<name>.plugins.<plugin>]`). Every pattern
+  setting has a **Test** button: a tester that runs the Python pattern in the page
+  (leading `(?i)`-style flags and `(?P<name>…)` translated, what JavaScript can't run
+  the same way said), highlights matches in your own text and counts matches in your
+  saved jobs' titles or posting text, and can write the pattern back. "New profile…"
+  starts from a template: Blank, Frontend-leaning, Full-stack balanced,
+  Backend-leaning, Platform / DevOps, Data / ML or Mobile (none touch your skills).
+  Unsaved changes show in a bar at the bottom; **Review & save** (or Cmd/Ctrl+S) lists
+  each change with where it goes and what it adds or removes, with an editable
+  changelog line. With `toolkit.toml` connected (the home folder, shared with the
+  results page's Files, or the file itself) it edits the file in place: only the
+  changed values, comments and layout kept, read back and checked before writing, a
+  dated copy beside it and the changelog line first, undo from the toast. What it
+  can't change safely (a table written inline, dotted keys) it refuses and shows the
+  TOML snippet instead; not connected, copy the snippet. It also builds the
+  `scripts/jobwatch.sh` command for one run, and previews how the stack points of the
+  latest day's cards would move. The viewer writes `data/settings.js` (each plugin's
+  settings schema, your settings as written, profiles, the templates,
+  `data/skills.json`'s skill counts), `preferences.html` and `shared.js` (the
+  file-access code both pages use) at every publish.
 - `report` is the day's results as Markdown (`user/jobs/<day>.md`).
 
 <!-- generated: uv run toolkit readmes (edit above this line, not below) -->

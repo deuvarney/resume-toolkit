@@ -2,7 +2,7 @@
 <!-- Preferences page. TEMPLATE: edit this file in packages/outputs/src/rtk_outputs/; the viewer
      output copies it to jobs/preferences.html next to index.html. It reads data/settings.js
      (each plugin's settings schema, your [plugins.*] and [profiles.*] as written, the
-     frontend-leaning template, skill names seen on saved cards) and, once you connect your
+     role templates for new profiles, skill names seen on saved cards) and, once you connect your
      home folder or toolkit.toml, the file itself. Saving edits toolkit.toml in place: only
      the lines you changed, comments and layout kept, a dated backup and a changelog line
      first. Not connected: copy a TOML snippet or a scripts/jobwatch.sh command instead.
@@ -13,120 +13,364 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Preferences</title>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--muted:#5d6678;--line:#e3e6ec;--accent:#2952cc;
---accent-soft:#e8eefc;--warn:#9a5b00;--warn-soft:#fff3dc;--bad:#b42318;--bad-soft:#fde8e7;--good:#1a7f45;--good-soft:#e3f5ea;
---shadow:0 10px 30px rgba(20,30,50,.18);color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b1f27;--ink:#e6e9ef;--muted:#9aa3b5;--line:#2c323d;--accent:#8aa8ff;
---accent-soft:#232c45;--warn:#f0b75a;--warn-soft:#3a2e17;--bad:#ff8a80;--bad-soft:#3d1f1d;--good:#6fd59a;--good-soft:#173325;
---shadow:0 10px 30px rgba(0,0,0,.5);color-scheme:dark}}
+/* ---- tokens: colour (light / dark), type scale, spacing scale, controls */
+:root{
+  --bg:#f5f6f8;--card:#fff;--raise:#fbfbfc;--ink:#1b2130;--muted:#5a6375;--faint:#7a8396;--line:#e1e4ea;--line-strong:#cfd4dd;
+  --accent:#2453c9;--accent-ink:#fff;--accent-soft:#e7eefc;
+  --warn:#8f5200;--warn-soft:#fff2d6;--bad:#b42318;--bad-soft:#fde8e7;--good:#16723e;--good-soft:#e2f4e8;
+  /* where a value comes from */
+  --o-default:#5a6375;--o-default-bg:#eef0f4;--o-base:#1d55c0;--o-base-bg:#e5eefe;
+  --o-profile:#7536b8;--o-profile-bg:#f2e9fd;--o-edit:#8f5200;--o-edit-bg:#fff2d6;--o-bad:#b42318;--o-bad-bg:#fde8e7;
+  --shadow:0 12px 32px rgba(20,30,50,.16);--shadow-sm:0 1px 2px rgba(20,30,50,.06);
+  --font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --fs-title:26px;--fs-h2:19px;--fs-h3:15px;--fs-body:15px;--fs-small:13px;--fs-xs:12px;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;
+  --r-sm:6px;--r:8px;--r-lg:12px;--ctl-h:34px;--ctl-h-sm:28px;
+  color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#111419;--card:#1a1e26;--raise:#1f242d;--ink:#e7eaf0;--muted:#a0a8b8;--faint:#848c9c;--line:#2b313c;--line-strong:#3a414e;
+  --accent:#8aa8ff;--accent-ink:#0d1220;--accent-soft:#222c46;
+  --warn:#f0b75a;--warn-soft:#3a2e17;--bad:#ff8a80;--bad-soft:#3d1f1d;--good:#6fd59a;--good-soft:#173325;
+  --o-default:#a0a8b8;--o-default-bg:#262b35;--o-base:#94b5ff;--o-base-bg:#1e2a45;
+  --o-profile:#caa5ff;--o-profile-bg:#2c2340;--o-edit:#f0b75a;--o-edit-bg:#3a2e17;--o-bad:#ff8a80;--o-bad-bg:#3d1f1d;
+  --shadow:0 12px 32px rgba(0,0,0,.5);--shadow-sm:none;color-scheme:dark}}
+:root[data-theme=dark]{
+  --bg:#111419;--card:#1a1e26;--raise:#1f242d;--ink:#e7eaf0;--muted:#a0a8b8;--faint:#848c9c;--line:#2b313c;--line-strong:#3a414e;
+  --accent:#8aa8ff;--accent-ink:#0d1220;--accent-soft:#222c46;
+  --warn:#f0b75a;--warn-soft:#3a2e17;--bad:#ff8a80;--bad-soft:#3d1f1d;--good:#6fd59a;--good-soft:#173325;
+  --o-default:#a0a8b8;--o-default-bg:#262b35;--o-base:#94b5ff;--o-base-bg:#1e2a45;
+  --o-profile:#caa5ff;--o-profile-bg:#2c2340;--o-edit:#f0b75a;--o-edit-bg:#3a2e17;--o-bad:#ff8a80;--o-bad-bg:#3d1f1d;
+  --shadow:0 12px 32px rgba(0,0,0,.5);--shadow-sm:none;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-.wrap{max-width:980px;margin:0 auto;padding:24px 16px 120px}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs-body)/1.55 var(--font);-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--accent)}
-header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;justify-content:space-between;margin-bottom:12px}
-header h1{margin:0 0 2px;font-size:24px}
-.sub{color:var(--muted);margin:0;font-size:14px}
+code{font-family:var(--mono);font-size:.88em}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.toolbar{position:sticky;top:0;z-index:3;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);margin-bottom:12px;
-  display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
-select,input[type=text],input[type=number],textarea{padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
-input[type=number]{width:7.5em}
-input[type=text]{max-width:100%}
-.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer;white-space:nowrap}
-.btn:hover{border-color:var(--accent)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-.btn:disabled{opacity:.5;cursor:not-allowed}
-.linkbtn{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font-size:13px}
-.linkbtn:hover{text-decoration:underline}
-.target{display:inline-flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:14px}
-.conn{font-size:13px;color:var(--muted)}
-.conn[data-state=ok]{color:var(--good)}
-.conn[data-state=prompt],.conn[data-state=error]{color:var(--warn)}
-section.sec{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 14px}
-section.sec h2{font-size:17px;margin:0 0 2px}
-section.sec > .hint{margin:0 0 10px}
-.hint{color:var(--muted);font-size:13px}
-.plug{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
-.plug h3{font-size:14.5px;margin:0 0 6px;text-transform:capitalize}
-.plug h3 .hint{text-transform:none;font-weight:400}
-.field{display:grid;grid-template-columns:minmax(180px,1fr) 2fr;gap:4px 14px;align-items:start;padding:5px 0}
-.field .lbl{font-size:14px}
-.field .help{display:block;color:var(--muted);font-size:12.5px}
-.field .ctl{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;min-width:0}
-.origin{font-size:11.5px;border-radius:999px;padding:0 7px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
-.origin[data-o=changed]{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
-.origin[data-o=profile]{border-color:var(--good);color:var(--good)}
-.err{color:var(--bad);font-size:12.5px}
-.chips{display:flex;flex-wrap:wrap;gap:5px}
-.chip{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:999px;padding:0 4px 0 9px;font-size:13px;background:var(--bg)}
-.chip button{border:0;background:none;cursor:pointer;color:var(--muted);font-size:14px;padding:0 4px}
-.chip button:hover{color:var(--bad)}
-.chip.new{border-color:var(--accent)}
-table.kv{border-collapse:collapse;width:100%;font-size:13.5px}
-table.kv td{border-top:1px solid var(--line);padding:4px 6px;vertical-align:top}
-pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow:auto;font-size:12.5px;white-space:pre-wrap;word-break:break-word;max-width:100%}
-details.adv{margin-top:8px}
-details.adv summary{cursor:pointer;color:var(--muted);font-size:13px}
-.pending{position:sticky;bottom:0;z-index:3;background:var(--card);border:1px solid var(--accent);border-radius:12px;padding:10px 14px;
-  box-shadow:var(--shadow);margin-top:14px}
 .hidden{display:none !important}
-.pending ul{margin:4px 0 8px;padding-left:18px;font-size:13.5px;max-height:30vh;overflow:auto}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.muted{color:var(--muted)}
+.small{font-size:var(--fs-small)}
+
+/* ---- buttons: one system. primary / secondary (default) / quiet / danger; .sm is smaller */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--ctl-h);padding:0 14px;border-radius:var(--r);
+  border:1px solid var(--line-strong);background:var(--card);color:var(--ink);font-weight:500;font-size:14px;line-height:1;
+  cursor:pointer;white-space:nowrap;text-decoration:none;transition:background .12s,border-color .12s,color .12s}
+.btn:hover{border-color:var(--accent);background:var(--raise)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled,.btn[aria-disabled=true]{opacity:.5;cursor:not-allowed;transform:none}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.primary:hover{filter:brightness(1.06);background:var(--accent)}
+.btn.quiet{background:transparent;border-color:transparent;color:var(--accent)}
+.btn.quiet:hover{background:var(--accent-soft);border-color:transparent}
+.btn.danger{color:var(--bad);border-color:var(--line-strong)}
+.btn.danger:hover{background:var(--bad-soft);border-color:var(--bad)}
+.btn.sm{height:var(--ctl-h-sm);padding:0 10px;font-size:13px;border-radius:var(--r-sm)}
+.btn .ic{font-size:15px;line-height:1}
+/* inputs match the button height */
+select,input[type=text],input[type=number],input[type=search],textarea{height:var(--ctl-h);padding:0 10px;border:1px solid var(--line-strong);
+  border-radius:var(--r);background:var(--card);color:var(--ink);font-size:14px;min-width:0}
+textarea{height:auto;padding:8px 10px;line-height:1.5;resize:vertical}
+input[type=number]{width:8em;font-variant-numeric:tabular-nums}
+input.wide{width:min(100%,34em)}
+input.rx{font-family:var(--mono);font-size:13px;width:min(100%,38em)}
+#rxpat{width:100%}
+input[type=checkbox],input[type=radio]{width:16px;height:16px;accent-color:var(--accent);margin:0}
+select:hover,input:hover,textarea:hover{border-color:var(--faint)}
+
+/* ---- page frame */
+.wrap{max-width:1180px;margin:0 auto;padding:var(--s5) var(--s4) 120px}
+header.top{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);align-items:flex-end;justify-content:space-between;margin-bottom:var(--s4)}
+header.top h1{margin:0;font-size:var(--fs-title);line-height:1.2;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:var(--s1) 0 0;font-size:var(--fs-small)}
+.toolbar{position:sticky;top:0;z-index:4;background:var(--bg);padding:var(--s3) 0;border-bottom:1px solid var(--line);margin-bottom:var(--s5);
+  display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);align-items:center}
+.toolbar .grp{display:inline-flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
+.toolbar .lbl{font-size:var(--fs-small);color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:var(--r);overflow:hidden;height:var(--ctl-h)}
+.seg label{display:inline-flex;align-items:center;gap:6px;padding:0 12px;font-size:13.5px;cursor:pointer;border-left:1px solid var(--line-strong);background:var(--card)}
+.seg label:first-child{border-left:0}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg label:has(input:checked){background:var(--accent-soft);color:var(--accent);font-weight:600}
+.seg label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
+.conn{font-size:var(--fs-small);color:var(--muted);display:inline-flex;align-items:center;gap:var(--s2);flex-wrap:wrap;margin-left:auto}
+.conn .dot{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.conn[data-state=ok] .dot{background:var(--good)}
+.conn[data-state=prompt] .dot,.conn[data-state=error] .dot{background:var(--warn)}
+.layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:var(--s5);align-items:start}
+.layout > *{min-width:0}
+header.top > div{min-width:0}
+
+/* ---- section navigation */
+nav.secnav{position:sticky;top:76px;display:flex;flex-direction:column;gap:var(--s3)}
+nav.secnav input[type=search]{width:100%}
+.navlist{display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none}
+.navbtn{display:flex;align-items:center;gap:var(--s2);width:100%;height:36px;padding:0 var(--s3);border:0;border-radius:var(--r);background:transparent;
+  color:var(--ink);font-size:14px;text-align:left;cursor:pointer}
+.navbtn:hover{background:var(--card)}
+.navbtn[aria-current=true]{background:var(--card);box-shadow:var(--shadow-sm);font-weight:600;color:var(--accent)}
+.navbtn .n{margin-left:auto;font-size:var(--fs-xs);border-radius:999px;padding:0 7px;line-height:18px;background:var(--o-edit-bg);color:var(--o-edit);font-weight:600;font-variant-numeric:tabular-nums}
+.navbtn .n.m{background:var(--accent-soft);color:var(--accent)}
+.navbtn[data-empty=true]{opacity:.45}
+.check{display:inline-flex;align-items:center;gap:var(--s2);font-size:13.5px;cursor:pointer}
+.legend{display:flex;flex-direction:column;gap:6px;font-size:var(--fs-xs);color:var(--muted);border-top:1px solid var(--line);padding-top:var(--s3)}
+.legend b{font-weight:600;color:var(--ink);font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em}
+
+/* ---- origin badges: colour plus a symbol and a word (never colour alone) */
+.ob{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-xs);font-weight:600;line-height:20px;border-radius:999px;padding:0 8px;white-space:nowrap}
+.ob::before{font-size:10px;line-height:1}
+.ob[data-o=default]{color:var(--o-default);background:var(--o-default-bg)}.ob[data-o=default]::before{content:"○"}
+.ob[data-o=base]{color:var(--o-base);background:var(--o-base-bg)}.ob[data-o=base]::before{content:"●"}
+.ob[data-o=profile]{color:var(--o-profile);background:var(--o-profile-bg)}.ob[data-o=profile]::before{content:"◆"}
+.ob[data-o=edit]{color:var(--o-edit);background:var(--o-edit-bg)}.ob[data-o=edit]::before{content:"✎"}
+.ob[data-o=bad]{color:var(--o-bad);background:var(--o-bad-bg)}.ob[data-o=bad]::before{content:"⚠"}
+
+/* ---- sections and settings */
+section.sec{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--s5);margin:0 0 var(--s5);box-shadow:var(--shadow-sm)}
+section.sec > h2{font-size:var(--fs-h2);line-height:1.3;margin:0 0 var(--s1)}
+section.sec > .hint{margin:0 0 var(--s4);max-width:70ch}
+.hint{color:var(--muted);font-size:var(--fs-small);line-height:1.5}
+.plug{border-top:1px solid var(--line);padding-top:var(--s4);margin-top:var(--s4)}
+section.sec > .plug:first-of-type{border-top:0;padding-top:0;margin-top:0}
+.plug h3{font-size:var(--fs-h3);margin:0 0 var(--s2);display:flex;flex-wrap:wrap;gap:var(--s2);align-items:baseline}
+.plug h3 .name{text-transform:capitalize}
+.plug h3 .hint{font-weight:400}
+.field{display:grid;grid-template-columns:minmax(200px,280px) minmax(0,1fr);gap:var(--s2) var(--s5);align-items:start;
+  padding:var(--s3) var(--s3) var(--s3) var(--s3);margin:0 calc(-1 * var(--s3));border-radius:var(--r);border-left:3px solid transparent}
+.field + .field{border-top:1px solid var(--line)}
+.field[data-o=edit]{border-left-color:var(--o-edit);background:color-mix(in srgb,var(--o-edit-bg) 45%,transparent)}
+.field[data-bad]{border-left-color:var(--o-bad)}
+.field .lbl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:var(--ctl-h);font-size:14px;font-weight:500}
+.field .lbl .key{display:block;width:100%;font:400 var(--fs-xs)/1.4 var(--mono);color:var(--faint)}
+.field .ctl{display:flex;flex-direction:column;gap:var(--s2);min-width:0}
+.field .ctl .row{min-height:var(--ctl-h)}
+.err{color:var(--bad);font-size:var(--fs-small)}
+.row{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}
+details.adv{margin-top:var(--s3);border-top:1px dashed var(--line);padding-top:var(--s2)}
+details.adv > summary{cursor:pointer;color:var(--muted);font-size:var(--fs-small);font-weight:500;padding:var(--s1) 0;list-style:none;display:flex;align-items:center;gap:6px}
+details.adv > summary::-webkit-details-marker{display:none}
+details.adv > summary::before{content:"▸";font-size:13px;transition:transform .12s}
+details.adv[open] > summary::before{transform:rotate(90deg)}
+.filtering details.adv{display:contents}
+.filtering details.adv > summary{display:none}
+
+/* ---- tooltips (ⓘ) */
+.tipwrap{position:relative;display:inline-flex}
+.info{width:20px;height:20px;border-radius:50%;border:1px solid var(--line-strong);background:var(--card);color:var(--muted);font:600 12px/1 var(--font);
+  display:inline-flex;align-items:center;justify-content:center;cursor:help;padding:0}
+.info:hover,.info:focus-visible{color:var(--accent);border-color:var(--accent)}
+.tip{position:absolute;left:0;top:calc(100% + 6px);z-index:6;width:max-content;max-width:min(340px,calc(100vw - 48px));background:var(--ink);color:var(--bg);
+  border-radius:var(--r);padding:var(--s2) var(--s3);font:400 var(--fs-small)/1.5 var(--font);box-shadow:var(--shadow);display:none}
+.tip p{margin:0}.tip p + p{margin-top:6px}
+.tip code{color:inherit;opacity:.85}
+.tipwrap:hover .tip,.tipwrap:focus-within .tip{display:block}
+@media (max-width:640px){.tip{left:auto;right:auto;position:fixed;left:16px;right:16px;top:auto;bottom:96px;width:auto;max-width:none}}
+
+/* ---- chips and list editors */
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:2px;height:28px;border:1px solid var(--line-strong);border-radius:999px;padding:0 2px 0 10px;
+  font-size:13px;background:var(--raise)}
+.chip.new{border-color:var(--o-edit);background:var(--o-edit-bg);color:var(--o-edit)}
+.chipx{width:22px;height:22px;border-radius:50%;border:0;background:transparent;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:14px;padding:0}
+.chipx:hover{background:var(--bad-soft);color:var(--bad)}
+table.kv{border-collapse:collapse;width:100%;font-size:13.5px}
+table.kv td{border-top:1px solid var(--line);padding:6px 8px;vertical-align:middle}
+table.kv tr:first-child td{border-top:0}
+table.kv td.num{width:6.5em}
+table.kv td.nm{width:9em;white-space:nowrap}
+table.kv td.num input{width:5.5em}
+table.kv td input.rx{width:100%}
+table.kv td.act{width:1%;white-space:nowrap;text-align:right}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:var(--s2) var(--s3);overflow:auto;font:12.5px/1.55 var(--mono);
+  white-space:pre-wrap;word-break:break-word;max-width:100%;margin:var(--s2) 0}
 .mv{font-variant-numeric:tabular-nums;white-space:nowrap}
 .up{color:var(--good)}.down{color:var(--bad)}
-dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);box-shadow:var(--shadow);max-width:560px;width:calc(100% - 32px)}
-dialog::backdrop{background:rgba(10,15,25,.45)}
-.ff{display:block;margin:8px 0}
-.ff span{display:block;font-size:13px;color:var(--muted)}
-#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(30px);opacity:0;pointer-events:none;
-  background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 14px;display:flex;gap:12px;align-items:center;transition:.2s;z-index:10;max-width:calc(100% - 32px)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:var(--s3);margin:var(--s3) 0 var(--s4)}
+.kpi{border:1px solid var(--line);border-radius:var(--r);padding:var(--s3);background:var(--raise)}
+.kpi .k{font-size:var(--fs-xs);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.kpi .v{font-size:14px;margin-top:2px;word-break:break-word}
+h3.sub3{font-size:var(--fs-h3);margin:var(--s5) 0 var(--s2)}
+
+/* ---- save bar and dialogs */
+.savebar{position:fixed;left:50%;bottom:var(--s4);transform:translateX(-50%);z-index:7;display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap;
+  background:var(--card);border:1px solid var(--o-edit);border-radius:var(--r-lg);padding:var(--s2) var(--s2) var(--s2) var(--s4);box-shadow:var(--shadow);
+  max-width:calc(100% - 32px)}
+.savebar .count{font-weight:600;display:inline-flex;align-items:center;gap:var(--s2)}
+.savebar .count::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--o-edit)}
+dialog{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--card);color:var(--ink);box-shadow:var(--shadow);padding:0;
+  max-width:640px;width:calc(100% - 32px);max-height:calc(100vh - 48px)}
+dialog.wide{max-width:900px}
+dialog::backdrop{background:rgba(10,15,25,.5)}
+dialog form{display:flex;flex-direction:column;max-height:calc(100vh - 50px)}
+.dlg-head{display:flex;align-items:center;gap:var(--s3);padding:var(--s4) var(--s5);border-bottom:1px solid var(--line)}
+.dlg-head h2{font-size:var(--fs-h2);margin:0;flex:1}
+.dlg-body{padding:var(--s4) var(--s5);overflow:auto}
+.dlg-foot{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;padding:var(--s3) var(--s5);border-top:1px solid var(--line);background:var(--raise)}
+.dlg-foot .spacer{flex:1}
+.ff{display:flex;flex-direction:column;gap:var(--s1);margin:0 0 var(--s3)}
+.ff > span{font-size:var(--fs-small);color:var(--muted);font-weight:500}
+table.changes{border-collapse:collapse;width:100%;font-size:13.5px}
+table.changes th{font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:left;font-weight:600;padding:0 8px 6px}
+table.changes td{border-top:1px solid var(--line);padding:8px;vertical-align:top}
+table.changes code{white-space:nowrap}
+table.changes td.where{white-space:nowrap}
+.ba .add{color:var(--good)}.ba .del{color:var(--bad)}
+.ba{display:flex;flex-direction:column;gap:2px;font-family:var(--mono);font-size:12px;word-break:break-word}
+.ba .was{color:var(--muted);text-decoration:line-through}
+.ok{color:var(--good)}.no{color:var(--bad)}
+.tpls{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:var(--s2);margin:0;padding:0;border:0}
+.tpl{display:flex;gap:var(--s2);align-items:flex-start;border:1px solid var(--line-strong);border-radius:var(--r);padding:var(--s3);cursor:pointer;background:var(--card)}
+.tpl:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.tpl input{margin-top:3px}
+.tpl b{display:block;font-size:14px}
+.tpl > div{min-width:0}
+.tpl span{display:block;font-size:var(--fs-xs);color:var(--muted);line-height:1.45}
+.tpl code{word-break:break-all;font-size:11px}
+
+/* ---- regex tester */
+.rxwarn{background:var(--warn-soft);color:var(--warn);border-radius:var(--r);padding:var(--s2) var(--s3);font-size:var(--fs-small);margin:var(--s2) 0}
+.rxwarn ul{margin:0;padding-left:18px}
+.rxerr{background:var(--bad-soft);color:var(--bad);border-radius:var(--r);padding:var(--s2) var(--s3);font-size:var(--fs-small);margin:var(--s2) 0}
+.hl{background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:var(--s2) var(--s3);white-space:pre-wrap;word-break:break-word;
+  font-size:13.5px;min-height:3em;max-height:200px;overflow:auto}
+mark{background:color-mix(in srgb,var(--accent) 28%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+.rxres{list-style:none;margin:var(--s2) 0 0;padding:0;font-size:13.5px;max-height:240px;overflow:auto}
+.rxres li{padding:5px 0;border-top:1px solid var(--line)}
+.rxres li:first-child{border-top:0}
+.rxres .co{color:var(--muted);font-size:var(--fs-xs)}
+.count{font-variant-numeric:tabular-nums}
+
+#toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;
+  background:var(--ink);color:var(--bg);border-radius:var(--r);padding:var(--s2) var(--s4);display:flex;gap:var(--s3);align-items:center;transition:.2s;z-index:10;
+  max-width:calc(100% - 32px);font-size:14px}
 #toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
-#toast button{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer}
-@media (max-width:640px){.field{grid-template-columns:1fr}}
+#toast button{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font-weight:600}
+@media (max-width:860px){
+  .layout{grid-template-columns:minmax(0,1fr);gap:var(--s3)}
+  nav.secnav{position:static}
+  .navlist{flex-direction:row;overflow-x:auto;gap:var(--s1);padding-bottom:2px}
+  .navbtn{width:auto;flex:0 0 auto;border:1px solid var(--line);background:var(--card);white-space:nowrap}
+  .legend{flex-direction:row;flex-wrap:wrap;border-top:0;padding-top:0;gap:6px 10px}
+  .legend b{display:none}
+  .conn{margin-left:0}
+  .toolbar{position:static}
+}
+@media (max-width:640px){
+  .wrap{padding:var(--s4) var(--s4) 140px}
+  section.sec{padding:var(--s4)}
+  .field{grid-template-columns:1fr;gap:var(--s1)}
+  .field .lbl{min-height:0}
+  .savebar{left:var(--s4);right:var(--s4);transform:none;justify-content:space-between}
+  table.kv tbody,table.kv tr{display:block}
+  table.kv tr{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+  table.kv tr:first-child{border-top:0}
+  table.kv td{display:block;border:0;padding:0}
+  table.kv td.nm,table.kv td.num,table.kv td.act{width:auto}
+  table.kv td:has(> input.rx){flex:1 1 100%;order:2}
+  table.kv td.act{order:3;margin-left:auto}
+  table.changes thead{display:none}
+  table.changes tr{display:block;border-top:1px solid var(--line);padding:6px 0}
+  table.changes td{display:block;border:0;padding:2px 0}
+}
 </style>
 </head>
 <body>
 <div class="wrap" id="prefs">
-  <header>
+  <header class="top">
     <div><h1>Preferences</h1><p class="sub" id="sub">Your skills, what you don't want, scoring and profiles.</p></div>
-    <a href="index.html">← Results</a>
+    <a class="btn" href="index.html"><span class="ic">←</span> Results</a>
   </header>
   <div class="toolbar">
-    <label>Profile <select id="profile" aria-label="Profile"></select></label>
-    <button class="btn" id="newprofile" type="button">New profile…</button>
-    <span class="target" role="radiogroup" aria-label="Where changes go">
-      <span class="hint">Changes go to:</span>
-      <label><input type="radio" name="target" value="base"> every profile (<code>[plugins.*]</code>)</label>
-      <label><input type="radio" name="target" value="profile"> <span id="tgtname">this profile</span> only</label>
+    <span class="grp"><label class="lbl" for="profile">Profile</label><select id="profile"></select>
+      <button class="btn" id="newprofile" type="button"><span class="ic">＋</span> New profile</button></span>
+    <span class="grp" role="radiogroup" aria-label="Where changes go">
+      <span class="lbl">Changes go to</span>
+      <span class="seg">
+        <label><input type="radio" name="target" value="base"> Every profile</label>
+        <label><input type="radio" name="target" value="profile"> <span id="tgtname">this profile</span> only</label>
+      </span>
     </span>
     <span class="conn" id="conn"></span>
   </div>
-  <main id="main"><p class="hint">Loading…</p></main>
-  <div class="pending hidden" id="pending" aria-live="polite">
-    <strong id="pcount"></strong>
-    <ul id="plist"></ul>
-    <div class="row">
-      <button class="btn primary" id="save" type="button">Save to toolkit.toml</button>
-      <button class="btn" id="copysnippet" type="button">Copy TOML snippet</button>
-      <button class="linkbtn" id="discard" type="button">Discard changes</button>
-      <span class="hint" id="savehint"></span>
-    </div>
-    <pre id="snippet" class="hidden"></pre>
+  <div class="layout">
+    <nav class="secnav" aria-label="Sections">
+      <input type="search" id="q" placeholder="Search settings" aria-label="Search settings">
+      <label class="check" title="Show only settings that aren't the built-in default"><input type="checkbox" id="changedonly"> Changed only</label>
+      <ul class="navlist" id="navlist"></ul>
+      <div class="legend" aria-label="What the colours mean"><b>Where a value comes from</b>
+        <span><span class="ob" data-o="default">Default</span> the plugin's own</span>
+        <span><span class="ob" data-o="base">Your settings</span> <code>[plugins]</code></span>
+        <span><span class="ob" data-o="profile">Profile</span> that profile only</span>
+        <span><span class="ob" data-o="edit">Unsaved</span> changed here</span>
+        <span><span class="ob" data-o="bad">Problem</span> needs a look</span>
+      </div>
+    </nav>
+    <main id="main"><p class="hint">Loading…</p></main>
   </div>
 </div>
 
-<dialog id="newdlg" aria-labelledby="newtitle">
+<div class="savebar hidden" id="savebar" role="region" aria-label="Unsaved changes">
+  <span class="count" id="pcount" aria-live="polite"></span>
+  <button class="btn primary" id="review" type="button">Review &amp; save</button>
+  <button class="btn quiet" id="discard" type="button">Discard</button>
+</div>
+
+<dialog id="savedlg" class="wide" aria-labelledby="savetitle">
   <form method="dialog" novalidate>
-    <h2 id="newtitle" style="font-size:18px;margin:0 0 6px">New profile</h2>
-    <p class="hint">A profile extends another and stores only what it changes. Run it with
-      <code>scripts/jobwatch.sh --profile &lt;name&gt;</code>.</p>
-    <label class="ff"><span>Name (letters, digits, - and _)</span><input id="newname" type="text" maxlength="40" placeholder="e.g. frontend"></label>
-    <label class="ff"><span>Extends</span><select id="newextends"></select></label>
-    <label class="ff"><span>Start from</span><select id="newtemplate"></select></label>
-    <p class="hint" id="newhelp"></p>
-    <p class="err" id="newerr"></p>
-    <div class="row"><button class="btn primary" id="newok" value="ok">Add profile</button><button class="btn" value="cancel">Cancel</button></div>
+    <div class="dlg-head"><h2 id="savetitle">Review changes</h2><button class="btn quiet sm" value="cancel" aria-label="Close">✕</button></div>
+    <div class="dlg-body">
+      <table class="changes" id="changes"><thead><tr><th>Setting</th><th>Goes to</th><th>Before → after</th><th>Check</th></tr></thead><tbody id="plist"></tbody></table>
+      <label class="ff" style="margin-top:16px"><span>Changelog line (added under the changelog at the top of toolkit.toml)</span>
+        <textarea id="clog" rows="2" autofocus></textarea></label>
+      <p class="hint" id="savehint"></p>
+      <details class="adv" id="snipbox"><summary>TOML snippet</summary><pre id="snippet"></pre></details>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn primary" id="save" type="button">Save to toolkit.toml</button>
+      <button class="btn" id="copysnippet" type="button">Copy TOML snippet</button>
+      <button class="btn" id="copycmd2" type="button">Copy command</button>
+      <span class="spacer"></span>
+      <button class="btn quiet" value="cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="newdlg" class="wide" aria-labelledby="newtitle">
+  <form method="dialog" novalidate>
+    <div class="dlg-head"><h2 id="newtitle">New profile</h2><button class="btn quiet sm" value="cancel" aria-label="Close">✕</button></div>
+    <div class="dlg-body">
+      <p class="hint" style="margin-top:0">A profile extends another and stores only what it changes. Run it with
+        <code>scripts/jobwatch.sh --profile &lt;name&gt;</code>. None of the starting points touch your skills.</p>
+      <div class="row" style="align-items:flex-end;gap:16px">
+        <label class="ff"><span>Name (letters, digits, - and _)</span><input id="newname" type="text" maxlength="40" placeholder="e.g. platform" autofocus></label>
+        <label class="ff"><span>Extends</span><select id="newextends"></select></label>
+      </div>
+      <fieldset class="tpls" id="newtemplates" aria-label="Start from"></fieldset>
+      <p class="err" id="newerr"></p>
+    </div>
+    <div class="dlg-foot"><span class="spacer"></span><button class="btn quiet" value="cancel">Cancel</button><button class="btn primary" id="newok" value="ok">Add profile</button></div>
+  </form>
+</dialog>
+
+<dialog id="rxdlg" class="wide" aria-labelledby="rxtitle">
+  <form method="dialog" novalidate>
+    <div class="dlg-head"><h2 id="rxtitle">Test a pattern</h2><button class="btn quiet sm" value="cancel" aria-label="Close">✕</button></div>
+    <div class="dlg-body">
+      <p class="hint" id="rxfor" style="margin-top:0"></p>
+      <label class="ff"><span>Pattern (Python syntax, as in toolkit.toml)</span><input id="rxpat" class="rx" type="text" spellcheck="false" autocomplete="off" autofocus></label>
+      <div id="rxnotes"></div>
+      <label class="ff"><span>Try it on your own text</span><textarea id="rxsample" rows="3" placeholder="Paste a title or a line from a posting"></textarea></label>
+      <div class="row small"><span class="count" id="rxcount"></span></div>
+      <div class="hl" id="rxhl" aria-live="polite"></div>
+      <h3 class="sub3">Try on your saved jobs</h3>
+      <div class="row">
+        <span class="seg"><label><input type="radio" name="rxcorpus" value="titles" checked> Titles</label><label><input type="radio" name="rxcorpus" value="texts"> Posting text</label></span>
+        <span class="count small" id="rxsaved"></span>
+      </div>
+      <ul class="rxres" id="rxres"></ul>
+    </div>
+    <div class="dlg-foot"><span class="hint">Python decides at run time; <code>uv run toolkit check</code> compiles it.</span><span class="spacer"></span>
+      <button class="btn quiet" value="cancel">Close</button><button class="btn primary" id="rxuse" type="button">Use this pattern</button></div>
   </form>
 </dialog>
 <div id="toast" role="status" aria-live="polite"><span id="toastmsg"></span><button id="toastundo" type="button" class="hidden">Undo</button></div>
@@ -577,15 +821,6 @@ let TARGET = "base"; // "base" | "profile"
 const DEL = Object.freeze({deleted: true});  // a pending removal: the profile inherits again
 // pending edits: base[plugin][key]; prof[name] = {meta: {extends, description}, plugins: {plugin: {key}}}
 const PEND = {base: {}, prof: {}, created: []};
-const SECTIONS = [
-  {id: "skills", title: "Skills", hint: "What counts as your stack. Matched as whole words, any case.", plugins: ["skills"]},
-  {id: "unwanted", title: "What you don't want", hint: "Stacks you lack (dealbreakers), stacks you'd rather avoid, and title words that skip a job.",
-    plugins: ["stack", "title"]},
-  {id: "scoring", title: "Scoring", hint: "Points for salary, workplace, level and focus; points off for past applications and backend-only roles.",
-    plugins: ["salary", "remote", "level", "title_bonus", "backend_focus", "industry", "freshness", "warnings", "required_section", "applied"]},
-];
-const UNWANTED_KEYS = {stack: ["dealbreakers", "less_preferred"], title: ["exclude_words"]};
-
 function storedBase(p) {
   const sec = LIVE ? (LIVE.plugins || {})[p] : ((S.plugins[p] || {}).base);
   return isObj(sec) ? sec : {};
@@ -679,11 +914,9 @@ function valueProblem(spec, v) {
   }
   return null;
 }
-// Python patterns can only be checked roughly in the page; `uv run toolkit check` compiles them.
+// Python patterns can only be checked roughly in the page (pyToJs, below); `uv run toolkit check` compiles them.
 function patternNote(rx) {
-  const flags = /^\(\?([aiLmsux]+)\)/.exec(rx);
-  try { new RegExp(flags ? rx.slice(flags[0].length) : rx, flags && flags[1].includes("i") ? "i" : ""); return null; }
-  catch (e) { return "The page can't read this pattern; uv run toolkit check will say whether Python can."; }
+  return pyToJs(rx).error ? "The page can't run this pattern; uv run toolkit check will say whether Python can." : null;
 }
 // a case-insensitive whole-word pattern for a name: "C#" -> (?i)(?<![\w.#+])C\#(?![\w#+])
 const wordPattern = name => "(?i)(?<![\\w.#+])" + name.trim().replace(/[.*+?^${}()|[\]\\#]/g, "\\$&").replace(/\s+/g, "\\s+") + "(?![\\w#+])";
@@ -750,31 +983,203 @@ async function connectConfig() {
 }
 function renderConn() {
   const el = $("conn");
-  const btn = (label, fn, id) => h("button", {class: "linkbtn", type: "button", id, onclick: fn}, label);
+  const btn = (label, fn, id) => h("button", {class: "btn quiet sm", type: "button", id, onclick: fn}, label);
+  const dot = h("span", {class: "dot", "aria-hidden": "true"});
   el.dataset.state = CSTATE.s;
-  if (CSTATE.s === "unsupported") el.replaceChildren("This browser can't write files from a page (Chrome or Edge can): copy the changes instead.");
-  else if (CSTATE.s === "none") el.replaceChildren("toolkit.toml not connected · ", btn("Connect home folder…", connectFolder, "connectfolder"), " · ",
+  if (CSTATE.s === "unsupported") el.replaceChildren(dot, "This browser can't write files from a page (Chrome or Edge can): copy the changes instead.");
+  else if (CSTATE.s === "none") el.replaceChildren(dot, "toolkit.toml not connected", btn("Connect home folder…", connectFolder, "connectfolder"),
     btn("Choose toolkit.toml…", connectConfig, "connectfile"));
-  else if (CSTATE.s === "prompt") el.replaceChildren("toolkit.toml needs permission again · ",
+  else if (CSTATE.s === "prompt") el.replaceChildren(dot, "toolkit.toml needs permission again",
     btn("Allow", async () => { await permitted(CONN.config || CONN.home, true); refreshConn(); }, "allow"));
-  else if (CSTATE.s === "error") el.replaceChildren(`toolkit.toml: ${CSTATE.msg} · `, btn("Connect another folder…", connectFolder, "connectfolder"));
-  else el.replaceChildren(`toolkit.toml connected (${CSTATE.via === "file" ? CSTATE.name : "folder " + CSTATE.name}) · `,
+  else if (CSTATE.s === "error") el.replaceChildren(dot, `toolkit.toml: ${CSTATE.msg}`, btn("Connect another folder…", connectFolder, "connectfolder"));
+  else el.replaceChildren(dot, `toolkit.toml connected (${CSTATE.via === "file" ? CSTATE.name : "folder " + CSTATE.name})`,
     btn("Disconnect", () => remember(CSTATE.via === "file" ? "config" : "home", null), "disconnect"));
   updatePending();
 }
 
+// ===================================================================== Python patterns, run in the page
+// The config's patterns are Python `re` syntax. The page runs them with JavaScript's RegExp
+// to test and preview: leading inline flags ((?i) etc.) become JS flags, and a few Python-only
+// forms are translated; anything JS can't run the same way is said, not guessed. Python
+// decides at run time, and `uv run toolkit check` compiles every pattern.
+function matchParen(s, i) {  // index of the ")" closing the "(" at i, skipping escapes and classes
+  let depth = 0, cls = false;
+  for (let j = i; j < s.length; j++) {
+    const c = s[j];
+    if (c === "\\") { j++; continue; }
+    if (cls) { if (c === "]") cls = false; continue; }
+    if (c === "[") { cls = true; continue; }
+    if (c === "(") depth++;
+    else if (c === ")" && --depth === 0) return j;
+  }
+  return -1;
+}
+function stripVerbose(s) {  // (?x): whitespace and # comments outside classes don't count
+  let out = "", cls = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === "\\") { out += c + (s[i + 1] ?? ""); i++; continue; }
+    if (cls) { out += c; if (c === "]") cls = false; continue; }
+    if (c === "[") { cls = true; out += c; continue; }
+    if (c === "#") { while (i < s.length && s[i] !== "\n") i++; continue; }
+    if (/\s/.test(c)) continue;
+    out += c;
+  }
+  return out;
+}
+function pyToJs(rx) {
+  const notes = [];
+  let s = String(rx ?? ""), flags = "", verbose = false, m;
+  while ((m = /^\(\?([aiLmsux]+)\)/.exec(s))) {
+    for (const f of m[1]) {
+      if ("ims".includes(f)) { if (!flags.includes(f)) flags += f; }
+      else if (f === "x") verbose = true;
+      else notes.push(`(?${f}) has no JavaScript equivalent; it's ignored here.`);
+    }
+    s = s.slice(m[0].length);
+  }
+  if (verbose) { s = stripVerbose(s); notes.push("Verbose (?x): whitespace and # comments are dropped here, as Python does."); }
+  let out = "", cls = false, error = null;
+  const note = t => { if (!notes.includes(t)) notes.push(t); };
+  for (let i = 0; i < s.length && !error; i++) {
+    const c = s[i];
+    if (c === "\\") {
+      const n = s[i + 1];
+      if (!cls && n === "A") { out += "(?<![\\s\\S])"; note("\\A (start of text) is written differently here; it means the same."); }
+      else if (!cls && n === "Z") { out += "(?![\\s\\S])"; note("\\Z (end of text) is written differently here; it means the same."); }
+      else out += c + (n ?? "");
+      i++;
+      continue;
+    }
+    if (cls) { out += c; if (c === "]") cls = false; continue; }
+    if (c === "[") { cls = true; out += c; if (s[i + 1] === "^") { out += "^"; i++; } if (s[i + 1] === "]") { out += "\\]"; i++; } continue; }
+    if (c === "(" && s[i + 1] === "?") {
+      const rest = s.slice(i);
+      if (rest.startsWith("(?P<")) { out += "(?<"; i += 3; note("Named groups (?P<name>…) are written (?<name>…) here."); continue; }
+      const back = /^\(\?P=(\w+)\)/.exec(rest);
+      if (back) { out += `\\k<${back[1]}>`; i += back[0].length - 1; note("(?P=name) is written \\k<name> here."); continue; }
+      if (rest.startsWith("(?#")) { const j = s.indexOf(")", i); i = j < 0 ? s.length : j; note("A (?#comment) is dropped here."); continue; }
+      if (rest.startsWith("(?>")) { error = "Atomic groups (?>…) can't run here (Python 3.11+ has them)."; break; }
+      const gflags = /^\(\?([aiLmsux]+)\)/.exec(rest);
+      if (gflags) {
+        notes.push("Python only accepts flags like (?i) at the very start of a pattern; it will reject this one.");
+        for (const f of gflags[1]) if ("ims".includes(f) && !flags.includes(f)) flags += f;
+        i += gflags[0].length - 1;
+        continue;
+      }
+      if (rest.startsWith("(?<=") || rest.startsWith("(?<!")) {
+        const j = matchParen(s, i), inner = j > 0 ? s.slice(i + 4, j) : "";
+        if (/(^|[^\\])[*+?|]|\{\d*,\d*\}/.test(inner.replace(/\[[^\]]*\]/g, "x"))) {
+          note("Python only allows lookbehinds of a fixed width; this one may be rejected there (JavaScript allows any width).");
+        }
+      }
+    }
+    if (s[i + 1] === "+" && ("*+?".includes(c) || (c === "}" && /\{\d+(,\d*)?$/.test(out)))) {
+      if (!(c === "+" && (out.endsWith("\\") || out === ""))) { error = "Possessive quantifiers (*+, ++, ?+) can't run here (Python 3.11+ has them)."; break; }
+    }
+    out += c;
+  }
+  const info = !error && /\\[wdbWDB]/.test(out) ? "\\w, \\d and \\b also count non-ASCII letters and digits in Python; here only ASCII ones." : "";
+  if (!error) { try { new RegExp(out, flags); } catch (e) { error = "This pattern can't run here: " + e.message; } }
+  return {src: out, flags, notes, error, info};
+}
+// a JS RegExp for a Python pattern, or null
+function jsRegex(rx, global = false) {
+  const r = pyToJs(rx);
+  if (r.error) return null;
+  try { return new RegExp(r.src, r.flags + (global ? "g" : "")); } catch (e) { return null; }
+}
+const looksLikePattern = v => typeof v === "string" && /^\(\?[aiLmsux]+\)|\\b|\(\?<?[=!]|[\[\]|]/.test(v);
+
+// ===================================================================== sections
+const SECTIONS = [
+  {id: "overview", title: "Profile", hint: "The profile you're editing, a command to run it, and what your changes would move."},
+  {id: "skills", title: "Skills", hint: "What counts as your stack. Skills are matched as whole words, in any case.", blocks: [["skills"]]},
+  {id: "unwanted", title: "Unwanted", hint: "A stack you lack (dealbreaker) rejects a job; a stack you'd rather avoid lists it lower; a title word skips it.",
+    blocks: [["stack", ["dealbreakers", "less_preferred"]], ["title", ["exclude_words"]]]},
+  {id: "scoring", title: "Scoring", hint: "Points for pay, workplace and fresh postings, and points off for warnings.",
+    blocks: [["salary"], ["remote"], ["freshness"], ["warnings"], ["required_section"]]},
+  {id: "focus", title: "Role focus", hint: "Which kinds of roles score higher or lower: title bonuses, seniority, industries, and an optional deduction " +
+    "for roles that are mainly backend (0 turns it off). Favouring or avoiding any focus both ways is planned (#17).",
+    blocks: [["title_bonus"], ["level"], ["industry"], ["backend_focus"]]},
+  {id: "sources", title: "Sources", hint: "How much each of this profile's sources asks for per run. Every source keeps its own pacing floor and request cap " +
+    "whatever is set here, and follows its site's terms."},
+  {id: "tracking", title: "Tracking", hint: "Your application log and company signals: how past applications count against a job and when they go stale.",
+    blocks: [["applied"], ["company_signals"]]},
+  {id: "advanced", title: "Advanced", hint: "Everything else the checks and scorers in this profile read."},
+];
+// shown up front although their schema calls them advanced: the point of their plugin
+const PROMOTE = new Set(["title_bonus.patterns", "level.level_points", "industry.pattern"]);
+// plumbing (addresses, files, caches, back-off): always under Advanced
+const INTERNAL = /(^|_)(url|urls|backoff|file|files|prefix|dir|dirs|cache|template|ttl|path|paths)($|_)|^(table|profile|ignore|min_name_length|headings)$/;
+// patterns tried on titles by default; the rest on posting text
+const TITLE_PLUGINS = new Set(["title", "title_bonus", "level"]);
+const corpusFor = (p, k) => TITLE_PLUGINS.has(p) || /title/.test(k) ? "titles" : "texts";
+let SEC = lsGetSafe("jobwatch.prefs.section", "overview");
+function lsGetSafe(key, fallback) { try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); } catch (e) { return fallback; } }
+function lsSetSafe(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* not kept */ } }
+const placed = () => { const out = {}; for (const s of SECTIONS) for (const [p, keys] of s.blocks || []) (out[p] = out[p] || []).push(...(keys || ["*"])); return out; };
+function sectionOfField(p, k) {
+  for (const s of SECTIONS) for (const [bp, keys] of s.blocks || []) if (bp === p && (!keys || keys.includes(k))) return s.id;
+  return profileSources().includes(p) ? "sources" : "advanced";
+}
+function advancedPlugins() {
+  const where = placed(), srcs = new Set(profileSources()), out = [];
+  for (const [p, keys] of Object.entries(where)) if (!keys.includes("*")) out.push([p, Object.keys(schemaOf(p)).filter(k => !keys.includes(k))]);
+  const prof = (S.profiles[chainOf(PROFILE).find(x => S.profiles[x])] || {});
+  const used = new Set([...(prof.checks || []), ...(prof.scorers || []), ...(prof.outputs || [])]);
+  for (const p of Object.keys(S.plugins).sort()) {
+    if (where[p] || srcs.has(p) || (S.plugins[p].kinds || []).includes("source")) continue;
+    if (used.has(p) || Object.keys(storedBase(p)).length) out.push([p, null]);
+  }
+  return out;
+}
+
 // ===================================================================== rendering
-function originBadge(eff) {
-  const o = eff.changed ? "changed" : eff.from === "default" ? "default" : eff.from === "base" ? "base" : "profile";
-  const label = eff.changed ? "changed" : eff.from === "default" ? "default" : eff.from === "base" ? "[plugins]" : "profile " + eff.from;
-  return h("span", {class: "origin", "data-o": o, title: "Where this value comes from"}, label);
+const originOf = eff => eff.changed ? "edit" : eff.from === "default" ? "default" : eff.from === "base" ? "base" : "profile";
+function originLabel(eff) {
+  const o = originOf(eff);
+  return o === "edit" ? "Unsaved" : o === "default" ? "Default" : o === "base" ? "Your settings" : eff.from === PROFILE ? "This profile" : `Profile ${eff.from}`;
+}
+function originText(p, k, eff) {
+  const o = originOf(eff);
+  if (o === "edit") return `Changed here, not saved yet (goes to ${eff.from === "base" ? `[plugins.${p}]` : `[profiles.${eff.from}.plugins.${p}]`}).`;
+  if (o === "default") return "The built-in default: nothing in toolkit.toml sets it.";
+  if (o === "base") return `Set in [plugins.${p}] of toolkit.toml, for every profile.`;
+  return `Set by profile ${eff.from} ([profiles.${eff.from}.plugins.${p}]).`;
+}
+let TIPN = 0;
+function infoTip(p, k, spec, eff) {
+  const id = `tip-${++TIPN}`;
+  return h("span", {class: "tipwrap"},
+    h("button", {class: "info", type: "button", "aria-label": `About ${spec.label || k}`, "aria-describedby": id,
+      onkeydown: e => { if (e.key === "Escape") e.target.blur(); }}, "i"),
+    h("span", {class: "tip", role: "tooltip", id},
+      spec.help ? h("p", {}, spec.help) : null,
+      h("p", {}, originText(p, k, eff)),
+      h("p", {}, h("code", {}, `${k}`), spec.default !== undefined && typeof spec.default !== "object" ? ` · default ${JSON.stringify(spec.default)}` : "")));
+}
+function fieldProblem(spec, eff) {
+  const v = eff.value;
+  if (v === undefined || v === null) return null;
+  const bad = valueProblem(spec, v);
+  if (bad) return `This value ${bad}.`;
+  const pats = typeof v === "string" && (spec.type === "regex" || looksLikePattern(v)) ? [v]
+    : Array.isArray(v) ? v.flatMap(x => Array.isArray(x) ? x.filter(y => typeof y === "string") : typeof x === "string" && (spec.type === "list[regex]" || looksLikePattern(x)) ? [x] : [])
+    : isObj(v) && spec.type === "table[regex]" ? Object.values(v).filter(x => typeof x === "string") : [];
+  const broken = pats.filter(x => pyToJs(x).error);
+  return broken.length ? `The page can't run ${broken.length === 1 ? "this pattern" : broken.length + " of these patterns"}; uv run toolkit check will say whether Python can.` : null;
 }
 function field(p, k, spec, eff, ctl) {
-  const reset = TARGET === "profile" && eff.from === PROFILE ? h("button", {class: "linkbtn", type: "button", "data-reset": `${p}.${k}`,
-    onclick: () => resetOverride(p, k)}, "use the inherited value") : null;
-  return h("div", {class: "field", "data-field": `${p}.${k}`},
-    h("div", {class: "lbl"}, spec.label || k, spec.help ? h("span", {class: "help"}, spec.help) : null),
-    h("div", {class: "ctl"}, ctl, originBadge(eff), reset));
+  const reset = TARGET === "profile" && eff.from === PROFILE ? h("button", {class: "btn quiet sm", type: "button", "data-reset": `${p}.${k}`,
+    onclick: () => resetOverride(p, k)}, "Use the inherited value") : null;
+  const problem = fieldProblem(spec, eff), o = originOf(eff);
+  const text = [spec.label || k, k, spec.help || "", p.replace(/_/g, " ")].join(" ").toLowerCase();
+  return h("div", {class: "field", "data-field": `${p}.${k}`, "data-o": o, "data-bad": problem ? "1" : null, "data-text": text,
+      "data-set": o === "default" ? null : "1"},
+    h("div", {class: "lbl"}, h("span", {}, spec.label || k), infoTip(p, k, spec, eff),
+      h("span", {class: "ob origin", "data-o": o}, originLabel(eff)), problem ? h("span", {class: "ob", "data-o": "bad"}, "Problem") : null),
+    h("div", {class: "ctl"}, ctl, problem ? h("div", {class: "err"}, problem) : null, reset));
 }
 function commitFn(p, k, spec) {
   return raw => {
@@ -783,74 +1188,105 @@ function commitFn(p, k, spec) {
     setPending(p, k, raw);
   };
 }
+function testBtn(title, rx, corpus, use) {
+  return h("button", {class: "btn sm", type: "button", "data-test": title, onclick: () => openTester({title, rx, corpus, use})},
+    h("span", {class: "ic"}, "⌕"), "Test");
+}
 function scalarControl(p, k, spec, eff) {
   const t = spec.type, v = eff.value, commit = commitFn(p, k, spec), label = spec.label || k;
-  if (t === "bool") return h("input", {type: "checkbox", checked: !!v, "aria-label": label, onchange: e => commit(e.target.checked)});
+  if (t === "bool") return h("label", {class: "check"}, h("input", {type: "checkbox", checked: !!v, "aria-label": label, onchange: e => commit(e.target.checked)}),
+    v ? "On" : "Off");
   if (t === "int" || t === "number") {
-    return h("input", {type: "number", value: v ?? "", min: spec.min ?? null, max: spec.max ?? null, step: t === "int" ? 1 : "any",
-      "aria-label": label, onchange: e => commit(e.target.value === "" ? null : Number(e.target.value))});
+    return h("div", {class: "row"}, h("input", {type: "number", value: v ?? "", min: spec.min ?? null, max: spec.max ?? null, step: t === "int" ? 1 : "any",
+      "aria-label": label, onchange: e => commit(e.target.value === "" ? null : Number(e.target.value))}),
+      spec.min != null || spec.max != null ? h("span", {class: "hint"}, [spec.min != null ? `min ${spec.min}` : "", spec.max != null ? `max ${spec.max}` : ""].filter(Boolean).join(" · ")) : null);
   }
   if (t === "list[number]") {
-    return h("input", {type: "text", value: (v || []).join(", "), "aria-label": label, size: 12,
-      onchange: e => commit(e.target.value.split(/[,\s]+/).filter(Boolean).map(Number))});
+    return h("div", {class: "row"}, h("input", {type: "text", value: (v || []).join(", "), "aria-label": label, size: 14,
+      onchange: e => commit(e.target.value.split(/[,\s]+/).filter(Boolean).map(Number))}), h("span", {class: "hint"}, "numbers, separated by commas"));
   }
   if (t === "str" && spec.choices) {
-    return h("select", {"aria-label": label, onchange: e => commit(e.target.value)}, spec.choices.map(c => h("option", {value: c, selected: c === v}, c)));
+    return h("div", {class: "row"}, h("select", {"aria-label": label, onchange: e => commit(e.target.value)}, spec.choices.map(c => h("option", {value: c, selected: c === v}, c))));
   }
-  if (t === "str" || t === "regex") {
-    const note = t === "regex" && typeof v === "string" ? patternNote(v) : null;
-    return [h("input", {type: "text", value: v ?? "", size: t === "regex" ? 60 : 24, "aria-label": label, onchange: e => commit(e.target.value)}),
-      note ? h("span", {class: "hint"}, note) : null];
+  if (t === "regex" || (t === "str" && looksLikePattern(v))) {
+    return h("div", {class: "row"}, h("input", {type: "text", class: "rx", value: v ?? "", spellcheck: false, "aria-label": label, onchange: e => commit(e.target.value)}),
+      testBtn(`${p} · ${label}`, v || "", corpusFor(p, k), rx => commit(rx)));
   }
+  if (t === "str") return h("div", {class: "row"}, h("input", {type: "text", class: INTERNAL.test(k) ? "wide" : "", value: v ?? "", "aria-label": label, onchange: e => commit(e.target.value)}));
+  if (isPairs(v)) return pairsControl(p, k, spec, eff);
   return h("pre", {}, JSON.stringify(v, null, 1) + "\n(edit this one in toolkit.toml)");
+}
+const isPairs = v => Array.isArray(v) && v.length > 0 && v.every(x => Array.isArray(x) && x.length === 2 && typeof x[0] === "string" && typeof x[1] === "number");
+function addRow(id, placeholder, label, onAdd, hint) {
+  const add = () => { const inp = document.getElementById(id), name = inp.value.trim(); if (name) onAdd(name); };
+  return h("div", {class: "row"},
+    h("input", {type: "text", id, placeholder, "aria-label": label, onkeydown: e => { if (e.key === "Enter") { e.preventDefault(); add(); } }}),
+    h("button", {class: "btn", type: "button", "data-add": id.replace(/^add-/, "").replace("-", "."), onclick: add}, h("span", {class: "ic"}, "＋"), "Add"),
+    hint ? h("span", {class: "hint"}, hint) : null);
 }
 function chipsControl(p, k, spec, eff, suggest) {
   const list = Array.isArray(eff.value) ? eff.value : [];
+  if (spec.type === "list[regex]" || list.some(looksLikePattern)) return rxListControl(p, k, spec, eff);
   const before = storedEffective(p, k), was = Array.isArray(before) ? before : [];
   const id = `add-${p}-${k}`;
-  const add = () => {
-    const inp = document.getElementById(id), name = inp.value.trim();
-    if (!name) return;
+  const onAdd = name => {
     if (list.some(x => x.toLowerCase() === name.toLowerCase())) { toast(`${name} is already there`); return; }
     setPending(p, k, [...list, name]);
     const el = document.getElementById(id); if (el) el.focus();
   };
   const dl = suggest ? h("datalist", {id: id + "-dl"}, suggest.filter(s => !list.some(x => x.toLowerCase() === s.toLowerCase())).slice(0, 200)
     .map(s => h("option", {value: s}))) : null;
+  const row = addRow(id, suggest ? "Add a skill…" : "Add…", `Add to ${spec.label || k}`, onAdd);
+  if (dl) { row.querySelector("input").setAttribute("list", id + "-dl"); row.append(dl); }
   return h("div", {"data-list": `${p}.${k}`},
-    h("div", {class: "chips"}, list.map(x => h("span", {class: "chip" + (was.includes(x) ? "" : " new"), "data-item": x}, x,
-      h("button", {type: "button", "aria-label": `Remove ${x}`, onclick: () => setPending(p, k, list.filter(y => y !== x))}, "×")))),
-    h("div", {class: "row", style: "margin-top:6px"},
-      h("input", {type: "text", id, list: dl ? id + "-dl" : null, placeholder: "Add…", "aria-label": `Add to ${spec.label || k}`,
-        onkeydown: e => { if (e.key === "Enter") { e.preventDefault(); add(); } }}),
-      h("button", {class: "btn", type: "button", "data-add": `${p}.${k}`, onclick: add}, "Add"), dl));
+    list.length ? h("div", {class: "chips"}, list.map(x => h("span", {class: "chip" + (was.includes(x) ? "" : " new"), "data-item": x}, x,
+      h("button", {class: "chipx", type: "button", "aria-label": `Remove ${x}`, title: `Remove ${x}`, onclick: () => setPending(p, k, list.filter(y => y !== x))}, "×"))))
+      : h("p", {class: "hint", style: "margin:0"}, "None yet."),
+    h("div", {style: "margin-top:8px"}, row));
+}
+function rxListControl(p, k, spec, eff) {
+  const list = Array.isArray(eff.value) ? eff.value : [], label = spec.label || k;
+  const set = (i, rx) => { const c = [...list]; c[i] = rx; setPending(p, k, c); };
+  return h("div", {"data-list": `${p}.${k}`},
+    h("table", {class: "kv"}, h("tbody", {}, list.map((rx, i) => h("tr", {"data-item": rx},
+      h("td", {}, h("input", {type: "text", class: "rx", value: rx, spellcheck: false, "aria-label": `${label}, pattern ${i + 1}`, onchange: e => set(i, e.target.value)})),
+      h("td", {class: "act"}, testBtn(`${p} · ${label} #${i + 1}`, rx, corpusFor(p, k), v => set(i, v)), " ",
+        h("button", {class: "btn quiet sm", type: "button", "aria-label": `Remove pattern ${i + 1}`, onclick: () => setPending(p, k, list.filter((_, j) => j !== i))}, "Remove")))))),
+    h("div", {style: "margin-top:8px"}, addRow(`add-${p}-${k}`, "Add a pattern, e.g. (?i)\\bremote\\b", `Add to ${label}`, rx => setPending(p, k, [...list, rx]))));
+}
+function pairsControl(p, k, spec, eff) {
+  const list = isPairs(eff.value) ? eff.value : [], label = spec.label || k;
+  const set = (i, j, v) => { const c = clone(list); c[i][j] = v; setPending(p, k, c); };
+  return h("div", {"data-pairs": `${p}.${k}`},
+    h("table", {class: "kv"}, h("tbody", {}, list.map(([rx, pts], i) => h("tr", {"data-item": String(i)},
+      h("td", {}, h("input", {type: "text", class: "rx", value: rx, spellcheck: false, "aria-label": `${label}, pattern ${i + 1}`, onchange: e => set(i, 0, e.target.value)})),
+      h("td", {class: "num"}, h("input", {type: "number", value: pts, step: 1, "aria-label": `${label}, points ${i + 1}`, onchange: e => set(i, 1, Number(e.target.value))})),
+      h("td", {class: "act"}, testBtn(`${p} · ${label} #${i + 1}`, rx, corpusFor(p, k), v => set(i, 0, v)), " ",
+        h("button", {class: "btn quiet sm", type: "button", "aria-label": `Remove row ${i + 1}`, onclick: () => setPending(p, k, list.filter((_, j) => j !== i))}, "Remove")))))),
+    h("div", {style: "margin-top:8px"}, addRow(`add-${p}-${k}`, "Add a title word, e.g. platform", `Add to ${label}`,
+      w => setPending(p, k, [...clone(list), [wordPattern(w), 5]]), "becomes a whole-word pattern worth 5 points")));
 }
 function tableControl(p, k, spec, eff) {
-  const t = isObj(eff.value) ? eff.value : {};
+  const t = isObj(eff.value) ? eff.value : {}, label = spec.label || k;
   const id = `add-${p}-${k}`;
-  const add = () => {
-    const name = document.getElementById(id).value.trim();
-    if (!name) return;
+  const onAdd = name => {
     if (Object.keys(t).some(x => x.toLowerCase() === name.toLowerCase())) { toast(`${name} is already there`); return; }
     setPending(p, k, {...t, [name]: wordPattern(name)});
   };
+  const was = isObj(storedEffective(p, k)) ? storedEffective(p, k) : {};
   return h("div", {"data-table": `${p}.${k}`},
-    h("table", {class: "kv"}, h("tbody", {}, Object.entries(t).map(([name, rx]) => h("tr", {"data-key": name},
-      h("td", {}, h("strong", {}, name)),
-      h("td", {}, h("details", {class: "adv"}, h("summary", {}, "pattern"),
-        h("input", {type: "text", value: rx, size: 56, "aria-label": `Pattern for ${name}`, onchange: e => setPending(p, k, {...t, [name]: e.target.value})}),
-        patternNote(rx) ? h("div", {class: "hint"}, patternNote(rx)) : null)),
-      h("td", {}, h("button", {class: "linkbtn", type: "button", "data-remove": name, onclick: () => {
-        const c = {...t}; delete c[name]; setPending(p, k, c); }}, "remove")))))),
-    h("div", {class: "row", style: "margin-top:6px"},
-      h("input", {type: "text", id, placeholder: "Add by name, e.g. Ruby", "aria-label": `Add to ${spec.label || k}`,
-        onkeydown: e => { if (e.key === "Enter") { e.preventDefault(); add(); } }}),
-      h("button", {class: "btn", type: "button", "data-add": `${p}.${k}`, onclick: add}, "Add"),
-      h("span", {class: "hint"}, "matched as a whole word, any case")));
+    Object.keys(t).length ? h("table", {class: "kv"}, h("tbody", {}, Object.entries(t).map(([name, rx]) => h("tr", {"data-key": name},
+      h("td", {class: "nm"}, h("strong", {}, name), has(was, name) ? null : h("span", {class: "ob", "data-o": "edit", style: "margin-left:6px"}, "new")),
+      h("td", {}, h("input", {type: "text", class: "rx", value: rx, spellcheck: false, "aria-label": `Pattern for ${name}`, onchange: e => setPending(p, k, {...t, [name]: e.target.value})})),
+      h("td", {class: "act"}, testBtn(`${label} · ${name}`, rx, corpusFor(p, k), v => setPending(p, k, {...t, [name]: v})), " ",
+        h("button", {class: "btn quiet sm", type: "button", "data-remove": name, onclick: () => { const c = {...t}; delete c[name]; setPending(p, k, c); }}, "Remove"))))))
+      : h("p", {class: "hint", style: "margin:0"}, "None yet."),
+    h("div", {style: "margin-top:8px"}, addRow(id, "Add by name, e.g. Ruby", `Add to ${label}`, onAdd, "matched as a whole word, any case")));
 }
 function control(p, k, spec, eff) {
-  if (spec.type === "list[str]") return chipsControl(p, k, spec, eff, p === "skills" ? (S.skills || []).map(x => x[0]) : null);
+  if (spec.type === "list[str]" || spec.type === "list[regex]") return chipsControl(p, k, spec, eff, p === "skills" ? (S.skills || []).map(x => x[0]) : null);
   if (spec.type === "table[regex]") return tableControl(p, k, spec, eff);
+  if (spec.type === "list" && isPairs(eff.value)) return pairsControl(p, k, spec, eff);
   return scalarControl(p, k, spec, eff);
 }
 function pluginBlock(p, onlyKeys) {
@@ -860,21 +1296,15 @@ function pluginBlock(p, onlyKeys) {
     const spec = schema[k];
     if (!spec) continue;
     const eff = effective(PROFILE, p, k);
-    (spec.advanced ? adv : main).push(field(p, k, spec, eff, control(p, k, spec, eff)));
+    const advanced = INTERNAL.test(k) || (spec.advanced && !PROMOTE.has(`${p}.${k}`));
+    (advanced ? adv : main).push(field(p, k, spec, eff, control(p, k, spec, eff)));
   }
   if (!main.length && !adv.length) return null;
   return h("div", {class: "plug", "data-plugin": p},
-    h("h3", {}, p.replace(/_/g, " "), " ", h("span", {class: "hint"}, (S.plugins[p] || {}).description || "")),
-    main, adv.length ? h("details", {class: "adv"}, h("summary", {}, `Advanced (${adv.length})`), adv) : null);
+    h("h3", {}, h("span", {class: "name"}, p.replace(/_/g, " ")), h("span", {class: "hint"}, (S.plugins[p] || {}).description || "")),
+    main, adv.length ? h("details", {class: "adv", "data-adv": p}, h("summary", {}, `Advanced (${adv.length})`), adv) : null);
 }
 const profileSources = () => { const n = chainOf(PROFILE).find(x => S.profiles[x]); return n ? S.profiles[n].sources || [] : []; };
-function sourcesBlock() {
-  const srcs = profileSources();
-  return h("section", {class: "sec", "data-sec": "sources"}, h("h2", {}, "Sources"),
-    h("p", {class: "hint"}, "How much each source asks for per run. Every source keeps its own pacing floor and request cap " +
-      "whatever is set here, and follows its site's terms."),
-    srcs.length ? srcs.map(s => pluginBlock(s)) : h("p", {class: "hint"}, "This profile has no sources."));
-}
 function command() {
   const srcs = profileSources(), parts = ["scripts/jobwatch.sh"];
   const days = $("rdays") ? $("rdays").value : "", mx = $("rmax") ? $("rmax").value : "", dry = $("rdry") && $("rdry").checked;
@@ -886,26 +1316,44 @@ function command() {
   if (dry) parts.push("--dry-run", "--max-pages", "3");
   return parts.join(" ");
 }
-function commandBlock() {
+function overviewBody() {
   const srcs = profileSources(), cmd = h("pre", {id: "cmd"});
   const update = () => { cmd.textContent = command(); };
-  const sec = h("section", {class: "sec", "data-sec": "command"},
-    h("h2", {}, "Run with these settings"),
-    h("p", {class: "hint"}, "A command for one run, without changing the file. A new or changed profile needs saving (or pasting) first."),
+  const prof = S.profiles[chainOf(PROFILE).find(x => S.profiles[x])] || {};
+  const desc = profileBody(PROFILE).description || "", chain = chainOf(PROFILE);
+  const kpi = (k, v) => h("div", {class: "kpi"}, h("div", {class: "k"}, k), h("div", {class: "v"}, v));
+  return [
+    h("div", {class: "kpis"},
+      kpi("Profile", [PROFILE, PROFILE === S.default_profile ? " (default)" : "", PEND.created.includes(PROFILE) ? " · new, not saved" : ""].join("")),
+      kpi("Extends", chain.length > 1 ? chain.slice(1).join(" → ") : "nothing (a base profile)"),
+      kpi("Sources", srcs.length ? srcs.join(", ") : "none"),
+      kpi("Checks · scorers", `${(prof.checks || []).length} · ${(prof.scorers || []).length}`)),
+    desc ? h("p", {class: "hint", style: "margin-top:0"}, desc) : null,
+    h("h3", {class: "sub3"}, "Run with these settings"),
+    h("p", {class: "hint", style: "margin:0 0 8px"}, "A command for one run, without changing the file. A new or changed profile needs saving (or pasting) first."),
     h("div", {class: "row"},
-      h("label", {}, "Window ", h("select", {id: "rdays", onchange: update},
+      h("label", {class: "row"}, h("span", {class: "hint"}, "Window"), h("select", {id: "rdays", onchange: update},
         h("option", {value: ""}, "profile default"), [1, 3, 7].map(d => h("option", {value: d}, d === 1 ? "last 24 hours" : `last ${d} days`)))),
-      h("label", {}, "New jobs per source ", h("input", {type: "number", id: "rmax", min: 0, step: 1, placeholder: "no cap", oninput: update})),
-      h("label", {}, h("input", {type: "checkbox", id: "rdry", onchange: update}), " dry run")),
-    srcs.length > 1 ? h("div", {class: "row", style: "margin-top:6px"}, h("span", {class: "hint"}, "Sources:"),
-      srcs.map(s => h("label", {}, h("input", {type: "checkbox", "data-src": s, checked: true, onchange: update}), " " + s))) : null,
+      h("label", {class: "row"}, h("span", {class: "hint"}, "New jobs per source"), h("input", {type: "number", id: "rmax", min: 0, step: 1, placeholder: "no cap", oninput: update})),
+      h("label", {class: "check"}, h("input", {type: "checkbox", id: "rdry", onchange: update}), "Dry run")),
+    srcs.length > 1 ? h("div", {class: "row", style: "margin-top:8px"}, h("span", {class: "hint"}, "Sources:"),
+      srcs.map(s => h("label", {class: "check"}, h("input", {type: "checkbox", "data-src": s, checked: true, onchange: update}), s))) : null,
     cmd,
     h("button", {class: "btn", type: "button", id: "copycmd", onclick: async () =>
-      toast(await copyText(cmd.textContent) ? "Command copied: run it in the toolkit folder" : "Couldn't reach the clipboard")}, "Copy command"));
-  return sec;
+      toast(await copyText(cmd.textContent) ? "Command copied: run it in the toolkit folder" : "Couldn't reach the clipboard")}, "Copy command"),
+    h("h3", {class: "sub3"}, "What changes"),
+    h("div", {id: "preview"}, previewContent()),
+  ];
+}
+function sectionBody(sec) {
+  if (sec.id === "overview") return overviewBody();
+  if (sec.id === "sources") { const s = profileSources(); return s.length ? s.map(x => pluginBlock(x)) : [h("p", {class: "hint"}, "This profile has no sources.")]; }
+  if (sec.id === "advanced") return advancedPlugins().map(([p, keys]) => pluginBlock(p, keys));
+  return sec.blocks.map(([p, keys]) => pluginBlock(p, keys));
 }
 function render() {
   if (!S) return;
+  TIPN = 0;
   const names = profileNames();
   if (!names.includes(PROFILE)) PROFILE = names.includes(S.default_profile) ? S.default_profile : names[0] || "";
   $("profile").replaceChildren(...names.map(n => h("option", {value: n, selected: n === PROFILE},
@@ -915,20 +1363,52 @@ function render() {
   const desc = profileBody(PROFILE).description || "", chain = chainOf(PROFILE);
   $("sub").textContent = `Profile ${PROFILE}${desc ? ": " + desc : ""}.` + (chain.length > 1 ? ` Extends ${chain.slice(1).join(" → ")}.` : "");
   const focus = document.activeElement && document.activeElement.id;
-  const secs = SECTIONS.map(sec => h("section", {class: "sec", "data-sec": sec.id}, h("h2", {}, sec.title), h("p", {class: "hint"}, sec.hint),
-    sec.plugins.map(p => pluginBlock(p, sec.id === "unwanted" ? UNWANTED_KEYS[p] : null))));
-  const rest = h("section", {class: "sec", "data-sec": "advanced"}, h("h2", {}, "Everything else"),
-    h("p", {class: "hint"}, "The rest of the stack and title checks' settings."),
-    pluginBlock("stack", Object.keys(schemaOf("stack")).filter(k => !UNWANTED_KEYS.stack.includes(k))),
-    pluginBlock("title", Object.keys(schemaOf("title")).filter(k => !UNWANTED_KEYS.title.includes(k))));
-  $("main").replaceChildren(...secs, sourcesBlock(), rest, commandBlock(),
-    h("section", {class: "sec", "data-sec": "preview"}, h("h2", {}, "What changes"), h("div", {id: "preview"}, previewContent())));
+  if (!SECTIONS.some(s => s.id === SEC)) SEC = "overview";
+  const advOpen = new Set([...document.querySelectorAll("details.adv[open][data-adv]")].map(d => d.dataset.adv));
+  $("main").replaceChildren(...SECTIONS.map(sec => h("section", {class: "sec", "data-sec": sec.id, id: "sec-" + sec.id, "aria-labelledby": "h-" + sec.id},
+    h("h2", {id: "h-" + sec.id}, sec.title), h("p", {class: "hint"}, sec.hint), sectionBody(sec))));
+  document.querySelectorAll("details.adv[data-adv]").forEach(d => { if (advOpen.has(d.dataset.adv)) d.open = true; });
   $("cmd").textContent = command();
   if (focus && document.getElementById(focus)) document.getElementById(focus).focus();
   updatePending();
 }
+// which sections and settings show: one section at a time, or every match while searching
+// or showing "Changed only"
+function applyView() {
+  if (!S) return;
+  const q = $("q").value.trim().toLowerCase(), only = $("changedonly").checked, filtering = !!q || only;
+  $("main").classList.toggle("filtering", filtering);
+  const counts = {}, edits = {};
+  for (const e of pendingList()) { const s = sectionOfField(e.plugin, e.key); edits[s] = (edits[s] || 0) + 1; }
+  if (PEND.created.length) edits.overview = (edits.overview || 0) + PEND.created.length;
+  for (const sec of document.querySelectorAll("#main section.sec")) {
+    let n = 0;
+    for (const f of sec.querySelectorAll(".field")) {
+      const show = !filtering || ((!q || f.dataset.text.includes(q)) && (!only || f.dataset.set));
+      f.classList.toggle("hidden", !show);
+      if (show) n++;
+    }
+    for (const b of sec.querySelectorAll(".plug")) b.classList.toggle("hidden", filtering && !b.querySelector(".field:not(.hidden)"));
+    counts[sec.dataset.sec] = n;
+    sec.classList.toggle("hidden", filtering ? (sec.dataset.sec === "overview" || !n) : sec.dataset.sec !== SEC);
+  }
+  $("navlist").replaceChildren(...SECTIONS.map(s => h("li", {},
+    h("button", {class: "navbtn", type: "button", "data-nav": s.id, "aria-current": !filtering && s.id === SEC ? "true" : null,
+      "data-empty": filtering && !counts[s.id] ? "true" : null, onclick: () => showSection(s.id)},
+      s.title,
+      filtering && s.id !== "overview" ? h("span", {class: "n m", title: "Matching settings"}, String(counts[s.id] || 0))
+        : edits[s.id] ? h("span", {class: "n", title: "Unsaved changes"}, String(edits[s.id])) : null))));
+}
+function showSection(id) {
+  SEC = id;
+  lsSetSafe("jobwatch.prefs.section", id);
+  if ($("q").value || $("changedonly").checked) { $("q").value = ""; $("changedonly").checked = false; }
+  applyView();
+  const sec = document.getElementById("sec-" + id);
+  if (sec && sec.getBoundingClientRect().top < 0) sec.scrollIntoView({block: "start"});
+}
 
-// ===================================================================== pending, snippet, save
+// ===================================================================== pending, review, save
 function pendingList() {  // [{target, plugin, key, value | DEL}]
   const out = [];
   for (const [p, b] of Object.entries(PEND.base)) for (const [k, v] of Object.entries(b)) out.push({target: "base", plugin: p, key: k, value: v});
@@ -970,27 +1450,79 @@ function snippet() {
   return "# Paste into user/toolkit.toml: replace these keys in their tables (or add the tables),\n" +
     "# add a dated line to the changelog at the top, then check it: uv run toolkit check\n\n" + blocks.join("\n\n") + "\n";
 }
+const nChanges = () => pendingList().length + PEND.created.length;
 function updatePending() {
   if (!S) return;
-  const list = pendingList(), n = list.length + PEND.created.length;
-  $("pending").classList.toggle("hidden", !n);
-  if (!n) { $("snippet").classList.add("hidden"); return; }
-  $("pcount").textContent = `${n} unsaved change${n === 1 ? "" : "s"}`;
-  const show = v => v === DEL ? "(removed: inherits again)" : JSON.stringify(v).slice(0, 160);
-  $("plist").replaceChildren(
-    ...PEND.created.map(x => h("li", {}, `New profile ${x}, extends ${(PEND.prof[x].meta || {}).extends}`)),
-    ...list.map(e => h("li", {}, h("code", {}, `${e.target === "base" ? "plugins" : "profiles." + e.target + ".plugins"}.${e.plugin}.${e.key}`), " → ", show(e.value))));
+  const n = nChanges();
+  $("savebar").classList.toggle("hidden", !n);
+  $("pcount").textContent = n ? `${n} unsaved change${n === 1 ? "" : "s"}` : "";
+  applyView();  // the nav's change counts
+}
+const shortValue = v => v === DEL ? "(removed: inherits again)" : v === undefined ? "(not set)" : JSON.stringify(v).slice(0, 160);
+// what changed, readably: list items and table keys added / removed, else before → after
+function diffNodes(was, now) {
+  if (now === DEL) return [h("span", {class: "was"}, shortValue(was)), h("span", {}, "→ removed: inherits again")];
+  if (Array.isArray(was) && Array.isArray(now)) {
+    const key = x => JSON.stringify(x);
+    const show = x => typeof x === "string" ? x : Array.isArray(x) && x.length === 2 && typeof x[0] === "string" && typeof x[1] === "number"
+      ? `${x[0]} · ${x[1]} points` : key(x);
+    const added = now.filter(x => !was.some(y => key(y) === key(x))), gone = was.filter(x => !now.some(y => key(y) === key(x)));
+    if (added.length + gone.length && added.length + gone.length < now.length + was.length) {
+      return [...added.map(x => h("span", {class: "add"}, "+ " + show(x))),
+        ...gone.map(x => h("span", {class: "del"}, "− " + show(x))),
+        h("span", {class: "hint"}, `${now.length} item${now.length === 1 ? "" : "s"} in all`)];
+    }
+  }
+  if (isObj(was) && isObj(now)) {
+    const out = [];
+    for (const [k, v] of Object.entries(now)) {
+      if (!has(was, k)) out.push(h("span", {class: "add"}, `+ ${k} = ${shortValue(v)}`));
+      else if (!same(was[k], v)) out.push(h("span", {}, `~ ${k}: ${shortValue(was[k])} → ${shortValue(v)}`));
+    }
+    for (const k of Object.keys(was)) if (!has(now, k)) out.push(h("span", {class: "del"}, `− ${k}`));
+    if (out.length) return out;
+  }
+  return [h("span", {class: "was"}, shortValue(was)), h("span", {}, "→ " + shortValue(now))];
+}
+function changeRows() {
+  const rows = PEND.created.map(x => h("tr", {"data-change": `profiles.${x}`},
+    h("td", {}, h("strong", {}, `New profile ${x}`)), h("td", {}, h("code", {}, `[profiles.${x}]`)),
+    h("td", {}, h("div", {class: "ba"}, h("span", {}, `extends ${(PEND.prof[x].meta || {}).extends}` +
+      ((PEND.prof[x].meta || {}).description ? ` · ${(PEND.prof[x].meta || {}).description}` : "")))),
+    h("td", {}, h("span", {class: "ok"}, "✓ OK"))));
+  for (const e of pendingList()) {
+    const spec = schemaOf(e.plugin)[e.key] || {}, sec = SECTIONS.find(s => s.id === sectionOfField(e.plugin, e.key));
+    const bad = e.value === DEL ? null : valueProblem(spec, e.value) || fieldProblem(spec, {value: e.value});
+    const where = `[${tablePath(e.target, e.plugin).map(fmtKey).join(".")}]`;
+    rows.push(h("tr", {"data-change": `${e.target === "base" ? "plugins" : "profiles." + e.target + ".plugins"}.${e.plugin}.${e.key}`},
+      h("td", {}, h("strong", {}, spec.label || e.key), h("div", {class: "hint"}, `${sec ? sec.title : ""} · `, h("code", {}, e.key))),
+      h("td", {class: "where"}, h("code", {}, where)),
+      h("td", {}, h("div", {class: "ba"}, diffNodes(storedAt(e.target, e.plugin, e.key), e.value))),
+      h("td", {}, bad ? h("span", {class: "no"}, "⚠ " + bad) : h("span", {class: "ok"}, "✓ OK"))));
+  }
+  return rows;
+}
+function openReview() {
+  if (!nChanges()) { toast("Nothing to save"); return; }
+  $("plist").replaceChildren(...changeRows());
+  $("clog").value = summary();
+  $("snippet").textContent = snippet();
+  $("snipbox").open = false;
   const can = CSTATE.s === "ok";
   $("save").disabled = !can;
-  $("savehint").textContent = can ? "A dated backup is made first, and you can undo." : "Connect toolkit.toml (top of the page) to save here, or copy the snippet.";
+  $("savehint").textContent = can
+    ? `Saving edits only these lines of ${configPath()}, keeps its comments, and writes a dated backup first (${configPath().split("/").at(-1)}.bak-${today().replace(/-/g, "")}). You can undo from the message that follows.`
+    : "toolkit.toml isn't connected (top of the page), so this can't save here: copy the TOML snippet and paste it into the file, or connect it first.";
+  if (!$("savedlg").open) $("savedlg").showModal();
 }
 function showSnippet(note) {
   $("snippet").textContent = (note ? `# ${note}\n` : "") + snippet();
-  $("snippet").classList.remove("hidden");
+  $("snipbox").open = true;
+  if (!$("savedlg").open) $("savedlg").showModal();
 }
 // The new file text for these ops, or a Refusal: edited in place, read back and compared
 // with the intended settings, checked against the schema, then the changelog line.
-function edited(before) {
+function edited(before, message) {
   const o = ops();
   const after = applyOps(before, o);
   const want = applyOpsToData(tomlParse(before), o), got = tomlParse(after);
@@ -1000,7 +1532,7 @@ function edited(before) {
     const bad = spec && valueProblem(spec, e.value);
     if (bad) throw new Refusal(`${e.plugin}.${e.key} ${bad}`);
   }
-  const final = addChangelog(after, summary(), today());
+  const final = addChangelog(after, message || summary(), today());
   if (!same(tomlParse(final.text), got)) throw new Refusal("the changelog line would change the settings");
   return final;
 }
@@ -1008,8 +1540,9 @@ async function save() {
   const loc = await configLoc({ask: true});
   if (!loc) { toast("toolkit.toml isn't connected: copy the snippet instead"); showSnippet(); return; }
   const before = await readText(loc.file);
+  const message = ($("clog").value || "").replace(/\s+/g, " ").trim() || summary();
   let res;
-  try { res = edited(before); }
+  try { res = edited(before, message); }
   catch (e) {
     if (!(e instanceof Refusal || e instanceof TomlError)) throw e;
     toast(`Not saved: ${e.message}. Copy the snippet instead.`);
@@ -1025,6 +1558,7 @@ async function save() {
   await writeText(loc.file, after);
   const saved = clone({base: PEND.base, prof: PEND.prof, created: PEND.created});
   PEND.base = {}; PEND.prof = {}; PEND.created = [];
+  if ($("savedlg").open) $("savedlg").close();
   await refreshConn();
   toast(`Saved to toolkit.toml (backup first${res.added ? ", changelog line added" : ""}). It takes effect on the next run or --rebuild.`, async () => {
     if (await readText(loc.file) !== after) throw new Error("toolkit.toml changed since, so it wasn't undone. Its backup is beside it.");
@@ -1035,13 +1569,91 @@ async function save() {
   });
 }
 
+// ===================================================================== regex tester
+let RX = null;     // {title, rx, corpus, use}
+let SAMPLES = null; // {titles: [{text, co}], texts: [{text, title, co}]}
+let samplesLoading = null;
+function loadSamples() {
+  if (samplesLoading) return samplesLoading;
+  samplesLoading = (async () => {
+    try {
+      await loadScript("data/index.js");
+      const days = ((window.JOBWATCH || {}).days || []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().slice(-3);
+      const seen = new Set(), titles = [], texts = [];
+      for (const d of days.reverse()) {
+        try { if (!JOBWATCH[d]) await loadScript(`data/${d}.js`); } catch (e) { continue; }
+        for (const j of (JOBWATCH[d] || {}).jobs || []) {
+          if (!j || seen.has(j.id)) continue;
+          seen.add(j.id);
+          if (j.title) titles.push({text: j.title, co: j.company || ""});
+          if (j.description) texts.push({text: String(j.description).slice(0, 6000), title: j.title || "", co: j.company || ""});
+        }
+      }
+      SAMPLES = {titles, texts, days};
+    } catch (e) { SAMPLES = {titles: [], texts: [], days: []}; }
+    return SAMPLES;
+  })();
+  return samplesLoading;
+}
+function highlight(text, re, cap = 300) {
+  const out = [];
+  let last = 0, n = 0, m;
+  re.lastIndex = 0;
+  while ((m = re.exec(text)) && n < cap) {
+    if (m[0] === "") { re.lastIndex++; continue; }
+    if (m.index > last) out.push(text.slice(last, m.index));
+    out.push(h("mark", {}, m[0]));
+    last = m.index + m[0].length;
+    n++;
+  }
+  out.push(text.slice(last));
+  return {nodes: out, n};
+}
+function openTester(opts) {
+  RX = opts;
+  $("rxfor").textContent = `Testing: ${opts.title}`;
+  $("rxpat").value = opts.rx || "";
+  document.querySelectorAll("input[name=rxcorpus]").forEach(r => { r.checked = r.value === (opts.corpus || "titles"); });
+  $("rxuse").classList.toggle("hidden", !opts.use);
+  runTester();
+  if (!$("rxdlg").open) $("rxdlg").showModal();
+  loadSamples().then(runTester);
+}
+function runTester() {
+  const r = pyToJs($("rxpat").value);
+  $("rxnotes").replaceChildren(...[
+    r.error ? h("div", {class: "rxerr", "data-rxerror": "1"}, r.error) : null,
+    r.notes.length ? h("div", {class: "rxwarn", "data-rxnotes": String(r.notes.length)}, h("ul", {}, r.notes.map(n => h("li", {}, n)))) : null,
+    !r.error ? h("p", {class: "hint", style: "margin:4px 0"}, `Run here as /${r.src}/${r.flags}`, r.info ? ` · ${r.info}` : "") : null].filter(Boolean));
+  $("rxuse").disabled = !!r.error;
+  const corpus = (document.querySelector("input[name=rxcorpus]:checked") || {}).value || "titles";
+  if (r.error) { $("rxhl").replaceChildren(); $("rxcount").textContent = ""; $("rxres").replaceChildren(); $("rxsaved").textContent = ""; return; }
+  const g = new RegExp(r.src, r.flags + "g"), one = new RegExp(r.src, r.flags);
+  const sample = $("rxsample").value;
+  const hl = highlight(sample, g);
+  $("rxhl").replaceChildren(...(sample ? hl.nodes : [h("span", {class: "hint"}, "Type or paste text above to see what matches.")]));
+  $("rxcount").textContent = sample ? `${hl.n} match${hl.n === 1 ? "" : "es"} in your text` : "";
+  if (!SAMPLES) { $("rxsaved").textContent = "Loading saved jobs…"; $("rxres").replaceChildren(); return; }
+  const list = SAMPLES[corpus] || [];
+  if (!list.length) { $("rxsaved").textContent = corpus === "titles" ? "No saved jobs to try." : "No saved posting text to try."; $("rxres").replaceChildren(); return; }
+  const hits = list.filter(x => one.test(x.text));
+  $("rxsaved").textContent = `matches ${hits.length} of ${list.length} saved ${corpus === "titles" ? "titles" : "postings"}`;
+  $("rxsaved").dataset.hits = String(hits.length);
+  $("rxsaved").dataset.total = String(list.length);
+  $("rxres").replaceChildren(...hits.slice(0, 15).map(x => {
+    if (corpus === "titles") return h("li", {}, highlight(x.text, g).nodes, x.co ? h("span", {class: "co"}, " · " + x.co) : null);
+    const m = one.exec(x.text), at = m ? m.index : 0, from = Math.max(0, at - 70), snip = (from ? "…" : "") + x.text.slice(from, at + 110) + "…";
+    return h("li", {}, h("strong", {}, x.title), x.co ? h("span", {class: "co"}, " · " + x.co) : null, h("div", {class: "small"}, highlight(snip.replace(/\s+/g, " "), g).nodes));
+  }), ...(hits.length > 15 ? [h("li", {class: "hint"}, `… and ${hits.length - 15} more`)] : []));
+}
+
 // ===================================================================== preview
 let DAYDATA = null;
 async function loadDay() {
   try {
     await loadScript("data/index.js");
     const days = ((window.JOBWATCH || {}).days || []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
-    if (days.length) { await loadScript(`data/${days.at(-1)}.js`); DAYDATA = JOBWATCH[days.at(-1)] || null; }
+    if (days.length) { if (!JOBWATCH[days.at(-1)]) await loadScript(`data/${days.at(-1)}.js`); DAYDATA = JOBWATCH[days.at(-1)] || null; }
   } catch (e) { DAYDATA = null; }
   const el = $("preview"); if (S && el) el.replaceChildren(...[previewContent()].flat().filter(Boolean));
 }
@@ -1051,7 +1663,7 @@ const SKILL_KEYS = ["my_skills", "common_skills", "skill_points_each", "common_p
 function previewContent() {
   const touched = pendingList().map(e => `${e.plugin}.${e.key}`);
   const isSkill = k => SKILL_KEYS.some(s => k === "skills." + s), other = touched.filter(k => !isSkill(k));
-  const note = h("p", {class: "hint"}, "Saved changes take effect on the next run, or now with ", h("code", {}, "uv run jobwatch --rebuild"),
+  const note = h("p", {class: "hint", style: "margin-top:0"}, "Saved changes take effect on the next run, or now with ", h("code", {}, "uv run jobwatch --rebuild"),
     ". The preview only re-scores the stack points, from the skills already on each card (a skill you add is found in postings on the next run).");
   const rest = other.length ? h("p", {class: "hint"}, `Not previewed: ${other.join(", ")}.`) : null;
   if (!DAYDATA) return [note, h("p", {class: "hint"}, "No saved day to preview."), rest];
@@ -1080,11 +1692,24 @@ function previewContent() {
 }
 
 // ===================================================================== new profile
+const TEMPLATE_ORDER = ["blank", "frontend", "fullstack", "backend", "platform", "data", "mobile"];
+function templateEntries() {
+  const t = S.templates || {};
+  return [...TEMPLATE_ORDER.filter(k => t[k]), ...Object.keys(t).filter(k => !TEMPLATE_ORDER.includes(k))].map(k => [k, t[k]]);
+}
+function templateSets(t) {
+  const out = [];
+  for (const [p, sec] of Object.entries((t.body || {}).plugins || {})) for (const k of Object.keys(sec)) out.push(`${p}.${k}`);
+  return out;
+}
 function openNew() {
   $("newextends").replaceChildren(...profileNames().map(n => h("option", {value: n, selected: n === PROFILE}, n)));
-  $("newtemplate").replaceChildren(h("option", {value: ""}, "Nothing (only extends)"),
-    ...Object.entries(S.templates || {}).map(([k, t]) => h("option", {value: k}, t.label)));
-  $("newname").value = ""; $("newerr").textContent = ""; $("newhelp").textContent = "";
+  $("newtemplates").replaceChildren(h("legend", {class: "hint", style: "padding:0;margin-bottom:6px"}, "Start from"),
+    ...templateEntries().map(([k, t], i) => h("label", {class: "tpl"},
+      h("input", {type: "radio", name: "tpl", value: k, checked: i === 0}),
+      h("div", {}, h("b", {}, t.label), h("span", {}, t.help),
+        templateSets(t).length ? h("span", {style: "display:block;margin-top:4px"}, "Sets: ", h("code", {}, templateSets(t).join(", "))) : null))));
+  $("newname").value = ""; $("newerr").textContent = "";
   $("newdlg").showModal();
 }
 // returns an error message, or null when the (unsaved) profile was added
@@ -1105,16 +1730,41 @@ function addProfile(name, ext, tpl) {
 $("profile").addEventListener("change", e => { PROFILE = e.target.value; TARGET = PROFILE === S.default_profile ? "base" : "profile"; render(); });
 document.querySelectorAll("input[name=target]").forEach(r => r.addEventListener("change", e => { TARGET = e.target.value; render(); }));
 $("newprofile").addEventListener("click", openNew);
-$("newtemplate").addEventListener("change", e => { const t = (S.templates || {})[e.target.value]; $("newhelp").textContent = t ? t.help : ""; });
 $("newok").addEventListener("click", e => {
   e.preventDefault();
-  const err = addProfile($("newname").value.trim(), $("newextends").value, $("newtemplate").value);
+  const tpl = (document.querySelector("input[name=tpl]:checked") || {}).value || "blank";
+  const err = addProfile($("newname").value.trim(), $("newextends").value, tpl);
   if (err) { $("newerr").textContent = err; return; }
   $("newdlg").close();
 });
+$("q").addEventListener("input", applyView);
+$("changedonly").addEventListener("change", applyView);
+$("review").addEventListener("click", openReview);
 $("save").addEventListener("click", () => save().catch(e => toast("Not saved: " + (e.message || e))));
-$("copysnippet").addEventListener("click", async () => { showSnippet(); toast(await copyText(snippet()) ? "Snippet copied: paste it into toolkit.toml" : "Couldn't reach the clipboard"); });
-$("discard").addEventListener("click", () => { PEND.base = {}; PEND.prof = {}; PEND.created = []; render(); toast("Changes discarded"); });
+$("copysnippet").addEventListener("click", async () => { $("snippet").textContent = snippet(); $("snipbox").open = true;
+  toast(await copyText(snippet()) ? "Snippet copied: paste it into toolkit.toml" : "Couldn't reach the clipboard"); });
+$("copycmd2").addEventListener("click", async () => toast(await copyText(command()) ? "Command copied: run it in the toolkit folder" : "Couldn't reach the clipboard"));
+$("discard").addEventListener("click", () => {
+  const saved = clone({base: PEND.base, prof: PEND.prof, created: PEND.created});
+  PEND.base = {}; PEND.prof = {}; PEND.created = []; render();
+  toast("Changes discarded", () => { Object.assign(PEND, saved); render(); });
+});
+$("rxpat").addEventListener("input", runTester);
+$("rxsample").addEventListener("input", runTester);
+document.querySelectorAll("input[name=rxcorpus]").forEach(r => r.addEventListener("change", runTester));
+$("rxuse").addEventListener("click", () => {
+  const rx = $("rxpat").value;
+  if (pyToJs(rx).error || !RX || !RX.use) return;
+  $("rxdlg").close();
+  RX.use(rx);
+  toast("Pattern changed (not saved yet)");
+});
+document.addEventListener("keydown", e => {
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "s") {
+    e.preventDefault();
+    if (!document.querySelector("dialog[open]:not(#savedlg)")) openReview();
+  }
+});
 
 loadScript("data/settings.js").then(async () => {
   S = (window.JOBWATCH || {}).settings || null;

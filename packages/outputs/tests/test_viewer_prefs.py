@@ -218,7 +218,9 @@ const radio = document.querySelector("input[name=target][value=profile]");
 radio.checked = true; radio.dispatchEvent(new Event("change"));
 const inp = document.querySelector('[data-field="skills.common_points_each"] input');
 inp.value = "1"; inp.dispatchEvent(new Event("change"));
-const pending = T.texts("#plist li");
+T.click("#review");
+await T.wait(() => $("savedlg").open);
+const pending = T.$$("#plist tr").map(r => r.dataset.change);
 T.click("#save");
 await T.wait(() => FAKE.writes > 0 && !$("toastundo").classList.contains("hidden"));
 """
@@ -248,11 +250,7 @@ def test_save_writes_only_the_changes_with_backup_changelog_and_undo(connected):
         """
     )
     today = dt.date.today()
-    assert got["pending"] == [
-        "plugins.skills.my_skills → "
-        + json.dumps(tomllib.loads(SAMPLE)["plugins"]["skills"]["my_skills"] + ["Svelte"], separators=(",", ":"))[:160],
-        "profiles.strict-stack.plugins.skills.common_points_each → 1",
-    ]
+    assert got["pending"] == ["plugins.skills.my_skills", "profiles.strict-stack.plugins.skills.common_points_each"]
     saved = tomllib.loads(got["saved"])
     want = tomllib.loads(SAMPLE)
     want["plugins"]["skills"]["my_skills"].append("Svelte")
@@ -288,12 +286,13 @@ def test_resetting_a_profile_override_removes_its_line(connected):
         await T.wait(() => T.$('[data-reset="skills.common_points_each"]'));
         T.click('[data-reset="skills.common_points_each"]');
         const origin = T.text('[data-field="skills.common_points_each"] .origin');
+        T.click("#review");
         T.click("#save");
         await T.wait(() => FAKE.writes > 0);
         return {origin, text: FAKE.files["toolkit.toml"]};
         """
     )
-    assert got["origin"] == "[plugins]" or got["origin"] == "default"
+    assert got["origin"] in ("Your settings", "Default")
     assert "strict-stack" in tomllib.loads(got["text"])["profiles"]
     assert "common_points_each" not in tomllib.loads(got["text"])["profiles"]["strict-stack"]["plugins"]["skills"]
 
@@ -312,8 +311,9 @@ def test_a_change_it_cant_make_safely_falls_back_to_the_snippet(connected):
         radio.checked = true; radio.dispatchEvent(new Event("change"));
         const inp = document.querySelector('[data-field="skills.common_points_each"] input');
         inp.value = "3"; inp.dispatchEvent(new Event("change"));
+        T.click("#review");
         T.click("#save");
-        await T.wait(() => !$("snippet").classList.contains("hidden"));
+        await T.wait(() => $("snipbox").open && $("snippet").textContent.includes("Not saved"));
         return {writes: FAKE.writes, snippet: $("snippet").textContent, toast: T.text("#toastmsg")};
         """,
         files={"toolkit.toml": inline},
@@ -328,14 +328,15 @@ def test_not_connected_the_snippet_is_copied(prefs):
         """
         document.getElementById("add-skills-common_skills").value = "Jira";
         T.click('[data-add="skills.common_skills"]');
-        const disabled = $("save").disabled;
+        T.click("#review");
+        const disabled = $("save").disabled, hint = $("savehint").textContent;
         T.click("#copysnippet");
         await T.wait(() => T.clipboard.length);
-        return {disabled, conn: $("conn").dataset.state, clip: T.clipboard.at(-1)};
+        return {disabled, hint, conn: $("conn").dataset.state, clip: T.clipboard.at(-1)};
         """,
         before="window.showOpenFilePicker = undefined; window.showDirectoryPicker = undefined;",
     )
-    assert got["disabled"] and got["conn"] == "unsupported"
+    assert got["disabled"] and got["conn"] == "unsupported" and "isn't connected" in got["hint"]
     snippet = got["clip"]
     assert "[plugins.skills]\ncommon_skills = " in snippet and "'Jira'" in snippet
     body = snippet.split("\n\n", 1)[1]
@@ -347,10 +348,11 @@ def test_a_new_profile_from_the_frontend_template_is_saved_as_its_own_tables(con
         """
         await T.wait(() => $("conn").dataset.state === "ok");
         T.click("#newprofile");
-        $("newname").value = "fe"; $("newtemplate").value = "frontend";
+        $("newname").value = "fe"; T.click('input[name=tpl][value=frontend]');
         T.click("#newok");
         await T.wait(() => $("profile").value === "fe");
         const cmd = $("cmd").textContent;
+        T.click("#review");
         T.click("#save");
         await T.wait(() => FAKE.writes > 0);
         return {cmd, text: FAKE.files["toolkit.toml"]};
@@ -419,3 +421,128 @@ def test_the_preview_rescores_stack_points_from_the_cards_skills(prefs, job):
         days={DAY: cards},
     )
     assert got == {"n": "1", "rows": [["a", "60 → 54"]]}
+
+
+# --------------------------------------------------------------------- the redesign
+def test_sections_one_at_a_time_search_and_changed_only(prefs):
+    got = prefs(
+        """
+        const visible = () => T.$$("#main section.sec").filter(s => !s.classList.contains("hidden")).map(s => s.dataset.sec);
+        const first = visible();
+        T.click('[data-nav="skills"]');
+        const skills = visible(), saved = T.ls("jobwatch.prefs.section");
+        T.type("#q", "points per skill");
+        const search = visible(), shown = T.$$(".field:not(.hidden)").map(f => f.dataset.field);
+        const navCount = T.text('[data-nav="skills"] .n');
+        T.type("#q", "");
+        $("changedonly").checked = true; $("changedonly").dispatchEvent(new Event("change"));
+        const changed = T.$$(".field:not(.hidden)").map(f => f.dataset.o);
+        $("changedonly").checked = false; $("changedonly").dispatchEvent(new Event("change"));
+        return {first, skills, saved, search, shown, navCount, changed, back: visible()};
+        """
+    )
+    assert got["first"] == ["overview"] and got["skills"] == ["skills"] and got["saved"] == "skills"
+    assert got["search"] == ["skills"] and got["shown"] == ["skills.skill_points_each"] and got["navCount"] == "1"
+    assert got["changed"] and "default" not in got["changed"]  # only what's set somewhere
+    assert got["back"] == ["skills"]
+
+
+def test_origins_are_coloured_labelled_and_explained(prefs):
+    got = prefs(
+        """
+        const legend = T.$$(".legend .ob").map(b => b.dataset.o);
+        T.click('[data-nav="skills"]');
+        const f = T.$('[data-field="skills.skill_points_each"]'), before = f.dataset.o;
+        const btn = f.querySelector(".info"), tip = document.getElementById(btn.getAttribute("aria-describedby"));
+        btn.focus();
+        const shown = getComputedStyle(tip).display, text = tip.textContent;
+        const inp = f.querySelector("input"); inp.value = "4"; inp.dispatchEvent(new Event("change"));
+        const after = T.$('[data-field="skills.skill_points_each"]');
+        return {legend, before, shown, text, edit: after.dataset.o, badge: after.querySelector(".origin").textContent,
+                nav: T.text('[data-nav="skills"] .n'), bar: T.text("#pcount"), barHidden: $("savebar").classList.contains("hidden")};
+        """
+    )
+    assert got["legend"] == ["default", "base", "profile", "edit", "bad"]
+    assert got["before"] == "base" and got["shown"] == "block" and "[plugins.skills]" in got["text"]
+    assert got["edit"] == "edit" and got["badge"] == "Unsaved" and got["nav"] == "1"
+    assert got["bar"] == "1 unsaved change" and not got["barHidden"]
+
+
+def test_review_dialog_lists_changes_and_saves_the_edited_changelog_line(connected):
+    got = connected(
+        """
+        await T.wait(() => $("conn").dataset.state === "ok");
+        document.getElementById("add-skills-my_skills").value = "Svelte";
+        T.click('[data-add="skills.my_skills"]');
+        document.dispatchEvent(new KeyboardEvent("keydown", {key: "s", metaKey: true, bubbles: true, cancelable: true}));
+        await T.wait(() => $("savedlg").open);
+        const rows = T.$$("#plist tr").map(r => ({change: r.dataset.change, where: r.querySelector("td.where").textContent,
+          diff: r.querySelector(".ba").textContent, check: r.lastChild.textContent}));
+        $("clog").value = "Added Svelte from the preferences page.";
+        T.click("#save");
+        await T.wait(() => FAKE.writes > 0 && !$("savedlg").open);
+        return {rows, text: FAKE.files["toolkit.toml"]};
+        """
+    )
+    (skills,) = got["rows"]
+    assert skills["change"] == "plugins.skills.my_skills" and skills["where"] == "[plugins.skills]"
+    assert "+ Svelte" in skills["diff"] and "✓" in skills["check"]
+    assert "Added Svelte from the preferences page." in got["text"]
+    assert "Svelte" in tomllib.loads(got["text"])["plugins"]["skills"]["my_skills"]
+
+
+TITLES = ["Senior Platform Engineer", "Frontend Engineer", "Staff Platform Engineer, Infra", "Backend Engineer"]
+
+
+def test_regex_tester_translates_highlights_and_uses_the_pattern(prefs, job):
+    cards = [job(id=str(i), title=t, description=f"We build {t.lower()} things.") for i, t in enumerate(TITLES)]
+    got = prefs(
+        r"""
+        const conv = pyToJs("(?i)\\bplatform\\b");
+        const named = pyToJs("(?P<x>ab)(?P=x)"), poss = pyToJs("a++");
+        const btn = T.$('[data-pairs="title_bonus.patterns"] [data-test]');
+        btn.click();
+        await T.wait(() => $("rxdlg").open && $("rxsaved").dataset.total);
+        T.type("#rxpat", "(?i)\\bplatform\\b");
+        T.type("#rxsample", "Platform team, platform work");
+        const marks = T.$$("#rxhl mark").length, count = T.text("#rxcount");
+        const saved = T.text("#rxsaved"), hits = T.$$("#rxres li").length;
+        T.type("#rxpat", "(?P<x>Platform)");
+        const notes = Number(($("rxnotes").querySelector("[data-rxnotes]") || {dataset: {}}).dataset.rxnotes || 0);
+        T.type("#rxpat", "(?i)\\bplatform\\b");
+        T.click("#rxuse");
+        const pend = pendingList().map(e => [e.plugin, e.key, e.value]);
+        return {conv: [conv.src, conv.flags, !!conv.error], named: [named.src, named.notes.length], poss: !!poss.error,
+                marks, count, saved, hits, notes, pend};
+        """,
+        days={DAY: cards},
+    )
+    assert got["conv"] == ["\\bplatform\\b", "i", False]
+    assert got["named"] == ["(?<x>ab)\\k<x>", 2] and got["poss"]
+    assert got["marks"] == 2 and got["count"] == "2 matches in your text"
+    assert got["saved"] == "matches 2 of 4 saved titles" and got["hits"] == 2
+    assert got["notes"] >= 1
+    ((plugin, key, value),) = got["pend"]
+    assert (plugin, key) == ("title_bonus", "patterns") and value[0][0] == "(?i)\\bplatform\\b"
+
+
+def test_templates_include_blank_and_backend_leaning(prefs):
+    got = prefs(
+        """
+        T.click("#newprofile");
+        const tpls = T.$$("input[name=tpl]").map(r => r.value), first = T.$("input[name=tpl]:checked").value;
+        $("newname").value = "be"; T.click('input[name=tpl][value=backend]'); T.click("#newok");
+        await T.wait(() => $("profile").value === "be");
+        const be = clone(PEND.prof.be);
+        T.click("#newprofile");
+        $("newname").value = "start"; T.click("#newok");
+        await T.wait(() => $("profile").value === "start");
+        return {tpls, first, be, plain: clone(PEND.prof.start)};
+        """
+    )
+    assert got["tpls"][:2] == ["blank", "frontend"]
+    assert {"fullstack", "backend", "platform", "data", "mobile"} <= set(got["tpls"])
+    assert got["first"] == "blank"
+    assert got["be"]["plugins"]["backend_focus"] == {"backend_only_penalty": 0, "mainly_backend_penalty": 0}
+    assert "back" in got["be"]["plugins"]["title_bonus"]["patterns"][0][0]
+    assert got["plain"]["plugins"] == {} and got["plain"]["meta"]["extends"] == "be"  # extends the profile in view
