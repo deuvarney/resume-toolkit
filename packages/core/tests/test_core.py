@@ -309,3 +309,44 @@ def test_toolkit_check_warns_about_settings_no_plugin_reads():
         "did you mean 'applied_before_months'?",
         "[plugins.nosuchplugin]: no installed plugin is named 'nosuchplugin', so these settings are unused",
     ]
+
+
+# --------------------------------------------- a profile's own plugin settings
+def test_profile_plugin_settings_merge_down_the_chain_and_override_the_base():
+    import copy
+
+    data = copy.deepcopy(sample_config().data)
+    data.setdefault("plugins", {})["skills"] = {"skill_points_each": 6, "common_points_each": 2}
+    data["profiles"]["strict"] = {"extends": "default", "plugins": {"skills": {"common_points_each": 0}}}
+    data["profiles"]["stricter"] = {"extends": "strict", "plugins": {"skills": {"skill_points_max": 24}}}
+    cfg = Config(data, sample_config().path)
+    p = cfg.profile("stricter")
+    assert p["plugins"] == {"skills": {"common_points_each": 0, "skill_points_max": 24}}
+    assert p["scorers"] == cfg.profile("default")["scorers"]  # the rest still comes from extends
+    run = cfg.for_profile(p).plugin_settings("skills")
+    assert run == {"skill_points_each": 6, "common_points_each": 0, "skill_points_max": 24}
+    assert cfg.plugin_settings("skills")["common_points_each"] == 2  # the base config is untouched
+    assert cfg.for_profile(cfg.profile("default")) is cfg  # no overrides: the same config
+
+
+def test_profile_plugin_settings_must_be_tables():
+    import copy
+
+    data = copy.deepcopy(sample_config().data)
+    data["profiles"]["bad"] = {"extends": "default", "plugins": {"skills": 3}}
+    with pytest.raises(ConfigError):
+        Config(data, sample_config().path).profile("bad")
+
+
+def test_toolkit_check_warns_about_unknown_settings_in_a_profile():
+    import copy
+
+    from rtk_core.cli import setting_warnings
+
+    data = copy.deepcopy(sample_config().data)
+    data["profiles"]["strict"] = {"extends": "default", "plugins": {"skills": {"common_point_each": 0}}}
+    got = setting_warnings(Config(data, sample_config().path))
+    assert got == [
+        "[profiles.strict.plugins.skills] common_point_each: not a setting of 'skills', so it does nothing; "
+        "did you mean 'common_points_each'?"
+    ]

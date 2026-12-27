@@ -66,6 +66,14 @@ description = "Public remote-job APIs (Remotive, Remote OK, Himalayas, Jobicy), 
 sources = ["remotive", "remoteok", "himalayas", "jobicy"]
 filters = { workplace = "fully_remote", max_jobs = 10 }
 
+# A profile can also change plugin settings for its runs: [profiles.<name>.plugins.<plugin>]
+# on top of [plugins.<plugin>], merged down `extends`. Run it with --profile strict-stack.
+[profiles.strict-stack]
+extends = "default"
+description = "Like default, but common skills (Git, CI/CD, APIs...) earn no stack points"
+[profiles.strict-stack.plugins.skills]
+common_points_each = 0
+
 [profiles.plain]
 extends = "default"
 description = "Like default, without company ratings or past applications in the score"

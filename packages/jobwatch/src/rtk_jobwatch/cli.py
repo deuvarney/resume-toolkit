@@ -72,7 +72,7 @@ def main(argv=None, paths=None, pipeline=None):
         profile = cfg.profile(args.profile)
         if args.sources:
             profile["sources"] = [s.strip() for s in args.sources.split(",") if s.strip()]
-        ctx = Context(paths, cfg, dry_run=args.dry_run)
+        ctx = Context(paths, cfg.for_profile(profile), dry_run=args.dry_run)  # with the profile's plugin settings
         pipe = pipeline or Pipeline.from_profile(ctx, profile)
     except (ConfigError, PluginError) as e:
         sys.exit(f"jobwatch: {e}")
