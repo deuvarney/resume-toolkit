@@ -143,7 +143,8 @@ def test_calendar_dots_count_jobs_and_mark_the_newest_run(run_page, job):
         D2: {"n": "1", "fresh": True, "sel": False},
         D3: {"n": "2", "fresh": True, "sel": True},
     }
-    assert got["label"].startswith("Mon, Jan 5, ") and "jobs" in got["label"]
+    # the shown text first (day number, count), then the date: "5 2 · Mon, Jan 5, 2 jobs, …"
+    assert got["label"].startswith("5 2 · Mon, Jan 5, ") and "jobs" in got["label"]
 
 
 def test_calendar_range_and_multi_select_go_in_the_url(run_page, job):
@@ -373,7 +374,9 @@ def test_card_has_labeled_actions_and_a_more_menu(run_page, job):
     )
     assert got["labeled"] == ["Open", "Prepare", "Note", "More"]
     assert got["items"][:3] == ["Description", "Saved posting", "Compare"]
-    assert "Copy tailoring request" in got["items"] and got["items"][-1] == "Snooze company…"
+    assert (
+        "Copy tailoring request" in got["items"] and got["items"][-1] == "Snooze company… (Acme Corp)"
+    )  # the company is screen-reader text
     # whole labels, never cut mid-reason ("stack barely named", not "stack barely named (also")
     assert got["why"] == ["+30 your stack in the posting", "+24 stack barely named", "−10 applied before"]
     assert got["whyMore"] == "why this score (+1)"

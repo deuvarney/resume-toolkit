@@ -117,3 +117,48 @@ function noteFile(kind, what) {
     localStorage.setItem(FILE_ACT_KEY, JSON.stringify(all));
   } catch (e) { /* not kept */ }
 }
+
+// ---- theme: System (follows the OS), Light or Dark, chosen per browser (localStorage
+// "rtk.theme", one key for every page). Each page's <head> applies the stored choice
+// before the first paint (data-theme on <html>); this draws the switch wherever a page
+// has an element with data-theme-switch, and keeps open pages in step. It isn't part of
+// the page data file (marks.json): a display preference can differ per device.
+const THEME_KEY = "rtk.theme";
+const THEMES = [["system", "System", "Follow this computer's light or dark setting"], ["light", "Light", "Always light"],
+  ["dark", "Dark", "Always dark"]];
+function storedTheme() {
+  try { const t = localStorage.getItem(THEME_KEY); return t === "light" || t === "dark" ? t : "system"; } catch (e) { return "system"; }
+}
+function applyTheme(t) {
+  if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+  else document.documentElement.removeAttribute("data-theme");
+  document.querySelectorAll("[data-theme-switch] input[name=rtk-theme]").forEach(i => { i.checked = i.value === t; });
+}
+function setTheme(t) {
+  try { if (t === "system") localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, t); } catch (e) { /* this visit only */ }
+  applyTheme(t);
+}
+function themeSwitch() {
+  const now = storedTheme();
+  const box = document.createElement("span");
+  box.className = "seg sm themeswitch";
+  box.setAttribute("role", "radiogroup");
+  box.setAttribute("aria-label", "Theme");
+  for (const [value, label, help] of THEMES) {
+    const l = document.createElement("label");
+    l.title = help;
+    const i = document.createElement("input");
+    Object.assign(i, {type: "radio", name: "rtk-theme", value, checked: value === now});
+    i.addEventListener("change", () => { if (i.checked) setTheme(value); });
+    l.append(i, " " + label);
+    box.append(l);
+  }
+  return box;
+}
+function mountThemeSwitches() {
+  document.querySelectorAll("[data-theme-switch]").forEach(el => el.replaceChildren(themeSwitch()));
+  applyTheme(storedTheme());
+}
+addEventListener("storage", e => { if (e.key === THEME_KEY || e.key === null) applyTheme(storedTheme()); });
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountThemeSwitches);
+else mountThemeSwitches();

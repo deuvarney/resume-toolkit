@@ -82,6 +82,23 @@ def identifying_strings():
     return {s for s in found if len(s) >= 2}
 
 
+# Unmodified third-party files whose minified code is full of two-letter names (which
+# can collide with a short nickname or initials): skipped only while they still start
+# with their release header, so anything else written there is checked as usual.
+VENDORED = {"packages/outputs/tests/vendor/axe.min.js": "/*! axe v"}
+
+
+def is_vendored(rel, path):
+    head = VENDORED.get(rel)
+    if head is None:
+        return False
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read(len(head)) == head
+    except OSError:
+        return False
+
+
 def tracked_files():
     r = subprocess.run(
         ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
@@ -90,7 +107,7 @@ def tracked_files():
         text=True,
         check=True,
     )
-    return [ROOT / f for f in r.stdout.splitlines() if (ROOT / f).is_file()]
+    return [ROOT / f for f in r.stdout.splitlines() if (ROOT / f).is_file() and not is_vendored(f, ROOT / f)]
 
 
 @pytest.mark.skipif(not LOCAL.exists(), reason="no CLAUDE.local.md (fresh clone): nothing private to look for")
@@ -137,3 +154,12 @@ def test_private_files_are_found_from_a_worktree(tmp_path, monkeypatch):
     assert private_root(side).resolve() == main.resolve()
     assert private_root(main) == main
     assert not (decoy / ".git" / "refs" / "heads" / "side").exists()  # nothing reached the decoy
+
+
+def test_vendored_files_are_skipped_only_while_unchanged(tmp_path):
+    good, bad = tmp_path / "a.js", tmp_path / "b.js"
+    good.write_text("/*! axe v4.14.1 */ var a=1;")
+    bad.write_text("someone's details")
+    rel = "packages/outputs/tests/vendor/axe.min.js"
+    assert is_vendored(rel, good) and not is_vendored(rel, bad)
+    assert not is_vendored("packages/outputs/tests/other.js", good)

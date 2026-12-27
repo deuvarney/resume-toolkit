@@ -13,6 +13,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Preferences</title>
 <link rel="stylesheet" href="shared.css">
+<script>/* the theme before the first paint (shared.js draws the switch) */try{var t=localStorage.getItem("rtk.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
 /* tokens, base, buttons, inputs, segmented controls, origin badges, ⓘ tooltips and
    the dialog pattern come from shared.css (shared with the results page) */
@@ -181,10 +182,12 @@ mark{background:color-mix(in srgb,var(--accent) 28%,transparent);color:inherit;b
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to the settings</a>
 <div class="wrap" id="prefs">
   <header class="top">
     <div><h1>Preferences</h1><p class="sub" id="sub">Your skills, what you don't want, scoring and profiles.</p></div>
-    <a class="btn" href="index.html"><span class="ic">←</span> Results</a>
+    <span class="topacts"><span data-theme-switch></span>
+    <a class="btn" href="index.html"><span class="ic">←</span> Results</a></span>
   </header>
   <div class="toolbar">
     <span class="grp"><label class="lbl" for="profile">Profile</label><select id="profile"></select>
@@ -267,13 +270,13 @@ mark{background:color-mix(in srgb,var(--accent) 28%,transparent);color:inherit;b
       <div id="rxnotes"></div>
       <label class="ff"><span>Try it on your own text</span><textarea id="rxsample" rows="3" placeholder="Paste a title or a line from a posting"></textarea></label>
       <div class="row small"><span class="count" id="rxcount"></span></div>
-      <div class="hl" id="rxhl" aria-live="polite"></div>
+      <div class="hl" id="rxhl" aria-live="polite" tabindex="0" role="region" aria-label="Matches in your text"></div>
       <h3 class="sub3">Try on your saved jobs</h3>
       <div class="row">
         <span class="seg"><label><input type="radio" name="rxcorpus" value="titles" checked> Titles</label><label><input type="radio" name="rxcorpus" value="texts"> Posting text</label></span>
         <span class="count small" id="rxsaved"></span>
       </div>
-      <ul class="rxres" id="rxres"></ul>
+      <ul class="rxres" id="rxres" tabindex="0" aria-label="Saved jobs it matches"></ul>
     </div>
     <div class="dlg-foot"><span class="hint">Python decides at run time; <code>uv run toolkit check</code> compiles it.</span><span class="spacer"></span>
       <button class="btn quiet" value="cancel">Close</button><button class="btn primary" id="rxuse" type="button">Use this pattern</button></div>
