@@ -25,25 +25,104 @@ class Salary(Scorer):
         return pts, [f"+{pts} salary not listed (neutral)"]
 
 
+# Languages, frameworks, databases and clouds a posting may name, yours or not: how
+# many it names decides whether its stack is "barely named" (few_tools_points).
+KNOWN_TOOLS = [
+    "React",
+    "Angular",
+    "Vue",
+    "Svelte",
+    "Next.js",
+    "Nuxt",
+    "Redux",
+    "TypeScript",
+    "JavaScript",
+    "Node.js",
+    "Python",
+    "Django",
+    "Flask",
+    "FastAPI",
+    "Java",
+    "Spring Boot",
+    "Kotlin",
+    "Scala",
+    "Golang",
+    "Rust",
+    "Ruby",
+    "Rails",
+    "PHP",
+    "Laravel",
+    "C#",
+    ".NET",
+    "C++",
+    "Swift",
+    "Elixir",
+    "Clojure",
+    "GraphQL",
+    "PostgreSQL",
+    "Postgres",
+    "MySQL",
+    "MongoDB",
+    "DynamoDB",
+    "Redis",
+    "Cassandra",
+    "Elasticsearch",
+    "Snowflake",
+    "BigQuery",
+    "Kafka",
+    "Spark",
+    "Airflow",
+    "AWS",
+    "Azure",
+    "GCP",
+    "Google Cloud",
+    "Kubernetes",
+    "Terraform",
+    "Lambda",
+    "React Native",
+    "Flutter",
+    "Tailwind",
+]
+
+
+def word_rx(names, flags=re.I):
+    alts = "|".join(re.escape(x) for x in sorted(names, key=len, reverse=True))
+    return re.compile(r"(?<![\w.#+])(?:" + alts + r")(?![\w#+])", flags) if alts else re.compile(r"(?!x)x")
+
+
 class Skills(Scorer):
     name = "skills"
     description = (
         "Points per listed top skill that's one of your skills (from the posting when a job has no skill tags)"
     )
-    defaults = {
+    defaults: dict[str, Any] = {
         "my_skills": [],
         "skill_points_each": 6,
         "skill_points_max": 30,
         # a job with no skill tags (some sources have none): find your skills in its description
         "from_description": True,
+        # skills almost every posting names (Git, CI/CD, APIs): shown on the card, worth
+        # common_points_each instead of skill_points_each. Empty = every skill counts the same.
+        "common_skills": [],
+        "common_points_each": 0,
+        # a posting that names fewer than few_tools_threshold technologies of any kind
+        # (yours or not, common skills not counted), none of them a dealbreaker or a
+        # skill you lack, gets at least few_tools_points for stack. Only jobs whose skills
+        # come from the description (no skill tags from the source). 0 = off.
+        "few_tools_threshold": 4,
+        "few_tools_points": 0,
+        "known_tools": KNOWN_TOOLS,
     }
 
     def setup(self):
-        alts = "|".join(re.escape(x) for x in sorted(self.settings["my_skills"], key=len, reverse=True))
-        self.rx = re.compile(r"(?<![\w])(?:" + alts + r")(?![\w])", re.I) if alts else re.compile(r"(?!x)x")
-        self.each = [
-            (x, re.compile(r"(?<![\w])" + re.escape(x) + r"(?![\w])", re.I)) for x in self.settings["my_skills"]
-        ]
+        s = self.settings
+        self.rx = word_rx(s["my_skills"])
+        self.each = [(x, word_rx([x])) for x in s["my_skills"]]
+        self.common = {x.lower() for x in s["common_skills"]}
+        self.tools = [(x, word_rx([x], 0)) for x in s["known_tools"]]  # as written: "Spring Boot", not "spring"
+        stack = self.ctx.config.plugin_settings("stack") if self.ctx and self.ctx.config else {}
+        avoid = {**stack.get("dealbreakers", {}), **stack.get("less_preferred", {})}
+        self.avoid = [re.compile(rx) for rx in avoid.values()]
 
     def annotate(self, view, job):
         if not view["skills"] and self.settings["from_description"] and view.get("description"):
@@ -52,13 +131,37 @@ class Skills(Scorer):
             view["skills_from"] = "description"
         view["my_skills"] = [x for x in view["skills"] if self.rx.search(x)]
 
+    def tools_named(self, view, mine):
+        """Distinct technologies the posting names (yours and others), common skills left out."""
+        text = view.get("description") or ""
+        named = {x.lower() for x in mine if x.lower() not in self.common}
+        named |= {x.lower() for x, rx in self.tools if x.lower() not in self.common and rx.search(text)}
+        return named
+
     def score(self, view, job):
+        s = self.settings
         mine = view.get("my_skills") or [x for x in view["skills"] if self.rx.search(x)]
-        pts = min(self.settings["skill_points_max"], self.settings["skill_points_each"] * len(mine))
+        counted = [x for x in mine if x.lower() not in self.common]
+        common = [x for x in mine if x.lower() in self.common]
+        raw = s["skill_points_each"] * len(counted) + s["common_points_each"] * len(common)
+        pts = min(s["skill_points_max"], raw)
         where = "the posting" if view.get("skills_from") == "description" else "top skills"
-        return pts, [
-            f"+{pts} your stack in {where}: {', '.join(mine)}" if mine else f"+0 none of your stack in {where}"
-        ]
+        also = f" (also: {', '.join(common)})" if common else ""
+        if counted:
+            why = f"+{pts:g} your stack in {where}: {', '.join(counted)}{also}"
+        elif common:
+            why = f"+{pts:g} only common skills in {where}: {', '.join(common)}"
+        else:
+            why = f"+0 none of your stack in {where}"
+        floor = s["few_tools_points"]
+        text = view.get("description") or ""
+        # only for a posting read as text: a source's skill tags already name the stack
+        if floor and pts < floor and text and view.get("skills_from") == "description":
+            named = self.tools_named(view, mine)
+            lacking = view.get("lacking_skills") or view.get("lacking_stacks") or view.get("warnings")
+            if len(named) < s["few_tools_threshold"] and not lacking and not any(rx.search(text) for rx in self.avoid):
+                return floor, [f"+{floor:g} stack barely named (neutral; {len(named)} tools named){also}"]
+        return pts, [why]
 
 
 class Level(Scorer):
@@ -102,16 +205,62 @@ class TitleBonus(Scorer):
 
 class Industry(Scorer):
     name = "industry"
-    description = "Extra points when the listing's industry tags match a pattern"
-    defaults = {"pattern": "(?!x)x", "points": 5}
+    description = "Extra points when the listing's industry tags match a pattern (or, with no tags, its company intro)"
+    defaults = {
+        "pattern": "(?!x)x",
+        "points": 5,
+        # a job with no industry tags: look for the pattern in the company's own intro
+        # (the description before the first role heading, else its first intro_lines lines)
+        "from_description": False,
+        "intro_lines": 8,
+        "role_heading": r"(?i)^\W*(about (the|this) (role|position|job|opportunity)|the (role|position|opportunity)|"
+        r"(what|who) you('ll| will)|your (role|impact|responsibilities)|responsibilities|in this role|the team|"
+        r"job (summary|description)|role (summary|overview)|position (summary|overview)|requirements|qualifications)\b",
+        # lines that don't describe the company: benefits, pay, legal notices
+        "skip_lines": r"(?i)benefit|insurance (plan|coverage|options)|medical, dental|dental|401\(?k|\bpto\b|"
+        r"paid (time|leave|parental)|stipend|wellness|well-being|equal (employment )?opportunit|\beeo\b|"
+        r"disabilit|veteran|accommodat|e-verify|background check|salary|compensation|pay range|\$\d|"
+        r"privacy|recruit(ing|ment) (fraud|scam)|security clearance|\bfraud\b|\bscam|never ask|"
+        r"work-life|contractor|job type",
+        # matched words that never mean the company's industry ("a healthy work-life balance")
+        "ignore_words": r"(?i)^(healthy|healthier|healthiest|healthily|financially)$",
+        # words that often describe the job or a perk, not the company: they count only with a
+        # company cue within 25 characters ("identity security solutions", "insurance companies")
+        "weak_words": r"(?i)^(security|payments?|insurance)$",
+        "company_cue": r"(?i)\b(we are|we're|is an?|is the|are an?|leader|leading|compan(y|ies)|platform|solutions|"
+        r"provider|mission|helping|serv(e|es|ing)|industry|institutions|carriers?|firm)\b",
+    }
 
     def setup(self):
-        self.rx = re.compile(self.settings["pattern"])
+        s = self.settings
+        self.rx = re.compile(s["pattern"])
+        self.heading_rx, self.skip_rx = re.compile(s["role_heading"]), re.compile(s["skip_lines"])
+        self.ignore_rx, self.weak_rx = re.compile(s["ignore_words"]), re.compile(s["weak_words"])
+        self.cue_rx = re.compile(s["company_cue"])
+
+    def intro(self, text):
+        lines = [ln.strip().lstrip("#•-* ").strip() for ln in text.splitlines()]
+        lines = [ln for ln in lines if ln]
+        cut = next((i for i, ln in enumerate(lines) if self.heading_rx.search(ln)), None)
+        head = lines[:cut] if cut else lines[: self.settings["intro_lines"]]
+        return [ln for ln in head if not self.skip_rx.search(ln)]
 
     def score(self, view, job):
+        pts = self.settings["points"]
         hit = next((x for x in view["industries"] if self.rx.search(x)), None)
         if hit:
-            return self.settings["points"], [f"+{self.settings['points']} industry ({hit})"]
+            return pts, [f"+{pts} industry ({hit})"]
+        if not view["industries"] and self.settings["from_description"] and view.get("description"):
+            for line in self.intro(view["description"]):
+                for m in self.rx.finditer(line):
+                    w = re.search(
+                        r"[\w&'-]*" + re.escape(m.group(0)) + r"[\w&'-]*", line[max(0, m.start() - 30) :], re.I
+                    )
+                    word = w.group(0) if w else m.group(0)
+                    near = line[max(0, m.start() - 25) : m.end() + 25]
+                    if self.ignore_rx.search(word) or (self.weak_rx.search(word) and not self.cue_rx.search(near)):
+                        continue
+                    return pts, [f"+{pts} industry (from the company intro: “{word}”)"]
         return 0, []
 
 

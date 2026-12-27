@@ -53,6 +53,53 @@ def test_skills(tmp_path):
     assert pts(Skills, tmp_path, view(skills=["Go"])) == (0, ["+0 none of your stack in top skills"])
 
 
+def skills(tmp_path, **over):
+    return Skills(sandbox(tmp_path), {**settings("skills"), **over})
+
+
+def test_common_skills_show_but_score_nothing(tmp_path):
+    s = skills(tmp_path, common_skills=["Git", "Docker", "CI/CD"])
+    v = view(skills=["Python", "Git", "Docker", "React"])
+    assert s.score(v, {}) == (12, ["+12 your stack in top skills: Python, React (also: Git, Docker)"])
+    assert s.score(view(skills=["Git", "CI/CD"]), {}) == (0, ["+0 only common skills in top skills: Git, CI/CD"])
+    half = skills(tmp_path, common_skills=["Git"], common_points_each=2)
+    assert half.score(view(skills=["Python", "Git"]), {})[0] == 8
+    # empty list (the default): every skill counts the same, as before
+    assert skills(tmp_path).score(v, {})[0] == 24
+
+
+PROSE = (
+    "Acme builds tools for clinics.\nYou'll own complex user-facing flows, state and accessibility.\n"
+    "Strong API design and data modeling. Experience with modern full-stack frameworks. Git and CI/CD."
+)
+
+
+def test_few_tools_floor_for_postings_that_barely_name_a_stack(tmp_path):
+    s = skills(tmp_path, common_skills=["Git", "CI/CD"], few_tools_points=18)
+    v = view(skills=["Git", "CI/CD"], description=PROSE, skills_from="description")
+    assert s.score(v, {}) == (18, ["+18 stack barely named (neutral; 0 tools named) (also: Git, CI/CD)"])
+    # many tools named (yours or not): no floor
+    many = PROSE + " We use Java, Spring Boot, Kafka and Kubernetes."
+    assert s.score(view(skills=["Git"], description=many, skills_from="description"), {})[0] == 0
+    # a dealbreaker named, or a skill you lack: no floor
+    assert s.score(view(skills=["Git"], description=PROSE + " Some Go.", skills_from="description"), {})[0] == 0
+    lack = view(skills=["Git"], description=PROSE, skills_from="description", lacking_skills=["Ruby"])
+    assert s.score(lack, {})[0] == 0
+    # already above the floor: unchanged
+    rich = view(skills=["Python", "React", "TypeScript", "Git"], description=PROSE, skills_from="description")
+    assert s.score(rich, {})[0] == 18 and "your stack" in s.score(rich, {})[1][0]
+    # off by default
+    assert skills(tmp_path).score(v, {})[0] == 12
+    # skill tags from the source name the stack: no floor for a tagged job
+    tagged = view(skills=["Hadoop", "Hive", "Git"], description=PROSE)
+    assert s.score(tagged, {})[0] == 0
+    # ordinary words aren't tools: "spring" and "go" don't count as named technologies
+    assert (
+        s.score(view(skills=[], description=PROSE + " Join us this spring; go fast.", skills_from="description"), {})[0]
+        == 18
+    )
+
+
 def test_skills_marks_yours_on_the_card(tmp_path):
     v = view(skills=["React", "Go", "Typescript"])
     Skills(sandbox(tmp_path), settings("skills")).annotate(v, {})
@@ -68,6 +115,36 @@ def test_title_bonus_and_industry(tmp_path):
     assert pts(TitleBonus, tmp_path, view(title="Full Stack Engineer"))[0] == 5
     assert pts(Industry, tmp_path, view(industries=["Fintech", "Retail"])) == (5, ["+5 industry (Fintech)"])
     assert pts(Industry, tmp_path, view(industries=["Retail"])) == (0, [])
+
+
+def industry(tmp_path, **over):
+    return Industry(sandbox(tmp_path), {**settings("industry"), "pattern": "(?i)health|fintech", **over})
+
+
+def test_industry_from_the_company_intro(tmp_path):
+    intro = "Acme is a mental health company helping people find care.\n## About the role\nBuild things."
+    on = industry(tmp_path, from_description=True)
+    assert on.score(view(description=intro), {}) == (5, ["+5 industry (from the company intro: “health”)"])
+    # only the intro: a match after the role heading doesn't count
+    later = "Acme makes games.\n## What you'll do\nWork with health data partners."
+    assert on.score(view(description=later), {}) == (0, [])
+    # benefits lines never count
+    perks = "Acme makes games.\nWe offer comprehensive health benefits and a wellness stipend.\n## The role\nBuild."
+    assert on.score(view(description=perks), {}) == (0, [])
+    # "healthy" isn't an industry; weak words need a line saying what the company does
+    assert on.score(view(description="Acme keeps a healthy work-life balance.\n## The role\nx"), {}) == (0, [])
+    sec = industry(tmp_path, from_description=True, pattern="(?i)security|payments")
+    duty = "Engineers handle configuration, security and tuning.\n## The role\nx"
+    assert sec.score(view(description=duty), {}) == (0, [])
+    co = "Acme delivers identity security solutions to banks.\n## The role\nx"
+    assert sec.score(view(description=co), {}) == (5, ["+5 industry (from the company intro: “security”)"])
+    # no role heading: the first intro_lines lines
+    flat = "\n".join(["Acme sells shoes."] * 8 + ["A fintech partner."])
+    assert on.score(view(description=flat), {}) == (0, [])
+    assert industry(tmp_path, from_description=True, intro_lines=9).score(view(description=flat), {})[0] == 5
+    # tags win; tagged jobs never look at the text; off by default
+    assert on.score(view(industries=["Retail"], description=intro), {}) == (0, [])
+    assert industry(tmp_path).score(view(description=intro), {}) == (0, [])
 
 
 @pytest.mark.parametrize("workplace, points", [("Remote", 10), ("Remote or Hybrid", 4), ("", 0)])

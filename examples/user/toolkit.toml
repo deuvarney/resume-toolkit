@@ -224,6 +224,18 @@ my_skills = ["React", "TypeScript", "JavaScript", "Node.js", "Node", "Python", "
 skill_points_each = 6
 skill_points_max = 30
 from_description = true     # a job with no skill tags (some sources have none): match its description
+# Skills nearly every posting names: still shown on the card, but each is worth
+# common_points_each instead of skill_points_each, so they don't fill the stack score.
+common_skills = []          # e.g. ["Git", "Docker", "CI/CD", "REST", "APIs", "SQL"]
+common_points_each = 0
+# A posting that describes the work but names fewer than few_tools_threshold
+# technologies of any kind (yours or not; common skills not counted), and none you
+# lack or listed as a dealbreaker / less preferred, gets at least few_tools_points
+# for stack ("+18 stack barely named (neutral)"); only jobs without skill tags from
+# their source. 0 = off. known_tools (a built-in
+# list of languages, frameworks, databases and clouds) can be replaced here.
+few_tools_threshold = 4
+few_tools_points = 0
 
 [plugins.level]
 level_points = [['(?i)\b(staff|principal|distinguished)\b', 15], ['(?i)\b(lead|senior|sr\.?)\b', 10], ['.*', 3]]
@@ -265,6 +277,12 @@ mainly_backend_penalty = 3
 [plugins.industry]
 pattern = '(?i)fintech|payments|education'
 points = 5
+# A job with no industry tags (company boards and most feeds send none): look for
+# the pattern in the company's own intro instead: the description before its first
+# role heading ("About the role", "What you'll do", ...), else the first intro_lines
+# lines, skipping benefits, pay and legal lines ("health benefits" never counts).
+from_description = false
+intro_lines = 8
 
 [plugins.remote]
 fully_remote_points = 10
