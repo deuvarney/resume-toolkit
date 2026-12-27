@@ -1281,7 +1281,18 @@ function renderRunDetails(d) {
   $("runsummary").textContent = `Run details: ${by("match")} matches · ${by("less")} less preferred · ${by("rejected")} rejected on stack · ${by("non_us")} outside the US`;
   const how = r => r.status === "running" ? "in progress" : r.status === "stopped" ? `stopped early after ${dur(r.seconds)}` : dur(r.seconds);
   $("runbody").replaceChildren(h("ul", {}, d.runs.map(r => h("li", {},
-    `${r.at} (${win(r.days)}): ${r.pages ?? "?"} pages, ${r.listed ?? "?"} listings, ${how(r)}; ${r.new} new, ${r.seen_before} already shown on earlier days`))));
+    `${r.at} (${win(r.days)}): ${r.pages ?? "?"} pages, ${r.listed ?? "?"} listings, ${how(r)}; ${r.new} new, ${r.seen_before} already shown on earlier days`
+    + retryText(r.retry)))));
+}
+// Job pages that failed in an earlier run and were loaded again first (#3).
+function retryText(t) {
+  if (!t) return "";
+  const parts = [["loaded", "loaded"], ["still_failing", "still failing"], ["gave_up", "gave up"]]
+    .filter(([k]) => t[k]).map(([k, label]) => `${t[k]} ${label}`);
+  let out = "";
+  if (t.tried || t.gave_up) out += `; retried ${t.tried || 0}` + (parts.length ? ` (${parts.join(", ")})` : "");
+  if (t.queued) out += `; ${t.queued} queued for the next run`;
+  return out;
 }
 
 // ---- the page

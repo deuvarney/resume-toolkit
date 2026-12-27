@@ -123,7 +123,10 @@ class Viewer(Output):
             "day": day,
             "jobs": views,
             "runs": [
-                {k: r.get(k) for k in ("at", "days", "pages", "listed", "seconds", "new", "seen_before", "status")}
+                {
+                    k: r.get(k)
+                    for k in ("at", "days", "pages", "listed", "seconds", "new", "seen_before", "status", "retry")
+                }
                 for r in runs
             ],
             "errors": [e for r in runs for e in r["errors"]],

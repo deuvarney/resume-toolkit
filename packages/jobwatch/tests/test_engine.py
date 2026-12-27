@@ -2,6 +2,7 @@
 settings), in a sandboxed home folder: saving, dedupe, Ctrl-C and crash
 recovery, live page data, --rebuild, the startup line, cross-source links."""
 
+import datetime as dt
 import json
 import shutil
 import subprocess
@@ -409,3 +410,144 @@ def test_old_day_files_get_dates_backfilled(ctx):
     assert v["posted_at"] == "2026-01-04T09:30:00"
     (v,) = pipe.views(state)  # no day known: nothing to backfill from, and no crash
     assert v["found_at"] == "" and v["posted_at"] == ""
+
+
+# ------------------------------------------------- retry list for failed pages (#3)
+class FlakySource(FakeSource):
+    """Lists `jobs`; details() fails for the ids in `fail` (id -> how many times),
+    and raises RateLimited once `cap` pages have been fetched this run."""
+
+    def __init__(self, ctx, jobs, fail=None, cap=None, name="fake"):
+        super().__init__(ctx, jobs, name=name)
+        self.fail, self.cap = dict(fail or {}), cap
+
+    def details(self, job):
+        if self.cap is not None and len(self.fetched) >= self.cap:
+            raise RateLimited("request cap reached")
+        self.fetched.append(job["id"])
+        if self.fail.get(job["id"]):
+            self.fail[job["id"]] -= 1
+            raise ConnectionResetError("connection reset by peer")
+        return GOOD, {}
+
+
+def retry_list(ctx):
+    path = ctx.paths.jobs / "retry.json"
+    return json.loads(path.read_text())["jobs"] if path.exists() else {}
+
+
+def two_jobs():
+    return [j for j in fake_jobs() if j["id"] in ("1000", "1001")]
+
+
+def test_failed_page_is_retried_next_run_even_if_not_listed_again(ctx):
+    go(ctx, FlakySource(ctx, two_jobs(), fail={"1001": 1}))
+    s = state_of(ctx)
+    assert sorted(s["matches"]) == ["1000"]
+    assert any(
+        "1001: connection reset by peer (queued for retry, attempt 1 of 3)" in e for e in s["runs"][-1]["errors"]
+    )
+    entry = retry_list(ctx)["1001"]
+    assert (entry["attempts"], entry["source"], entry["first_failed"]) == (1, "fake", ctx.today.isoformat())
+    assert s["runs"][-1]["retry"]["queued"] == 1
+
+    later = FlakySource(ctx, [])  # a shorter window: the job isn't listed any more
+    go(ctx, later)
+    s = state_of(ctx)
+    assert later.fetched == ["1001"] and "1001" in s["matches"]
+    assert retry_list(ctx) == {}
+    r = s["runs"][-1]["retry"]
+    assert (r["tried"], r["loaded"], r["still_failing"]) == (1, 1, 0)
+    data = page_data(ctx, ctx.today.isoformat())
+    assert data["runs"][-1]["retry"]["loaded"] == 1  # the page's run details get the counts
+
+
+def test_retry_gives_up_after_three_attempts(ctx):
+    go(ctx, FlakySource(ctx, two_jobs(), fail={"1001": 99}))
+    for _ in range(2):
+        go(ctx, FlakySource(ctx, [], fail={"1001": 99}))
+    s = state_of(ctx)
+    assert retry_list(ctx) == {}
+    assert any("(gave up after 3 attempts)" in e for e in s["runs"][-1]["errors"])
+    assert s["runs"][1]["retry"]["still_failing"] == 1 and s["runs"][-1]["retry"]["gave_up"] == 1
+    last = FlakySource(ctx, [])
+    go(ctx, last)
+    assert last.fetched == []  # not tried again
+
+
+def test_retry_entries_already_seen_or_too_old_are_dropped(ctx):
+    jobs = ctx.paths.jobs
+    jobs.mkdir(parents=True, exist_ok=True)
+    old_day = (ctx.today - dt.timedelta(days=8)).isoformat()
+    job = dict(two_jobs()[0], source="fake")
+    (jobs / "seen.json").write_text(json.dumps({"ids": {"1000": ctx.today.isoformat()}}))
+    (jobs / "retry.json").write_text(
+        json.dumps(
+            {
+                "jobs": {
+                    "1000": {"job": job, "source": "fake", "attempts": 1, "first_failed": ctx.today.isoformat()},
+                    "1001": {
+                        "job": dict(job, id="1001", url="https://example.com/job/1001"),
+                        "source": "fake",
+                        "attempts": 1,
+                        "first_failed": old_day,
+                    },
+                }
+            }
+        )
+    )
+    src = FlakySource(ctx, [])
+    go(ctx, src)
+    assert src.fetched == [] and retry_list(ctx) == {}
+    r = state_of(ctx)["runs"][-1]
+    assert r["retry"]["gave_up"] == 1 and any("1001: gave up after 1 attempts" in e for e in r["errors"])
+
+
+def test_rate_limited_leftovers_are_queued_without_an_attempt(ctx):
+    src = FlakySource(ctx, two_jobs(), cap=1)
+    go(ctx, src)
+    s = state_of(ctx)
+    assert src.fetched == ["1000"] and sorted(s["matches"]) == ["1000"]
+    assert any("1 jobs left unchecked (they'll be retried next run)" in e for e in s["runs"][-1]["errors"])
+    assert retry_list(ctx)["1001"]["attempts"] == 0
+    nxt = FlakySource(ctx, [])
+    go(ctx, nxt)
+    assert nxt.fetched == ["1001"] and retry_list(ctx) == {}
+
+
+def test_retries_go_first_and_count_toward_the_request_cap(ctx):
+    go(ctx, FlakySource(ctx, two_jobs()[1:], fail={"1001": 1}))
+    newer = [dict(two_jobs()[0], id="2000", url="https://example.com/job/2000")]
+    src = FlakySource(ctx, newer, cap=1)  # room for one page this run
+    go(ctx, src)
+    assert src.fetched == ["1001"]  # the retry went first and used the cap
+    assert set(retry_list(ctx)) == {"2000"}  # the new job waits, queued without an attempt
+
+
+def test_retry_list_skips_sources_not_in_this_run(ctx):
+    go(ctx, FlakySource(ctx, two_jobs(), fail={"1001": 1}, name="other"))
+    src = FlakySource(ctx, [], name="fake")
+    go(ctx, src)
+    assert src.fetched == [] and retry_list(ctx)["1001"]["source"] == "other"  # kept for its own source
+
+
+@pytest.mark.parametrize("content", ["not json{", "[1, 2]", '{"jobs": [1]}', '{"jobs": {"x": {"job": 5}}}'])
+def test_unreadable_retry_list_is_ignored(ctx, content):
+    ctx.paths.jobs.mkdir(parents=True, exist_ok=True)
+    (ctx.paths.jobs / "retry.json").write_text(content)
+    src = FlakySource(ctx, two_jobs())
+    go(ctx, src)
+    assert sorted(src.fetched) == ["1000", "1001"] and retry_list(ctx) == {}
+
+
+def test_dry_run_never_reads_or_writes_the_retry_list(tmp_path):
+    ctx = sandbox(tmp_path, dry_run=True)
+    ctx.paths.jobs.mkdir(parents=True, exist_ok=True)
+    job = dict(two_jobs()[1], source="fake")
+    (ctx.paths.jobs / "retry.json").write_text(
+        json.dumps({"jobs": {"1001": {"job": job, "source": "fake", "attempts": 1, "first_failed": "2026-01-01"}}})
+    )
+    before = (ctx.paths.jobs / "retry.json").read_text()
+    src = FlakySource(ctx, two_jobs()[:1], fail={"1000": 1})
+    go(ctx, src)
+    assert src.fetched == ["1000"] and (ctx.paths.jobs / "retry.json").read_text() == before

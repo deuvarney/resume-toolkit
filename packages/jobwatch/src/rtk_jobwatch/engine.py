@@ -7,7 +7,8 @@
 
 The engine owns everything between them: dedupe (seen.json, by job ID), the
 day's merged state (repeat-safe), saved postings, live progress, Ctrl-C/crash
-recovery, and the run lock. It never talks to a website itself.
+recovery, the run lock, and the retry list (retry.json: job pages that failed to
+load, tried first next run, up to 3 times). It never talks to a website itself.
 """
 
 import datetime as dt
@@ -378,6 +379,60 @@ def cap_jobs(jobs, caps):
     return [j for j in jobs if id(j) in keep]
 
 
+RETRY_ATTEMPTS = 3  # page loads per job before giving up
+RETRY_MAX_AGE_DAYS = 7  # the longest listing window a source offers: older entries are dropped
+
+
+def load_retry(path):
+    """jobs/retry.json: {job id: {"job", "source", "error", "attempts", "first_failed"}}.
+    Missing, unreadable or the wrong shape: an empty list."""
+    data = load_json(path, {})
+    jobs = data.get("jobs") if isinstance(data, dict) else None
+    if not isinstance(jobs, dict):
+        return {}
+    return {
+        k: e
+        for k, e in jobs.items()
+        if isinstance(e, dict) and isinstance(e.get("job"), dict) and isinstance(e.get("first_failed"), str)
+    }
+
+
+def queue_retry(retry, j, error, attempted=True, day=""):
+    """Put a job on the retry list (or count another attempt); returns its entry."""
+    job = {k: v for k, v in j.items() if not k.startswith("_")}
+    e = retry.get(j["id"]) or {"job": job, "source": j.get("source", ""), "attempts": 0, "first_failed": day}
+    e["job"], e["error"] = job, str(error)[:300]
+    if attempted:
+        e["attempts"] = int(e.get("attempts", 0)) + 1
+        e["last_tried"] = day
+    retry[j["id"]] = e
+    return e
+
+
+def due_retries(retry, seen, sources, day, run):
+    """The retry-list jobs this run should load first (sources in this run only).
+    Drops entries already checked (in seen.json) or too old; counts the give-ups."""
+    out = []
+    for jid, e in list(retry.items()):
+        if jid in seen["ids"]:
+            del retry[jid]  # checked since (e.g. listed again and loaded)
+            continue
+        try:
+            age = days_between(e["first_failed"], day)
+        except ValueError:
+            age = RETRY_MAX_AGE_DAYS + 1
+        if age > RETRY_MAX_AGE_DAYS or int(e.get("attempts", 0)) >= RETRY_ATTEMPTS:
+            del retry[jid]
+            run["retry"]["gave_up"] += 1
+            run_error(
+                run, f"{e['job'].get('url', jid)}: gave up after {e.get('attempts', 0)} attempts: {e.get('error', '')}"
+            )
+            continue
+        if e.get("source") in sources:
+            out.append(dict(e["job"]))
+    return out
+
+
 def backfill_texts(jobs_dir, seen):
     """Once: record the description fingerprint of every saved posting (from the
     day files), so a job first shown before fingerprints existed is still recognized
@@ -461,7 +516,8 @@ def run(ctx, pipe, days, max_pages, no_open=False, forget_after_days=120):
         return None
 
     day = ctx.today.isoformat()
-    day_file, seen_file = jobs_dir / f"{day}.json", jobs_dir / "seen.json"
+    day_file, seen_file, retry_file = jobs_dir / f"{day}.json", jobs_dir / "seen.json", jobs_dir / "retry.json"
+    retry: dict[str, Any] = {} if ctx.dry_run else load_retry(retry_file)  # pages that failed to load (#3)
     if ctx.dry_run:
         seen: dict[str, Any] = {"ids": {}, "texts": {}}
         state = json.loads(json.dumps(EMPTY_STATE))
@@ -493,6 +549,7 @@ def run(ctx, pipe, days, max_pages, no_open=False, forget_after_days=120):
         "pages": 0,
         "filtered": 0,
         "held_back": 0,
+        "retry": {"tried": 0, "queued": 0, "loaded": 0, "gave_up": 0, "still_failing": 0},
         "profile": pipe.profile_name,
     }
     state["runs"].append(run_rec)  # recorded up front, so partial saves keep it
@@ -525,6 +582,7 @@ def run(ctx, pipe, days, max_pages, no_open=False, forget_after_days=120):
         if not ctx.dry_run:
             write_atomic(day_file, json.dumps(state, indent=1))
             write_atomic(seen_file, json.dumps(seen, indent=0))
+            write_atomic(retry_file, json.dumps({"jobs": retry}, indent=1))
 
     def finish():
         run_rec["seconds"] = round(time.monotonic() - started)
@@ -550,7 +608,7 @@ def run(ctx, pipe, days, max_pages, no_open=False, forget_after_days=120):
         subprocess.run(["open", page_url], check=False)  # open now; it fills in as results arrive
 
     try:
-        check_jobs(ctx, pipe, day, state, seen, run_rec, publish, save, days, max_pages)
+        check_jobs(ctx, pipe, day, state, seen, run_rec, publish, save, days, max_pages, retry)
         run_rec["status"] = "done"
     except BaseException as e:  # Ctrl-C or a crash: keep what was found so far
         run_rec["status"] = "stopped"
@@ -576,7 +634,7 @@ def run(ctx, pipe, days, max_pages, no_open=False, forget_after_days=120):
     summary = (
         f"run {run_rec['n']} done in {run_rec['seconds'] // 60}m{run_rec['seconds'] % 60:02d}s: "
         f"{run_rec['new']} new this run, {len(state['matches'])} matches today, "
-        f"{len(run_rec['errors'])} errors"
+        f"{len(run_rec['errors'])} errors" + retry_summary(run_rec)
     )
     log.info(summary + f" -> {page_url}")
     print(summary, file=sys.stderr)
@@ -586,9 +644,29 @@ def run(ctx, pipe, days, max_pages, no_open=False, forget_after_days=120):
     return page_url
 
 
-def check_jobs(ctx, pipe, day, state, seen, run, publish, save, days, max_pages):
+def retry_summary(run):
+    """ "; retried 2 (1 loaded, 1 still failing); 1 queued for the next run", or ""."""
+    r = run.get("retry") or {}
+    parts = [
+        f"{r[k]} {label}"
+        for k, label in (("loaded", "loaded"), ("still_failing", "still failing"), ("gave_up", "gave up"))
+        if r.get(k)
+    ]
+    out = ""
+    if r.get("tried") or r.get("gave_up"):
+        out += f"; retried {r.get('tried', 0)}" + (f" ({', '.join(parts)})" if parts else "")
+    if r.get("queued"):
+        out += f"; {r['queued']} queued for the next run"
+    return out
+
+
+def check_jobs(ctx, pipe, day, state, seen, run, publish, save, days, max_pages, retry=None):
     """List every source, sort into today's state, then open each new US job's
-    page. Calls publish() after every page/job and save() after every checked job."""
+    page: first the jobs whose page failed in an earlier run (the retry list),
+    whatever this run's listing window, then the new ones. Calls publish() after
+    every page/job and save() after every checked job."""
+    retry = {} if retry is None else retry
+    run.setdefault("retry", {"tried": 0, "queued": 0, "loaded": 0, "gave_up": 0, "still_failing": 0})
     matched, listed, pages = [], 0, 0
     multi = len(pipe.sources) > 1
     for name, src in pipe.sources.items():
@@ -647,13 +725,22 @@ def check_jobs(ctx, pipe, day, state, seen, run, publish, save, days, max_pages)
             log.debug(f"rejected by title ({', '.join(hits)}): {j['title']} — {j['company']}")
         else:
             candidates.append(j)
-    to_check = cap_jobs(candidates, {n: s.filters.max_jobs for n, s in pipe.sources.items()})
-    run["held_back"] += len(candidates) - len(to_check)  # not marked seen: a later run opens them
+    # retries first: they count toward max_jobs and go through details() like any job,
+    # so the source's pacing, backoff and request cap apply to them too
+    retries = due_retries(retry, seen, pipe.sources, day, run)
+    listed_ids = {j["id"] for j in candidates}
+    retries = [r for r in retries if r["id"] not in listed_ids]  # listed again: checked as a new job
+    for r in retries:
+        r["run"] = run["n"]
+    retry_ids = {r["id"] for r in retries}
+    to_check = cap_jobs(retries + candidates, {n: s.filters.max_jobs for n, s in pipe.sources.items()})
+    run["held_back"] += len(candidates) - sum(1 for j in to_check if j["id"] not in retry_ids)
 
     if run["filtered"] or run["held_back"]:
         log.info(f"filters: {run['filtered']} jobs outside the workplace filter, {run['held_back']} over max_jobs")
     log.info(
-        f"{len(to_check)} new US jobs to check; {run['seen_before']} shown on earlier days, "
+        f"{len(to_check)} US jobs to check ({len(retry_ids & {j['id'] for j in to_check})} retries); "
+        f"{run['seen_before']} shown on earlier days, "
         f"{run['earlier_today']} already in today's report"
     )
     save()
@@ -661,17 +748,46 @@ def check_jobs(ctx, pipe, day, state, seen, run, publish, save, days, max_pages)
     bar = Progress("Job pages", len(to_check))
     for n, j in enumerate(to_check):
         src = pipe.sources[j.get("source") or pipe.default_source]
+        if j["id"] in retry:
+            run["retry"]["tried"] += 1
         try:
             lines, info = src.details(j)
             j.update(info)
         except RateLimited as e:
-            run_error(run, f"stopped early, {len(to_check) - n} jobs left unchecked (they'll be retried next run): {e}")
+            left = to_check[n:]
+            if not ctx.dry_run:
+                for k in left:  # not attempted: queued without counting an attempt
+                    if k["id"] not in retry:
+                        run["retry"]["queued"] += 1
+                    queue_retry(retry, k, f"not checked: {e}", attempted=False, day=day)
+            run_error(run, f"stopped early, {len(left)} jobs left unchecked (they'll be retried next run): {e}")
+            save()
             break
         except Exception as e:
-            run_error(run, f"{j['url']}: {e} (will retry next run)", e)
+            was_retry = j["id"] in retry  # failed before (a retry, or listed again)
+            if ctx.dry_run:
+                run_error(run, f"{j['url']}: {e}", e)
+            else:
+                entry = queue_retry(retry, j, e, day=day)
+                if entry["attempts"] >= RETRY_ATTEMPTS:
+                    del retry[j["id"]]
+                    run["retry"]["gave_up"] += 1
+                    run_error(run, f"{j['url']}: {e} (gave up after {entry['attempts']} attempts)", e)
+                else:
+                    if was_retry:
+                        run["retry"]["still_failing"] += 1
+                    else:
+                        run["retry"]["queued"] += 1
+                    run_error(
+                        run, f"{j['url']}: {e} (queued for retry, attempt {entry['attempts']} of {RETRY_ATTEMPTS})", e
+                    )
             bar.step()
+            save()
             publish("checking", done=n + 1)
             continue
+        if j["id"] in retry:  # failed in an earlier run, loaded now
+            del retry[j["id"]]
+            run["retry"]["loaded"] += 1
         if not lines:
             log.warning(f"{j['url']}: empty description (layout change?)")
         pipe.run_checks(j, lines)
