@@ -58,11 +58,15 @@ def setting_warnings(cfg):
         except PluginError:
             continue
     out = []
-    for name, section in sorted((cfg.data.get("plugins") or {}).items()):
+    sections = [(f"plugins.{n}", n, sec) for n, sec in sorted((cfg.data.get("plugins") or {}).items())]
+    for prof, body in sorted(cfg.profiles.items()):  # a profile's own plugin settings
+        for n, sec in sorted(((body or {}).get("plugins") or {}).items()):
+            sections.append((f"profiles.{prof}.plugins.{n}", n, sec))
+    for where, name, section in sections:
         if not isinstance(section, dict):
             continue
         if name not in classes:
-            out.append(f"[plugins.{name}]: no installed plugin is named {name!r}, so these settings are unused")
+            out.append(f"[{where}]: no installed plugin is named {name!r}, so these settings are unused")
             continue
         known = set(COMMON_SETTINGS)
         for cls in classes[name]:
@@ -71,7 +75,7 @@ def setting_warnings(cfg):
             if key not in known:
                 close = difflib.get_close_matches(key, sorted(known), n=1)
                 hint = f"; did you mean {close[0]!r}?" if close else ""
-                out.append(f"[plugins.{name}] {key}: not a setting of {name!r}, so it does nothing{hint}")
+                out.append(f"[{where}] {key}: not a setting of {name!r}, so it does nothing{hint}")
     return out
 
 

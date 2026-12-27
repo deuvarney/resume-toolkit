@@ -80,7 +80,8 @@ class Config:
 
     def profile(self, name=None):
         """{"sources": [...], "checks": [...], "scorers": [...], "outputs": [...],
-        "description": str} with `extends` resolved."""
+        "description": str, "filters": {...}, "plugins": {name: {setting: value}}} with
+        `extends` resolved (filters and plugin settings merge down the chain)."""
         name = name or self.default_profile()
         seen: set[str] = set()
         chain: list[str] = []
@@ -95,11 +96,29 @@ class Config:
         out: dict[str, Any] = {k: [] for k in PIPELINE_KEYS}
         out["description"] = ""
         filters: dict[str, Any] = {}
+        plugins: dict[str, dict[str, Any]] = {}
         for n in reversed(chain):
-            out.update({k: v for k, v in self.profiles[n].items() if k not in ("extends", "filters")})
-            filters.update(self.profiles[n].get("filters", {}))  # filters merge down the chain
-        out["name"], out["filters"] = chain[0], filters
+            prof = self.profiles[n]
+            out.update({k: v for k, v in prof.items() if k not in ("extends", "filters", "plugins")})
+            filters.update(prof.get("filters", {}))  # filters merge down the chain
+            for name, over in (prof.get("plugins") or {}).items():  # so do plugin settings
+                if not isinstance(over, dict):
+                    raise ConfigError(f"profile {n!r}: plugins.{name} must be a table of settings")
+                plugins.setdefault(name, {}).update(over)
+        out["name"], out["filters"], out["plugins"] = chain[0], filters, plugins
         return out
+
+    def for_profile(self, profile):
+        """This config with a resolved profile's `plugins` overrides applied on top of
+        [plugins.<name>], so a profile can change a plugin's settings for its runs
+        (e.g. a stricter `skills` scoring) without touching the base settings."""
+        over = (profile or {}).get("plugins") or {}
+        if not over:
+            return self
+        data = {**self.data, "plugins": {**(self.data.get("plugins") or {})}}
+        for name, settings in over.items():
+            data["plugins"][name] = {**data["plugins"].get(name, {}), **settings}
+        return Config(data, self.path)
 
     def filters(self, profile=None, source_settings=None):
         """The run's Filters: [jobwatch.filters], then the profile's `filters`, then
