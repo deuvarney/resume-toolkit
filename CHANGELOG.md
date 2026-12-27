@@ -4,6 +4,14 @@ All packages share one version (see VERSIONING.md).
 
 ## Unreleased
 
+- **`applied` scorer: `applied_before_months`** (default 0 = any age, as before):
+  only applications this recent cost `applied_before_penalty`; older ones still show
+  the chip and say "+0 applied before (…; over N months ago)".
+- **`backend_focus`: `backend_lean_title`, `backend_lean_posting`**: a title or
+  posting that says the role leans backend ("Full Stack Engineer (Back End)", "a
+  backend-focused full-stack role", "80/20 backend") gets `mainly_backend_penalty`
+  even with a full-stack title or many frontend mentions; it never softens a bigger one.
+  A "(Backend leaning)" full-stack title, previously exempt, now counts.
 - **`labor_cert` check:** labels postings that read like a US green-card
   labor-certification (PERM) ad ("⚖ Likely / Possible green-card (PERM) ad" on the
   card, with what it matched; a line in the report). Weighted signals such as
