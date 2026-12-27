@@ -9,3 +9,6 @@
 Nothing here is copied into the pages the viewer output writes for a user
 (`viewer.py` only writes files from `src/rtk_outputs/`); the tests load it into a
 sandbox copy of the page.
+
+The privacy guard (`tests/test_privacy.py`, `VENDORED`) skips `axe.min.js` only while its
+SHA-256 matches the pinned release; updating axe-core means updating that hash.

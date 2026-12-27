@@ -6,6 +6,7 @@ so this test file itself contains nothing personal. In a git worktree they're re
 from the main checkout. On a machine without those files (a fresh clone) it skips.
 """
 
+import hashlib
 import os
 import re
 import shutil
@@ -83,18 +84,20 @@ def identifying_strings():
 
 
 # Unmodified third-party files whose minified code is full of two-letter names (which
-# can collide with a short nickname or initials): skipped only while they still start
-# with their release header, so anything else written there is checked as usual.
-VENDORED = {"packages/outputs/tests/vendor/axe.min.js": "/*! axe v"}
+# can collide with a short nickname or initials): skipped only while their content is
+# exactly the pinned release (SHA-256), so any change to them is checked as usual.
+# Updating axe-core means updating its hash here.
+VENDORED = {
+    "packages/outputs/tests/vendor/axe.min.js": "29348999450cdf2849a8e70b7912fc2da85a849da39c0d0d5394f51d4a9ed95c"
+}
 
 
 def is_vendored(rel, path):
-    head = VENDORED.get(rel)
-    if head is None:
+    want = VENDORED.get(rel)
+    if want is None:
         return False
     try:
-        with open(path, encoding="utf-8") as f:
-            return f.read(len(head)) == head
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest() == want
     except OSError:
         return False
 
@@ -157,9 +160,10 @@ def test_private_files_are_found_from_a_worktree(tmp_path, monkeypatch):
 
 
 def test_vendored_files_are_skipped_only_while_unchanged(tmp_path):
-    good, bad = tmp_path / "a.js", tmp_path / "b.js"
-    good.write_text("/*! axe v4.14.1 */ var a=1;")
-    bad.write_text("someone's details")
     rel = "packages/outputs/tests/vendor/axe.min.js"
-    assert is_vendored(rel, good) and not is_vendored(rel, bad)
-    assert not is_vendored("packages/outputs/tests/other.js", good)
+    real = ROOT / rel
+    assert is_vendored(rel, real)  # the pinned release
+    edited = tmp_path / "axe.min.js"
+    edited.write_bytes(real.read_bytes() + b"\n// someone's details")  # same header, extra text
+    assert not is_vendored(rel, edited)
+    assert not is_vendored("packages/outputs/tests/other.js", real)  # only that one path
