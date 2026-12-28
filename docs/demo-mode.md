@@ -41,7 +41,7 @@ the three runs together, each card keeping the score its own profile gave it.
 - **Run job watcher** replays the picked run through the page's own live-run banner ("Reading listing
   pages", then "Checking job pages: N of M", cards arriving marked NEW). Nothing is fetched; the
   replay serves growing snapshots when the page polls for its day's data (`loadScript` is wrapped).
-- **Preferences** shows the same profiles, plus `default`, the base profile all three extend (it is not a
+- **Profiles** shows the same profiles, plus `default`, the base profile all three extend (it is not a
   run type). A note there lists each run type with its profile and an "Open this profile" button.
 - **Dates move with the calendar.** The build stamps the day it ran into `demo-boot.js`; in the browser every
   date in the data moves forward by the days since then, so the latest day is always today and an old
@@ -65,6 +65,56 @@ own prefix; the pages keep their connections in IndexedDB, where a pretend handl
 reference and revived on read. Nothing touches the visitor's disk, and the dates in the seed files move with
 the calendar like everything else.
 
+## The Answers page (a prototype of #105)
+
+`answers.html` (the demo's own page, copied next to the results page; tab "Answers") is what the answer bank could look
+like as a page. It reads and writes the toolkit's own answer files on the pretend disk (`demo-answers.js`), in the real
+layout (`reference/answers/<topic>.md`, one `## label` entry with `Key: value` lines and text), so Prepare and the page
+share one source of truth:
+
+- **Answer bank:** every entry with its wording, status and text. Saving rewrites only that entry; every other byte of
+  the file stays as it was (tested against the sample files). New answers can be added.
+- **Per-profile answers:** pick a profile and an answer can be overridden for it. The override lives in
+  `reference/answers/profiles/<profile>.md` (same format), shared answers stay untouched, and "Use the shared answer"
+  drops it. The demo seeds a product and a fintech version of "why this company". Each card in the results knows which
+  profile's run found it, and Prepare answers with that profile's answers.
+- **Question queue:** the rows of `open-questions.md` (a few more than the sample has). Answering one writes an approved
+  entry (an `Answer:` line, or text for a longer one) and removes the row; skipped ones wait.
+- **Base documents:** shown as documents, not text files: the resume as a one-page page (with a budget meter), the cover letter
+  as a letter (the parts filled in for each job are marked), and the skills export as rendered markdown with a Preview /
+  Markdown toggle. Editing opens the text beside a live preview, with a dated copy kept on save; each can be downloaded as
+  text, or all together in one file. Prepare reads the resume from the disk, so an edit changes the tailored resume.
+- **Import:** paste a resume to see what the real agent skill would propose: the skills it names (from the Browse-terms
+  catalog; ambiguous words start unticked; a file can be chosen with our own button or dropped on the zone) go to `confirmed-skills.md` only when ticked and confirmed, and a resume in the
+  toolkit's layout can replace the base (a dated copy first). PDF and Word are the agent skill's job, not the demo's.
+
+The page is demo-only for now. When #105 is built for real, the answer files, the entry format and the per-profile file
+layout carry over unchanged; the page code moves into `packages/outputs/`.
+
+## What to do next
+
+The banner's **Next steps** button (with a count) opens a short, ordered panel: one **Start here** action, a few **Then**
+ones, and a small "Done recently" log, so a visitor with many pages in front of them has one place to start
+(`demo-next.js`). The steps come from state the demo already has: whether the tour was taken, matches nobody has looked at,
+whether Prepare was opened, the question queue, draft answers, applications that need a follow-up, whether files are
+connected, an over-budget base resume, and pages not yet visited. Each step goes away when its condition stops holding, and
+"Not now" sets one aside (it can be brought back). Nothing is stored anywhere but the visitor's browser. It prototypes a
+guide the real pages could carry; how that would work for real users (a CLI summary, run alerts, quiet by default, providers
+a plugin can add) is issue #110.
+
+A finished step moves to a collapsed **Done (N)** list, each with a "Do it again" button (it leaves that list if it turns up
+as a to-do again). The panel's footer has **Reset the list…** (asks first; forgets what is done, set aside and visited, and
+brings the tour back) and a link to Settings.
+
+## Settings
+
+A gear button on every demo page opens `settings.html` (`demo-settings-page.js`). It holds the **theme switch** (System, Light,
+Dark; the other pages no longer show it), the Next steps options (show or hide the banner button, the list summary, reset the
+list) and **Reset the demo…**, which clears every change the visitor made in the browser (pretend disk, marks, notes,
+settings) after a confirmation. The real pages keep their own theme switch; this move is demo-only.
+
+The demo opens in the **light** theme, once: a visitor who later picks System or Dark keeps that choice.
+
 ## Prepare and the tour
 
 **Prepare** stages the real steps, then shows four tabs generated in the page from the card's own
@@ -79,7 +129,7 @@ document can be **downloaded** as plain text in the toolkit's own format (`Resum
 the browser). It is a labeled sample for a made-up user.
 
 There is a **tour for every page**: the banner's button tours what you are looking at (Jobs, Applications,
-Files, Preferences, where it also opens each settings section), and the Prepare dialog has its own
+Files, Profiles, where it also opens each settings section), and the Prepare dialog has its own
 ("Tour this"). One engine runs them all (`startTour` in `demo.js`); a step can open a tab or section first,
 and a step whose area isn't on the page is skipped.
 
@@ -91,10 +141,11 @@ and a step whose area isn't on the page is skipped.
 | Per-run-type scoring | Real: each run was scored by its own profile |
 | Days | Sample: the split of each run over four days is made up, and the dates move forward so the latest is today |
 | Salaries | Sample: postings that list no pay get a made-up range marked "(sample)"; scores and filters use it |
-| Preferences page | Real page on the fictional config; changes cannot be saved to a file |
+| Profiles page | Real page on the fictional config; changes cannot be saved to a file |
 | Files tab (connect a folder or file, backups, Restore, saving preferences) | **Simulated disk**: the pages' own file code runs against a pretend home folder kept in this browser (`demo-files.js`), so it works in every browser and touches nothing real |
 | Run job watcher | **Simulated**: saved results of the chosen run type, replayed as a live run |
-| Prepare application | **Simulated**: a labeled sample for a made-up user (questions, tailored resume, cover letter), downloadable as text or PDF |
+| Prepare application | **Simulated**: a labeled sample for a made-up user (questions answered from the answer bank, tailored resume, cover letter), downloadable as text or PDF |
+| Answers page | **Prototype**: a working view of the answer bank on the pretend disk; the resume import only shows what the agent skill would propose |
 | Resume and cover letter rendering (PDF/Word), fetching a real application form | Not in the demo; the toolkit does them locally |
 
 The hook is `window.JOBWATCH_DEMO` (`prepare`, `tip`), read in `viewer.html`. When the real

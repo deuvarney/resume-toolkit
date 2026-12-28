@@ -75,7 +75,8 @@ DATA_RX = re.compile(r"^(?P<head>window\.JOBWATCH = .*?\n)(?P<body>JOBWATCH\[.*?
 BOOT_TAG = '<script src="demo-boot.js"></script>\n<script src="demo-files.js"></script>\n'
 DEMO_TAGS = (
     '<link rel="stylesheet" href="demo.css">\n<script src="demo.js" defer></script>\n'
-    '<script src="demo-prepare.js" defer></script>\n'
+    '<script src="demo-answers.js" defer></script>\n<script src="demo-prepare.js" defer></script>\n'
+    '<script src="demo-next.js" defer></script>\n'
 )
 
 
@@ -98,6 +99,12 @@ def trim_job(job):
         job["blocker_line"] = excerpt(job["blocker_line"], LINE)
     job["warnings"] = [{**w, "line": excerpt(w.get("line"), LINE)} for w in job.get("warnings") or []]
     return job
+
+
+def from_profile(data, name):
+    """A day's data with every card marked with the profile whose run found it (Prepare answers from that profile's
+    answers)."""
+    return {**data, "jobs": [{**j, "profile": name} for j in data["jobs"]]}
 
 
 def parse_day(text):
@@ -189,14 +196,89 @@ def persona():
     }
 
 
+# Answers that replace the shared "why this company" answer for jobs from one profile (made up, like the sample user).
+PROFILE_ANSWERS = {
+    "product": """# Answers for the product profile
+
+SAMPLE for a fictional user. These replace the shared answers when a job comes from this profile.
+
+## Template: "Why do you want to work at <Company>?"
+Status: approved
+Seen as: "Why do you want to work at <Company>?" / "Why <Company>?"
+Length: 100-130 words, two paragraphs
+
+<Company> <one public fact about the company's product, in its own words>. <One sentence on why that matters to the people who use it.> What excites me about this role is the chance to shape the part of the product people touch every day.
+
+At Acme Analytics I led the rebuild of our customer reporting app in React and TypeScript, cutting load time from 6 seconds to under 2 for 400 retail customers, and I built a shared component library three product teams adopted. I'd bring the same care for the details people notice to <the posting's core challenge, restated>.
+""",
+    "fintech": """# Answers for the fintech profile
+
+SAMPLE for a fictional user. These replace the shared answers when a job comes from this profile.
+
+## Template: "Why do you want to work at <Company>?"
+Status: draft
+Seen as: "Why do you want to work at <Company>?" / "Why <Company>?"
+Length: 100-130 words, two paragraphs
+
+<Company> <one public fact about the company, in its own words>. <One sentence on why money moving correctly matters to the people who rely on it.> What excites me about this role is <the posting's core challenge, in its words>.
+
+I care most about systems people can trust. At Acme Analytics I own our export service from design through on-call, bringing failed exports from 3% to under 0.5%, and I replaced nightly batch imports with an event-driven pipeline so data lands within minutes. I'd bring that care for reliability to <the posting's core challenge, restated>.
+""",
+}
+# questions that still need an answer once, added to the sample's queue so the demo has a few to answer
+# The sample lists five questions still to answer once. In the demo most of them are already answered (the answer bank
+# has them), so a visitor sees a handful waiting, not a wall: these stay in the queue, the rest become answers.
+WAITING = ("Reason for looking", "Failure / mistake")
+EXTRA_QUEUE = (  # more waiting questions, added after the sample's rows
+    '| Proudest project | "Tell us about a project you are proud of." | One real project and what it changed |',
+    '| Other offers | "Do you have other offers?" | Whether to say, and how |',
+)
+ANSWERED = {  # question type -> (the wording it is seen as, the answer): already in the bank
+    "Travel": ('"Are you able to travel up to N%?"', "Up to 25%"),
+    "On-call": ('"Are you comfortable participating in an on-call rotation?"', "Yes. I have carried the pager for my team's services and I'm comfortable with a rotation."),
+    "Security clearance": ('"Do you hold an active clearance?"', "No active clearance. Willing to start the process if a role needs one."),
+    "Start date": ('"When can you start?" / "Earliest start date"', "Two weeks after an offer, for notice."),
+    "Relocation": ('"Are you willing to relocate?"', "No. Remote, or a commute from where I am now."),
+}
+
+
+def queue_text(text):
+    """The sample's open-questions table: the questions that are answered in the demo leave it, a couple more join it."""
+    lines = text.rstrip("\n").split("\n")
+    keep = [ln for ln in lines if not (ln.startswith("|") and ln.split("|")[1].strip() in ANSWERED)]
+    last = max(i for i, ln in enumerate(keep) if ln.startswith("|"))
+    return "\n".join(keep[: last + 1] + list(EXTRA_QUEUE) + keep[last + 1 :]) + "\n"
+
+
+def with_answers(facts):
+    """facts.md with the demo's already-answered questions added, in the file's own entry format."""
+    entries = "".join(f"\n## {kind}\nStatus: approved\nSeen as: {wording}\nAnswer: {answer}\n" for kind, (wording, answer) in ANSWERED.items())
+    return facts.rstrip("\n") + "\n" + entries
+
+
+def seeded_answer_file(path):
+    """An answer file as the demo's disk holds it: the queue shortened, the facts with the answered questions in."""
+    text = path.read_text()
+    return queue_text(text) if path.name == "open-questions.md" else with_answers(text) if path.name == "facts.md" else text
+
+
 def vfs_files():
-    """The made-up home folder the demo's Files page connects to: the demo settings and the sample user's
-    application log and company ratings (the files the pages read and write)."""
+    """The made-up home folder the demo's Files page connects to: the demo settings, and the sample user's application
+    log, company ratings, answer bank, skills and base documents (the files the pages read and write)."""
     reference = EXAMPLE_HOME / "reference"
     return {
         "toolkit.toml": (DEMO / "toolkit.toml").read_text(),
         "reference/applications.csv": (reference / "applications.csv").read_text(),
         "reference/company-ratings.csv": (reference / "company-ratings.csv").read_text(),
+        "reference/confirmed-skills.md": (reference / "confirmed-skills.md").read_text(),
+        "reference/applicant-profile.toml": (reference / "applicant-profile.toml").read_text(),
+        "base/Resume_Base.txt": (EXAMPLE_HOME / "base" / "Resume_Base.txt").read_text(),
+        "base/CoverLetter_Base.txt": (EXAMPLE_HOME / "base" / "CoverLetter_Base.txt").read_text(),
+        **{f"reference/answers/profiles/{name}.md": text for name, text in PROFILE_ANSWERS.items()},
+        **{
+            f"reference/answers/{path.name}": seeded_answer_file(path)
+            for path in sorted((reference / "answers").glob("*.md"))
+        },
     }
 
 
@@ -291,7 +373,7 @@ def runs_script(per, combined):
 
 REQUIRED = (
     "index.html", "preferences.html", "shared.js", "shared.css", "terms.js", "demo-boot.js", "demo-files.js", "demo.js",
-    "demo-prepare.js", "demo.css", ".nojekyll", "data/runs.js", "data/persona.js", "data/vfs.js", "data/index.js",
+    "demo-prepare.js", "demo-answers.js", "demo-answers-page.js", "demo-next.js", "demo-settings-page.js", "answers.html", "settings.html", "demo.css", ".nojekyll", "data/runs.js", "data/persona.js", "data/vfs.js", "data/index.js",
     "data/settings.js", "data/applications.js",
 )
 NOT_PUBLISHED = ("/Users/", "/home/", "/private/", "rtk-demo-homes", "demo-homes", "RESUME_TOOLKIT_HOME")
@@ -346,7 +428,7 @@ def publish(homes, out, min_cards=1):
         return 0
     jobs_dir = homes[next(iter(found))] / "jobs"
     label = max(day for day, _ in found.values())
-    per = {name: spread(trim_data(data), label) for name, (_, data) in found.items()}
+    per = {name: spread(from_profile(trim_data(data), name), label) for name, (_, data) in found.items()}
     days = sorted({d for sample in per.values() for d in sample})
     combined = {d: combine([sample[d] for sample in per.values() if d in sample]) for d in days}
     staging = Path(tempfile.mkdtemp(prefix="demo-site-", dir=out.parent))
@@ -369,8 +451,12 @@ def publish(homes, out, min_cards=1):
         for name in SHARED_DATA:
             if (jobs_dir / "data" / name).exists():
                 (staging / "data" / name).write_text((jobs_dir / "data" / name).read_text())
-        for name in ("demo.js", "demo-prepare.js", "demo-files.js", "demo.css"):
+        for name in (
+            "demo.js", "demo-prepare.js", "demo-answers.js", "demo-answers-page.js", "demo-next.js", "demo-settings-page.js", "demo-files.js", "demo.css"
+        ):
             shutil.copy(DEMO / name, staging / name)
+        (staging / "answers.html").write_text(inject((DEMO / "answers.html").read_text()))
+        (staging / "settings.html").write_text(inject((DEMO / "settings.html").read_text()))
         (staging / "demo-boot.js").write_text(boot_script(label))
         (staging / ".nojekyll").write_text("")
         problems = verify_site(staging, min_cards=min_cards)

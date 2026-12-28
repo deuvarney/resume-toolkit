@@ -143,6 +143,12 @@ def test_publish_writes_the_pages_the_days_and_each_run(tmp_path):
     assert files == days | {
         "index.html", "preferences.html", "shared.js", "shared.css", "demo-boot.js", "demo.js", "demo-prepare.js",
         "demo-files.js",
+        "demo-answers.js",
+        "demo-answers-page.js",
+        "demo-next.js",
+        "demo-settings-page.js",
+        "settings.html",
+        "answers.html",
         "terms.js",
         "demo.css", ".nojekyll", "data/runs.js", "data/persona.js",
         "data/vfs.js", "data/index.js", "data/dates.json", "data/settings.js", "data/applications.js",
@@ -267,10 +273,58 @@ def test_boot_script_gets_the_build_day(tmp_path):
 
 def test_the_pretend_home_folder_holds_the_sample_users_files():
     files = demo.vfs_files()
-    assert sorted(files) == ["reference/applications.csv", "reference/company-ratings.csv", "toolkit.toml"]
+    assert sorted(files) == [
+        "base/CoverLetter_Base.txt", "base/Resume_Base.txt", "reference/answers/README.md", "reference/answers/facts.md",
+        "reference/answers/open-questions.md", "reference/answers/profiles/fintech.md", "reference/answers/profiles/product.md",
+        "reference/answers/why-company.md", "reference/applicant-profile.toml", "reference/applications.csv",
+        "reference/company-ratings.csv", "reference/confirmed-skills.md", "toolkit.toml",
+    ]  # fmt: skip
     assert files["reference/applications.csv"].startswith("company,role,salary,applied,updated,status,url")
     assert files["reference/company-ratings.csv"].startswith("company,source,rating,reviews,checked,url,notes")
     assert "[profiles.default]" in files["toolkit.toml"] and "Umbrella Health" in files["reference/applications.csv"]
+    assert files["base/Resume_Base.txt"].startswith("Jane Doe | ")  # the sample user's own files
+
+
+def test_profile_answers_replace_the_shared_why_answer_for_their_profile():
+    files = demo.vfs_files()
+    shared = files["reference/answers/why-company.md"]
+    title = '## Template: "Why do you want to work at <Company>?"'
+    assert title in shared
+    for name in ("product", "fintech"):
+        override = files[f"reference/answers/profiles/{name}.md"]
+        assert (
+            title in override and override != shared and "Acme Analytics" in override
+        )  # the same entry, another answer
+    assert demo.PROFILE_ANSWERS.keys() <= set(demo.RUNS)  # only for profiles that exist
+
+
+def test_a_handful_of_questions_wait_and_the_rest_are_already_answered():
+    files = demo.vfs_files()
+    queue, facts = files["reference/answers/open-questions.md"], files["reference/answers/facts.md"]
+    waiting = [
+        ln.split("|")[1].strip()
+        for ln in queue.splitlines()
+        if ln.startswith("| ") and "---" not in ln and "Question type" not in ln
+    ]
+    assert waiting == [
+        "Reason for looking",
+        "Failure / mistake",
+        "Proudest project",
+        "Other offers",
+    ]  # four, not a wall
+    assert queue.endswith("\n") and all(row in queue for row in demo.EXTRA_QUEUE)
+    assert not set(waiting) & set(demo.ANSWERED)
+    for kind, (wording, answer) in demo.ANSWERED.items():  # the rest are in the answer bank, in its own entry format
+        assert f"## {kind}\nStatus: approved\nSeen as: {wording}\nAnswer: {answer}\n" in facts
+        assert f"| {kind} |" not in queue
+    sample = (demo.EXAMPLE_HOME / "reference" / "answers" / "facts.md").read_text()
+    assert facts.startswith(sample.rstrip("\n"))  # what the sample had is untouched, the answers come after it
+    assert 4 <= len(waiting) <= 5 and len(demo.ANSWERED) == 5
+
+
+def test_every_card_knows_which_profiles_run_found_it():
+    data = demo.from_profile({"jobs": [{"id": "a"}, {"id": "b"}], "runs": []}, "product")
+    assert [j["profile"] for j in data["jobs"]] == ["product", "product"] and data["runs"] == []
 
 
 def built_site(tmp_path, count=12):
@@ -317,3 +371,28 @@ def test_publish_refuses_a_site_that_fails_verification_and_keeps_the_old_one(tm
         demo.publish(homes, out, min_cards=10)
     assert "only 3 cards" in e.value.args[0][0] and (out / "old.txt").exists()
     assert not any(p.name.startswith("demo-site-") for p in tmp_path.iterdir())  # no half-built folder left behind
+
+
+def test_the_demo_config_sets_only_what_differs_from_a_plugins_default():
+    """A setting that restates its default shows as "Your settings" on the preferences page, so every row would look
+    customised. Only what the sample user actually chose is written."""
+    import tempfile
+    import tomllib
+
+    from rtk_core.testing import sandbox
+    from rtk_outputs.settings_data import settings_data
+
+    cfg = tomllib.loads((ROOT / "demo" / "toolkit.toml").read_text())
+    schemas = settings_data(sandbox(Path(tempfile.mkdtemp())), {})["plugins"]
+    restated = [
+        f"{plugin}.{key}"
+        for plugin, values in cfg["plugins"].items()
+        for key, value in values.items()
+        if key in (schemas.get(plugin) or {}).get("schema", {})
+        and schemas[plugin]["schema"][key].get("default") == value
+    ]
+    assert restated == []
+    assert cfg["plugins"]["remote"] == {
+        "fully_remote_points": 15
+    }  # a scoring preference of its own, so both labels show
+    assert "React" in cfg["plugins"]["skills"]["my_skills"]  # and the sample user's own skills

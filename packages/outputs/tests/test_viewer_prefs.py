@@ -1,4 +1,4 @@
-"""The preferences page (preferences.html, #73) in headless Chrome: its TOML scanner and
+"""The profiles page (preferences.html, #73) in headless Chrome: its TOML scanner and
 editor against Python's tomllib, saving to a connected (fake) toolkit.toml with a backup,
 a changelog line and undo, the snippet fallback, new profiles, the run command and the
 stack-points preview. Made-up config (the sample) and jobs only."""
@@ -197,14 +197,14 @@ def test_what_it_cant_edit_safely_it_refuses(prefs):
 
 def test_the_changelog_line_goes_under_the_changelog_block(prefs):
     got = prefs(
-        f"""return [addChangelog({json.dumps(SAMPLE)}, "From the preferences page: skills: my_skills, common_skills, "
+        f"""return [addChangelog({json.dumps(SAMPLE)}, "From the profiles page: skills: my_skills, common_skills, "
             + "skill_points_each; profile strict-stack skills: common_points_each.", "2026-01-05"),
                    addChangelog("a = 1\\n", "x", "2026-01-05")];"""
     )
     text = got[0]["text"]
     assert got[0]["added"] and not got[1]["added"]
     lines = text.splitlines()
-    i = lines.index("# 2026-01-05  From the preferences page: skills: my_skills, common_skills,")
+    i = lines.index("# 2026-01-05  From the profiles page: skills: my_skills, common_skills,")
     assert lines[i - 1].startswith("# YYYY-MM-DD") and lines[i + 1].startswith("#             ")
     assert lines[i + 2].startswith("# -----")
     assert tomllib.loads(text) == tomllib.loads(SAMPLE)
@@ -263,7 +263,7 @@ def test_save_writes_only_the_changes_with_backup_changelog_and_undo(connected):
     assert saved == want  # nothing else changed
     diff = changed_lines(SAMPLE, got["saved"])
     assert "-common_points_each = 0" in diff and "+common_points_each = 1" in diff
-    assert any(d.startswith(f"+# {today.isoformat()}  From the preferences page:") for d in diff)
+    assert any(d.startswith(f"+# {today.isoformat()}  From the profiles page:") for d in diff)
     old_skills = SAMPLE[SAMPLE.index("my_skills = [") :].split("]", 1)[0] + "]"
     new_skills = (
         old_skills[:-1] + ',\n             "Svelte"]'
@@ -483,7 +483,7 @@ def test_review_dialog_lists_changes_and_saves_the_edited_changelog_line(connect
         await T.wait(() => $("savedlg").open);
         const rows = T.$$("#plist tr").map(r => ({change: r.dataset.change, where: r.querySelector("td.where").textContent,
           diff: r.querySelector(".ba").textContent, check: r.lastChild.textContent}));
-        $("clog").value = "Added Svelte from the preferences page.";
+        $("clog").value = "Added Svelte from the profiles page.";
         T.click("#save");
         await T.wait(() => FAKE.writes > 0 && !$("savedlg").open);
         return {rows, text: FAKE.files["toolkit.toml"]};
@@ -492,7 +492,7 @@ def test_review_dialog_lists_changes_and_saves_the_edited_changelog_line(connect
     (skills,) = got["rows"]
     assert skills["change"] == "plugins.skills.my_skills" and skills["where"] == "[plugins.skills]"
     assert "+ Svelte" in skills["diff"] and "✓" in skills["check"]
-    assert "Added Svelte from the preferences page." in got["text"]
+    assert "Added Svelte from the profiles page." in got["text"]
     assert "Svelte" in tomllib.loads(got["text"])["plugins"]["skills"]["my_skills"]
 
 
@@ -562,9 +562,9 @@ def test_preferences_keeps_the_same_page_tabs_as_the_results_page(prefs):
                 styled: getComputedStyle(T.$('nav.tabs')).borderTopWidth, theme: !!T.$('.topbar [data-theme-switch] input')};
         """
     )
-    assert got["labels"] == ["Jobs", "Applications", "Files", "Preferences"]
+    assert got["labels"] == ["Jobs", "Applications", "Files", "Profiles"]
     assert got["hrefs"] == ["index.html", "index.html#applications", "index.html#files", "preferences.html"]
-    assert got["current"] == ["Preferences"] and got["styled"] == "1px" and got["theme"]  # the shared tab styles apply
+    assert got["current"] == ["Profiles"] and got["styled"] == "1px" and got["theme"]  # the shared tab styles apply
 
 
 def test_demo_note_ties_the_profiles_to_the_run_types(prefs):
@@ -838,3 +838,78 @@ def test_choosing_a_dealbreaker_name_cannot_add_a_typed_term(prefs):
         got["custom"] is False and "No matching terms" in got["empty"]
     )  # nothing outside the dealbreakers can be typed in
     assert got["offered"] == ["Zig"] and got["chips"] == ["Zig"]
+
+
+def test_scoring_knobs_are_collapsed_with_a_one_line_state(prefs):
+    got = prefs(
+        """
+        T.click('[data-nav=scoring]');
+        const cards = T.$$('#sec-scoring details.plug.tune');
+        const out = {plugins: cards.map(c => c.dataset.plugin), open: cards.map(c => c.open),
+                     states: cards.map(c => c.querySelector('summary .tune-state').textContent.replace(/\\s+/g, ' ').trim()),
+                     all: T.$$('#sec-scoring [data-tune-all]').map(b => b.dataset.tuneAll),
+                     visibleFields: T.$$('#sec-scoring .field').filter(f => f.checkVisibility()).length,
+                     lists: T.$$('[data-nav=skills]').length};
+        T.click('[data-nav=focus]');
+        out.focus = T.$$('#sec-focus > .plug, #sec-focus > details.plug').map(c => c.dataset.plugin + (c.classList.contains('tune') ? ':tune' : ':open'));
+        return out;
+        """
+    )
+    assert got["plugins"] == ["salary", "remote", "freshness", "warnings", "required_section"]
+    assert not any(got["open"]) and got["visibleFields"] == 0  # nothing is spread out by default
+    assert all("settings" in s or "setting" in s for s in got["states"]) and got["all"] == ["open", "close"]
+    # a group of lists or patterns (the title bonuses) is a choice, not a knob: it stays open
+    assert "title_bonus:open" in got["focus"] and "backend_focus:tune" in got["focus"]
+
+
+def test_a_collapsed_group_opens_on_demand_keeps_open_while_editing_and_is_remembered(prefs):
+    got = prefs(
+        """
+        T.click('[data-nav=scoring]');
+        const card = () => T.$('#sec-scoring details[data-plugin=salary]');
+        T.click(card().querySelector('summary'));
+        await T.sleep(60);
+        const out = {opened: card().open, visible: T.$$('#sec-scoring details[data-plugin=salary] .field').filter(f => f.checkVisibility()).length,
+                     stored: JSON.parse(localStorage.getItem('jobwatch.prefs.open'))};
+        const input = card().querySelector('[data-field="salary.salary_points"] input');
+        input.value = '41'; input.dispatchEvent(new Event('change', {bubbles: true}));      // an edit re-draws the page
+        await T.sleep(60);
+        out.stillOpen = card().open;
+        out.state = card().querySelector('summary .tune-chip').textContent;
+        T.click('[data-tune-all=close]');
+        await T.sleep(60);
+        out.closedAll = T.$$('#sec-scoring details.tune').filter(d => d.open).length;
+        out.stored2 = JSON.parse(localStorage.getItem('jobwatch.prefs.open'));
+        T.click('[data-tune-all=open]');
+        await T.sleep(60);
+        out.openAll = T.$$('#sec-scoring details.tune').filter(d => d.open).length;
+        return out;
+        """
+    )
+    assert got["opened"] is True and got["visible"] == 3 and got["stored"] == ["salary"]
+    assert (
+        got["stillOpen"] is True and "Points for a top salary: 41" in got["state"]
+    )  # an unsaved change is shown on the card
+    assert got["closedAll"] == 0 and got["stored2"] == []  # Collapse all closes every group, and that is remembered
+    assert got["openAll"] == 5
+
+
+def test_searching_finds_a_setting_inside_a_collapsed_group_and_leaves_them_collapsed_after(prefs):
+    got = prefs(
+        """
+        const search = v => { const q = T.$('#q'); q.value = v; q.dispatchEvent(new Event('input', {bubbles: true})); };
+        search('fully remote');
+        await T.sleep(60);
+        const found = T.$$('#main .field').filter(f => f.checkVisibility()).map(f => f.dataset.field);
+        const summaries = T.$$('#main details.tune > summary').filter(s => s.checkVisibility()).length;
+        search('');
+        T.click('[data-nav=scoring]');
+        await T.sleep(60);
+        return {found, summaries, openAfter: T.$$('#sec-scoring details.tune').filter(d => d.open).length,
+                stored: localStorage.getItem('jobwatch.prefs.open')};
+        """
+    )
+    assert (
+        "remote.fully_remote_points" in got["found"] and got["summaries"] == 0
+    )  # shown straight away, without the cards around it
+    assert got["openAfter"] == 0 and got["stored"] in (None, "[]")  # a search doesn't leave things open

@@ -12,7 +12,7 @@
   "use strict";
   var demo = window.JOBWATCH_DEMO = window.JOBWATCH_DEMO || {};
   var KEY = "jobwatch.vfs";           // through demo-boot's namespaced localStorage
-  var store = null, seeding = null;   // {files: {path: {text, mtime}}, dirs: {path: 1}}
+  var store = null, seeding = null, seededHere = false;   // {files: {path: {text, mtime}}, dirs: {path: 1}}
 
   function persist() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* kept for this visit only */ } }
   function load() {
@@ -29,7 +29,7 @@
   // The made-up files, from data/vfs.js (built from the sample user). Loaded once, the first time a file is touched.
   function seed() {
     load();
-    if (store.seeded) return Promise.resolve();
+    if (seededHere) return Promise.resolve();
     if (seeding) return seeding;
     seeding = new Promise(function (ok) {
       var s = document.createElement("script");
@@ -40,6 +40,7 @@
         Object.keys(files).forEach(function (path) {
           if (!store.files[path]) store.files[path] = {text: demo.shiftDates ? demo.shiftDates(files[path]) : files[path], mtime: Date.now()};
         });
+        seededHere = true;
         store.seeded = true;
         persist();
         ok();
@@ -196,5 +197,14 @@
     Object.defineProperty(IDBRequest.prototype, "result", {configurable: true, enumerable: resultDesc.enumerable, get: function () { return revive(resultDesc.get.call(this)); }});
   } catch (e) { /* no IndexedDB: connections last for the visit */ }
 
-  demo.files = {strip: strip, revive: revive, reset: function () { store = {files: {}, dirs: {}, seeded: false}; seeding = null; persist(); }, read: function (path) { load(); return store.files[path] ? store.files[path].text : null; }};
+  // For the demo's own pages (the Answers page, Prepare): the same disk, read and written directly.
+  demo.files = {
+    strip: strip, revive: revive,
+    ready: function () { return seed(); },
+    read: function (path) { load(); return store.files[path] ? store.files[path].text : null; },
+    write: function (path, text) { load(); store.files[path] = {text: text, mtime: Date.now()}; persist(); },
+    remove: function (path) { load(); delete store.files[path]; persist(); },
+    list: function (prefix) { load(); return Object.keys(store.files).filter(function (f) { return f.indexOf(prefix || "") === 0; }).sort(); },
+    reset: function () { store = {files: {}, dirs: {}, seeded: false}; seeding = null; seededHere = false; persist(); }
+  };
 })();

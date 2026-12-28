@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Preferences page. TEMPLATE: edit this file in packages/outputs/src/rtk_outputs/; the viewer
+<!-- Profiles page. TEMPLATE: edit this file in packages/outputs/src/rtk_outputs/; the viewer
      output copies it to jobs/preferences.html next to index.html. It reads data/settings.js
      (each plugin's settings schema, your [plugins.*] and [profiles.*] as written, the
      role templates for new profiles, skill names seen on saved cards) and, once you connect your
@@ -11,7 +11,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Preferences</title>
+<title>Profiles</title>
 <link rel="stylesheet" href="shared.css">
 <script>/* the theme before the first paint (shared.js draws the switch) */try{var t=localStorage.getItem("rtk.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
@@ -83,6 +83,8 @@ details.adv > summary::-webkit-details-marker{display:none}
 details.adv > summary::before{content:"▸";font-size:13px;transition:transform .12s}
 details.adv[open] > summary::before{transform:rotate(90deg)}
 .filtering details.adv{display:contents}
+.filtering details.plug.tune > summary{display:none}
+.filtering details.tune .tune-body{display:block}
 .filtering details.adv > summary{display:none}
 
 /* ---- chips and list editors */
@@ -208,6 +210,30 @@ button.term .tp{color:var(--o-profile);font-size:11px;font-weight:500}
 button.term.custom{border-style:dashed}
 .terms-empty{margin:var(--s4) 0;color:var(--muted)}
 @media (max-width:640px){.terms-main{grid-template-columns:28px minmax(0,1fr)}}
+
+/* ---- tuning groups: a collapsed card with a one-line state */
+details.plug.tune{padding:0;margin-top:var(--s3)}
+section.sec > details.plug.tune:first-of-type, .tune-all + details.plug.tune{margin-top:0}
+details.plug.tune > summary{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s3);padding:var(--s3) var(--s4);cursor:pointer;list-style:none;border-radius:var(--r-lg)}
+details.plug.tune > summary::-webkit-details-marker{display:none}
+details.plug.tune > summary::before{content:"\25B8";color:var(--muted);font-size:13px;transition:transform .12s}
+details.plug.tune[open] > summary::before{transform:rotate(90deg)}
+details.plug.tune > summary:hover{background:var(--card)}
+details.plug.tune > summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+details.plug.tune[open] > summary{border-bottom:1px solid var(--line);border-radius:var(--r-lg) var(--r-lg) 0 0}
+details.plug.tune .name{font-size:16px;font-weight:600;text-transform:capitalize}
+details.plug.tune .hint{flex:1 1 14rem;min-width:0;color:var(--muted);font-size:var(--fs-small);font-weight:400}
+.tune-state{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;margin-left:auto;font-size:var(--fs-small);color:var(--muted)}
+.tune-defaults{color:var(--muted)}
+.tune-chip{max-width:18rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 8px;border-radius:999px;font-size:12px;line-height:20px}
+.tune-chip[data-o=base]{background:var(--o-base-bg);color:var(--o-base)}
+.tune-chip[data-o=profile]{background:var(--o-profile-bg);color:var(--o-profile)}
+.tune-chip[data-o=edit]{background:var(--o-edit-bg);color:var(--o-edit)}
+.tune-more,.tune-n{color:var(--faint);font-size:var(--fs-xs)}
+.tune-body{padding:var(--s2) var(--s4) var(--s2)}
+.tune-all{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin:0 0 var(--s3);color:var(--muted);font-size:var(--fs-small)}
+.tune-all .hint{flex:1 1 16rem;margin:0}
+@media (max-width:640px){.tune-state{margin-left:0;justify-content:flex-start}}
 </style>
 </head>
 <body>
@@ -218,13 +244,13 @@ button.term.custom{border-style:dashed}
       <a class="tab" href="index.html">Jobs</a>
       <a class="tab" href="index.html#applications">Applications</a>
       <a class="tab" href="index.html#files">Files</a>
-      <a class="tab" href="preferences.html" aria-current="page">Preferences</a>
+      <a class="tab" href="preferences.html" aria-current="page">Profiles</a>
     </nav>
     <span class="spacer"></span>
     <span data-theme-switch></span>
   </div>
   <header class="top">
-    <div><h1>Preferences</h1><p class="sub" id="sub">Your skills, what you don't want, scoring and profiles.</p></div>
+    <div><h1>Profiles</h1><p class="sub" id="sub">Your skills, what you don't want, scoring and profiles.</p></div>
   </header>
   <div class="toolbar">
     <span class="grp"><label class="lbl" for="profile">Profile</label><select id="profile"></select>
@@ -1369,20 +1395,51 @@ function control(p, k, spec, eff) {
   if (spec.type === "list" && isPairs(eff.value)) return pairsControl(p, k, spec, eff);
   return scalarControl(p, k, spec, eff);
 }
+// Groups of numeric knobs (points for pay, remote, freshness...) are tuning, not choices: they sit collapsed, with a
+// one-line state ("All defaults", or what was set), and open on demand. Lists, tables and patterns stay open.
+const OPEN_TUNE = new Set(lsGetSafe("jobwatch.prefs.open", []));
+const TUNING_TYPES = new Set(["int", "number", "bool"]);
+const fmtVal = v => typeof v === "boolean" ? (v ? "on" : "off") : Array.isArray(v) ? v.join(", ") : String(v);
 function pluginBlock(p, onlyKeys) {
   if (!S.plugins[p]) return null;
-  const schema = schemaOf(p), main = [], adv = [];
+  const schema = schemaOf(p), main = [], adv = [], rows = [];
   for (const k of onlyKeys || Object.keys(schema)) {
     const spec = schema[k];
     if (!spec) continue;
     const eff = effective(PROFILE, p, k);
     const advanced = INTERNAL.test(k) || (spec.advanced && !PROMOTE.has(`${p}.${k}`));
+    rows.push({k, spec, eff, advanced});
     (advanced ? adv : main).push(field(p, k, spec, eff, control(p, k, spec, eff)));
   }
   if (!main.length && !adv.length) return null;
-  return h("div", {class: "plug", "data-plugin": p},
-    h("h3", {}, h("span", {class: "name"}, p.replace(/_/g, " ")), h("span", {class: "hint"}, (S.plugins[p] || {}).description || "")),
-    main, adv.length ? h("details", {class: "adv", "data-adv": p}, h("summary", {}, `Advanced (${adv.length})`), adv) : null);
+  const name = p.replace(/_/g, " "), desc = (S.plugins[p] || {}).description || "";
+  const advBlock = adv.length ? h("details", {class: "adv", "data-adv": p}, h("summary", {}, `Advanced (${adv.length})`), adv) : null;
+  const tuning = rows.filter(r => !r.advanced).every(r => TUNING_TYPES.has(r.spec.type));
+  if (!tuning) return h("div", {class: "plug", "data-plugin": p}, h("h3", {}, h("span", {class: "name"}, name), h("span", {class: "hint"}, desc)), main, advBlock);
+  const set = rows.filter(r => originOf(r.eff) !== "default");
+  const chips = set.slice(0, 3).map(r => h("span", {class: "tune-chip", "data-o": originOf(r.eff), title: `${r.spec.label || r.k}: ${fmtVal(r.eff.value)}`}, `${r.spec.label || r.k}: ${fmtVal(r.eff.value)}`));
+  const d = h("details", {class: "plug tune", "data-plugin": p},
+    h("summary", {}, h("span", {class: "name"}, name), h("span", {class: "hint"}, desc),
+      h("span", {class: "tune-state"}, set.length ? [chips, set.length > 3 ? h("span", {class: "tune-more"}, `+${set.length - 3} more`) : null] : h("span", {class: "tune-defaults"}, "All defaults"),
+        h("span", {class: "tune-n"}, `${rows.length} setting${rows.length === 1 ? "" : "s"}`))),
+    h("div", {class: "tune-body"}, main, advBlock));
+  if (rows.some(r => r.eff.changed) || OPEN_TUNE.has(p)) d.open = true;
+  d.dataset.edited = rows.some(r => r.eff.changed) ? "1" : "";
+  d.addEventListener("toggle", () => {  // remembered, unless the page itself opened it (a search)
+    if (d.dataset.forced) { delete d.dataset.forced; return; }
+    d.open ? OPEN_TUNE.add(p) : OPEN_TUNE.delete(p);
+    lsSetSafe("jobwatch.prefs.open", [...OPEN_TUNE]);
+  });
+  return d;
+}
+// one control for all the collapsed groups in a section
+function tuneAll(blocks) {
+  const tunes = blocks.filter(b => b && b.classList && b.classList.contains("tune"));
+  if (tunes.length < 2) return null;
+  const set = open => () => { for (const d of tunes) d.open = open; };
+  return h("div", {class: "tune-all"}, h("span", {class: "hint"}, "These are tuning knobs, so each group is collapsed. Open one to see and change its values."),
+    h("button", {class: "btn quiet sm", type: "button", "data-tune-all": "open", onclick: set(true)}, "Expand all"),
+    h("button", {class: "btn quiet sm", type: "button", "data-tune-all": "close", onclick: set(false)}, "Collapse all"));
 }
 const profileSources = () => { const n = chainOf(PROFILE).find(x => S.profiles[x]); return n ? S.profiles[n].sources || [] : []; };
 function command() {
@@ -1429,7 +1486,8 @@ function sectionBody(sec) {
   if (sec.id === "overview") return overviewBody();
   if (sec.id === "sources") { const s = profileSources(); return s.length ? s.map(x => pluginBlock(x)) : [h("p", {class: "hint"}, "This profile has no sources.")]; }
   if (sec.id === "advanced") return advancedPlugins().map(([p, keys]) => pluginBlock(p, keys));
-  return sec.blocks.map(([p, keys]) => pluginBlock(p, keys));
+  const blocks = sec.blocks.map(([p, keys]) => pluginBlock(p, keys));
+  return [tuneAll(blocks), blocks];
 }
 function render() {
   if (!S) return;
@@ -1458,6 +1516,10 @@ function applyView() {
   if (!S) return;
   const q = $("q").value.trim().toLowerCase(), only = $("changedonly").checked, filtering = !!q || only;
   $("main").classList.toggle("filtering", filtering);
+  for (const d of $("main").querySelectorAll("details.tune")) {
+    const want = filtering || d.dataset.edited === "1" || OPEN_TUNE.has(d.dataset.plugin);
+    if (d.open !== want) { d.dataset.forced = "1"; d.open = want; }
+  }
   const counts = {}, edits = {};
   for (const e of pendingList()) { const s = sectionOfField(e.plugin, e.key); edits[s] = (edits[s] || 0) + 1; }
   if (PEND.created.length) edits.overview = (edits.overview || 0) + PEND.created.length;
@@ -1513,7 +1575,7 @@ function summary() {
     (by[where] = by[where] || []).push(e.value === DEL ? `${e.key} removed` : e.key);
   }
   for (const [w, ks] of Object.entries(by)) parts.push(`${w}: ${ks.join(", ")}`);
-  return "From the preferences page: " + parts.join("; ") + ".";
+  return "From the profiles page: " + parts.join("; ") + ".";
 }
 function snippet() {
   const groups = new Map();
