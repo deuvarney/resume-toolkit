@@ -220,3 +220,29 @@ def test_the_list_can_be_reset_from_the_panel_after_a_confirmation(run_page, job
     }  # the whole list again, nothing done or set aside
     assert got["stored"] == [None, None, None, None, "{}"] or got["stored"][:4] == [None] * 4
     assert got["panel"] == {"first": "Take the one-minute tour", "done": False, "recent": False}
+
+
+def test_opening_any_step_finishes_it_and_an_open_panel_follows_the_state(run_page, job):
+    got = next_steps(
+        run_page,
+        job,
+        """
+        await T.wait('#demo-next-go');
+        await JOBWATCH_DEMO.files.ready();
+        await JOBWATCH_DEMO.nextSteps();
+        T.click('#demo-next-go'); await T.wait('#demo-next[open]');
+        const rows = () => T.$$('#demo-next [data-step]').map(r => r.dataset.step), badge = () => T.text('.demo-next-n');
+        const out = {rows0: rows(), badge0: badge()};
+        JOBWATCH_DEMO.flag('prepared');                      // done elsewhere while the panel is open
+        await T.wait(() => !rows().includes('prepare'));
+        out.rows1 = rows(); out.badge1 = badge(); out.done1 = T.text('#demo-next .next-done summary');
+        // "Open the queue" navigates away (a page the harness doesn't serve), so record the visit the way the button does
+        localStorage.setItem('jobwatch.demo.visited', JSON.stringify({queue: true}));
+        out.visited = true;
+        out.open = (await JOBWATCH_DEMO.nextSteps()).map(s => s.id);
+        return out;
+        """,
+    )
+    assert "prepare" in got["rows0"] and "prepare" not in got["rows1"]
+    assert int(got["badge1"]) == int(got["badge0"]) - 1 and got["done1"] == "Done (1)"
+    assert got["visited"] is True and "queue" not in got["open"]

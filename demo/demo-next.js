@@ -109,7 +109,7 @@
   function refresh() {
     return ensureData().then(function (ctx) {
       lastCtx = ctx;
-      var all = steps(ctx), open = {}, dismissed = get(LS.dismissed, []), seen = get(LS.seen, []), done = get(LS.done, {});
+      var visited = get(LS.visited, {}), all = steps(ctx).filter(function (s) { return !visited[s.id]; }), open = {}, dismissed = get(LS.dismissed, []), seen = get(LS.seen, []), done = get(LS.done, {});
       // a step that was on the list and no longer is has been done; it comes back off that list if it turns up again
       all.forEach(function (s) { open[s.id] = true; if (seen.indexOf(s.id) < 0) seen.push(s.id); delete done[s.id]; });
       seen.forEach(function (id) { if (!open[id] && !done[id]) done[id] = Date.now(); });
@@ -147,13 +147,14 @@
     refresh().then(function (list) {
       badge.textContent = list.length > 9 ? "9+" : String(list.length);
       badge.hidden = !list.length;
+      if (dlg && dlg.open) render();   // an open panel follows the state: counts and rows never go stale
       btn.setAttribute("aria-label", "Next steps" + (list.length ? ", " + list.length + " to do" : ", all caught up"));
     });
   }
   function act(s) {
     if (dlg && dlg.open) dlg.close();
-    // opening the best matches counts as looking at them: the step is done without having to mark a job
-    if (s.id === "matches") { var v = get(LS.visited, {}); v.matches = true; set(LS.visited, v); }
+    // opening a step's page counts as doing it (a queue is not emptied by opening it), so the step leaves the list
+    if (s.id) { var v = get(LS.visited, {}); v[s.id] = true; set(LS.visited, v); }
     if (s.action.run === "tour") { if (demo.tourThisPage) demo.tourThisPage(); return; }
     location.href = s.action.href;
   }
@@ -228,6 +229,11 @@
     var inner = document.querySelector("#demo-banner .demo-inner"), tour = document.getElementById("demo-tour-go");
     visit();
     window.addEventListener("hashchange", function () { visit(); refreshBadge(); });
+    // coming back to the page, or another tab changing the answers, changes what is left
+    window.addEventListener("storage", function () { refreshBadge(); });
+    window.addEventListener("focus", refreshBadge);
+    window.addEventListener("pageshow", refreshBadge);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) refreshBadge(); });
     if (!inner) return;
     badge = el("span", {class: "demo-next-n", hidden: ""});
     btn = el("button", {type: "button", class: "demo-next", id: "demo-next-go", "aria-haspopup": "dialog"}, "Next steps", badge);
