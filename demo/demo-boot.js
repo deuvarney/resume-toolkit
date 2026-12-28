@@ -7,6 +7,14 @@
   var PREFIX = "rtk-demo:";
   try {
     var real = window.localStorage;
+    // The demo opens in the light theme. Once: a visitor who later picks System or Dark (which clears or changes the
+    // stored choice) keeps what they picked.
+    try {
+      if (!real.getItem(PREFIX + "theme-default")) {
+        real.setItem(PREFIX + "theme-default", "1");
+        if (real.getItem(PREFIX + "rtk.theme") == null) real.setItem(PREFIX + "rtk.theme", "light");
+      }
+    } catch (e) { /* storage blocked: the page's own default */ }
     var own = function () {
       var keys = [];
       for (var i = 0; i < real.length; i++) { var k = real.key(i); if (k.indexOf(PREFIX) === 0) keys.push(k); }

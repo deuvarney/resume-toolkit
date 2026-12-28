@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- The demo's Settings page: the theme, the "Next steps" guide (show it, reset it) and a reset for everything the visitor
+     changed in the demo. A demo page: scripts/build_demo.py copies it next to the results page. The gear button on the other
+     demo pages opens it, and it holds the theme switch they no longer show. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settings</title>
+<link rel="stylesheet" href="shared.css">
+<script>/* the theme before the first paint (shared.js draws the switch) */try{var t=localStorage.getItem("rtk.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="settings">
+<a class="skip" href="#set-main">Skip to the settings</a>
+<div class="wrap" id="settings">
+  <div class="topbar">
+    <nav class="tabs" aria-label="Pages">
+      <a class="tab" href="index.html">Jobs</a>
+      <a class="tab" href="index.html#applications">Applications</a>
+      <a class="tab" href="index.html#files">Files</a>
+      <a class="tab" href="answers.html">Answers</a>
+      <a class="tab" href="preferences.html">Profiles</a>
+    </nav>
+    <span class="spacer"></span>
+    <a class="btn icon demo-gear" href="settings.html" aria-current="page" aria-label="Settings" title="Settings">⚙</a>
+  </div>
+  <header class="top">
+    <div><h1>Settings</h1><p class="sub">How the demo looks and guides you, and a way to start over.</p></div>
+  </header>
+  <main id="set-main">
+    <section class="ans-card set-card" data-set="appearance" aria-labelledby="set-appearance-h">
+      <div class="ans-head"><h3 id="set-appearance-h">Appearance</h3></div>
+      <div class="set-row">
+        <div class="set-text"><strong>Theme</strong><p>The demo opens in the light theme. System follows your device. Your choice is kept in this browser.</p></div>
+        <span data-theme-switch></span>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="ans-toast" role="status" aria-live="polite"></div>
+<script src="shared.js"></script>
+<script src="demo-settings-page.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- The demo's Answers page: a prototype of #105 (view and edit the answer bank per profile, a queue of questions
+     waiting for an answer, the base resume and cover letter, and an import). It is a demo page: scripts/build_demo.py
+     copies it next to the results page, and it reads and writes the toolkit's own answer files on the pretend disk
+     (demo-files.js, demo-answers.js). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Answers</title>
+<link rel="stylesheet" href="shared.css">
+<script>/* the theme before the first paint (shared.js draws the switch) */try{var t=localStorage.getItem("rtk.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="answers">
+<a class="skip" href="#ans-main">Skip to the answers</a>
+<div class="wrap" id="answers">
+  <div class="topbar">
+    <nav class="tabs" aria-label="Pages">
+      <a class="tab" href="index.html">Jobs</a>
+      <a class="tab" href="index.html#applications">Applications</a>
+      <a class="tab" href="index.html#files">Files</a>
+      <a class="tab" href="answers.html" aria-current="page">Answers</a>
+      <a class="tab" href="preferences.html">Profiles</a>
+    </nav>
+    <span class="spacer"></span>
+    <span data-theme-switch></span>
+  </div>
+  <header class="top">
+    <div><h1>Answers</h1><p class="sub">What the toolkit answers application questions with, and the files you start from.</p></div>
+  </header>
+  <div class="ans-bar" id="ans-bar">
+    <label class="ans-field"><span class="lbl">Answers for</span><select id="ans-profile" aria-label="Profile"></select></label>
+    <div class="ans-tabs" id="ans-tabs" role="tablist" aria-label="Answers sections"></div>
+  </div>
+  <main id="ans-main"></main>
+</div>
+<div id="ans-toast" role="status" aria-live="polite"></div>
+<script src="shared.js"></script>
+<script src="terms.js"></script>
+<script src="demo-answers-page.js" defer></script>
+</body>
+</html>

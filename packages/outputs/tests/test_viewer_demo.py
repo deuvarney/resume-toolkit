@@ -257,22 +257,24 @@ def test_switching_run_type_shows_that_runs_results_on_every_day(run_page, job):
         const radios = T.$$('#demo-runbar input').map(i => i.value);
         const blurb0 = T.text('.demo-run-blurb'), status0 = T.text('.demo-run-status');
         const titles = () => T.texts('#main .card.job h3').sort();
-        const all = titles();
+        const all = titles(), head0 = T.text('h2[data-section=match]');
         T.click(T.$('#demo-runbar input[value=fin]'));
         await T.wait(() => titles().includes('Gamma Engineer'));
+        const head1 = T.text('h2[data-section=match]');
         const fin = titles(), blurb1 = T.text('.demo-run-blurb'), status1 = T.text('.demo-run-status');
         location.hash = '#' + JOBWATCH.days[0];   // another day: also this run type's
         await T.wait(() => titles().includes('Eta Engineer'));
         const other = titles();
         T.click(T.$('#demo-runbar input[value=all]'));
         await T.wait(() => titles().includes('Zeta Engineer'));
-        return {radios, blurb0, status0, all, fin, blurb1, status1, other, back: titles()};
+        return {head0, head1, radios, blurb0, status0, all, fin, blurb1, status1, other, back: titles()};
         """,
         files=two_runs(job),
         hash=D,
         timeout=120,
     )
     assert got["radios"] == ["all", "fin"] and got["blurb0"] == "Not a profile: About All boards."
+    assert got["head0"] == "All matches (2)" and got["head1"] == "Fintech, strict stack matches (3)"
     assert got["all"] == ["Alpha Engineer", "Beta Engineer"]
     assert got["fin"] == ["Delta Engineer", "Epsilon Engineer", "Gamma Engineer"]
     assert got["blurb1"] == "Profile fin: About Fintech, strict stack."
@@ -356,7 +358,7 @@ def test_the_tour_walks_the_page_and_closes(run_page, job):
     )
     assert got["first"]["title"] == "Run types" and got["first"]["back"] is True
     assert re.fullmatch(r"Step 1 of \d+", got["first"]["count"])
-    assert got["titles"][:3] == ["Run types", "Pages", "Days"] and got["titles"][-1] == "Preferences"
+    assert got["titles"][:3] == ["Run types", "Pages", "Days"] and got["titles"][-1] == "Profiles"
     assert "Filters" in got["titles"] and "The score" in got["titles"]
     assert got["last"] == "Done" and got["spot"] and got["closed"] and got["focus"] == "demo-tour-go"
 
@@ -703,3 +705,20 @@ def test_files_page_connects_the_pretend_folder_and_writes_to_it(run_page, job):
         "company,role"
     )
     assert got["backups"] == 1  # the page backed the file up before changing it
+
+
+def test_the_demo_opens_in_the_light_theme_once(run_page, job):
+    fresh = run_page(
+        {D: [job(id="a")]},
+        "return {theme: localStorage.getItem('rtk.theme'), attr: document.documentElement.getAttribute('data-theme')};",
+        before=DEMO_BOOT,
+        hash=D,
+    )
+    assert fresh == {"theme": "light", "attr": "light"}
+    chose_system = run_page(  # the default was already applied once and the visitor picked System: that stays
+        {D: [job(id="a")]},
+        "return {theme: localStorage.getItem('rtk.theme'), attr: document.documentElement.getAttribute('data-theme')};",
+        before="localStorage.setItem('rtk-demo:theme-default', '1');" + DEMO_BOOT,
+        hash=D,
+    )
+    assert chose_system == {"theme": None, "attr": None}

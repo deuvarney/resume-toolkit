@@ -43,7 +43,7 @@ Job watcher outputs:
   `updated`. Both live in optional log columns, `follow_up` and
   `stages` (`screen:2026-01-05; technical:2026-01-12:note`), added to the header the
   first time a row uses them; older logs without them load and are written as they are.
-- **Preferences page** (`user/jobs/preferences.html`, "Preferences" in the results
+- **Profiles page** (`user/jobs/preferences.html`, "Profiles" in the results
   page toolbar), in sections with a side navigation (Profile, Skills, Unwanted,
   Scoring, Role focus, Sources, Tracking, Advanced), a settings search and a "Changed
   only" filter: your skills (with suggestions from skill names seen on saved cards),
@@ -75,7 +75,7 @@ Job watcher outputs:
   `data/skills.json`'s skill counts), `preferences.html`, `shared.js` (the
   file-access code both pages use) and `shared.css` (their shared look: tokens, buttons,
   badges, tooltips, dialogs) at every publish.
-- The results page has tabs Jobs · Applications · Files · Preferences. Its date
+- The results page has tabs Jobs · Applications · Files · Profiles. Its date
   calendar picks a day, a range (`#from..to`) or several days (`#a,b,c`), with a dot
   on each date that has data. The Files page (`#files`) lists every file the pages
   read or write (the application log, ratings, layoffs, page data, `toolkit.toml`) with

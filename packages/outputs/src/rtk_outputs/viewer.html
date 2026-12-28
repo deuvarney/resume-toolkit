@@ -447,7 +447,7 @@ details.fuedit .fupop{position:absolute;z-index:8;top:calc(100% + 4px);left:0;ba
       <button class="tab" type="button" id="tab-jobs" aria-current="page">Jobs</button>
       <button class="tab" type="button" id="tab-apps">Applications <span class="n" id="tab-apps-n"></span></button>
       <button class="tab" type="button" id="tab-files">Files <span class="n" id="tab-files-n"></span></button>
-      <a class="tab" id="openprefs" href="preferences.html" title="Skills, unwanted stacks, scoring and profiles">Preferences</a>
+      <a class="tab" id="openprefs" href="preferences.html" title="Skills, unwanted stacks, scoring and profiles">Profiles</a>
     </nav>
     <span class="spacer"></span>
     <button class="btn tool hidden" id="openlog" type="button" aria-haspopup="dialog">To save<span class="badge warn" id="logcount"></span></button>
@@ -2017,7 +2017,7 @@ const relPath = kind => (LOGDATA() && LOGDATA().files && LOGDATA().files[kind]) 
 const LOG_COLS = FILES.applications.header.split(",");
 const OPT_COLS = ["follow_up", "stages"];  // optional log columns (Applied page: follow-ups, interview stages)
 const CONN = {home: null, applications: null, rating: null, layoff: null, config: null};  // file / folder handles
-// toolkit.toml: the preferences page edits it ("config" in the shared handle store, shared.js);
+// toolkit.toml: the profiles page edits it ("config" in the shared handle store, shared.js);
 // the Files page shows its connection and backups too.
 KIND_LABEL.config = "Your settings (toolkit.toml)";
 DEFAULT_PATHS.config = "toolkit.toml";
@@ -2223,7 +2223,7 @@ function fileStatus(k) {
     return {s: "ok", text: "Connected", sub: via};
   }
   const st = STATE[k];
-  if (!st || st.s === "none") return {s: "none", text: "Not connected", sub: k === "config" ? "edit it from Preferences once connected" : "copy mode"};
+  if (!st || st.s === "none") return {s: "none", text: "Not connected", sub: k === "config" ? "edit it from Profiles once connected" : "copy mode"};
   const via = st.via === "file" ? `via its own file (${st.name || CONN[k] && CONN[k].name || "file"})` : "via the folder";
   if (st.s === "ok") return {s: "ok", text: "Connected", sub: via};
   if (st.s === "missing") return {s: "missing", text: st.via === "folder" ? "Missing" : "Not found", sub: st.via === "folder" ? "created with the first row" : via};
@@ -2232,7 +2232,7 @@ function fileStatus(k) {
   return {s: "error", text: "Problem", sub: st.msg || ""};
 }
 function headerCheck(k) {
-  if (!FILES[k]) return k === "config" ? "TOML (checked on the Preferences page)" : "JSON page data";
+  if (!FILES[k]) return k === "config" ? "TOML (checked on the Profiles page)" : "JSON page data";
   const st = STATE[k];
   if (!st || st.s === "none" || st.s === "prompt") return "–";
   if (st.s === "header") return "✗ " + st.msg;

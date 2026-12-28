@@ -231,26 +231,52 @@
           el("li", {class: "ok"}, "3 story bullets, each with a result"))));
   }
 
+  // "<Company>" is filled in; any other <part> stays visible so it can be filled in for the job
+  function filled(text, j) {
+    return String(text).replace(/<Company>/g, j.company).split(/(<[^>]+>)/).map(function (part) {
+      return /^<[^>]+>$/.test(part) ? el("span", {class: "dp-fill", title: "Fill this in for the job"}, part) : part;
+    });
+  }
+  var NEEDS_YOU = /fills? this in by hand|^\s*$/i;
   function questionsTab(j, p) {
+    var A = demo.answers, items = A && demo.files && demo.files.list ? A.load(j.profile) : [];
+    var find = function (rx) { return items.filter(function (it) { return rx.test(it.title); })[0]; };
+    var from = function (it) {
+      var draft = /draft/i.test(A.getField(it.entry, "Status"));
+      return [draft ? "Draft: review it" : it.source === "profile" ? "Answer bank: " + j.profile + " profile" : "Answer bank", draft ? "draft" : "ok"];
+    };
     var link = (p.contact.match(/https?:\/\/\S+/) || [""])[0];
-    var rows = [
-      ["Are you legally authorized to work in the United States?", "Yes", "Answer bank", "ok"],
-      ["Will you now or in the future require sponsorship?", "No", "Answer bank", "ok"],
-      ["LinkedIn profile", link, "Answer bank", "ok"],
-      ["Salary expectations", j.salary ? "Posted range: " + j.salary + ". Draft: around the middle of the range." : "No range is posted, so this needs your answer.", j.salary ? "Rule from your answer bank" : "Needs you", j.salary ? "ok" : "ask"],
-      ["How did you hear about this role?", j.company + "'s job board", "Answer bank", "ok"]
-    ];
-    var why = el("div", {class: "dp-q"},
-      el("strong", {}, "Why " + j.company + "?"),
-      el("p", {}, el("em", {}, "Version A: "), "The " + j.title + " role is close to work I already do, and the posting is specific about what the team needs."),
-      el("p", {}, el("em", {}, "Version B: "), "I like roles where I can own something from the front end to the data, and this one reads that way."),
-      el("span", {class: "dp-tag draft"}, "Drafted: pick one, then make it yours"));
+    var fallback = {auth: "Yes", spons: "No", linkedin: link, pay: "around the middle of the posted range", heard: ""};
+    var pick = function (rx, key) {
+      var it = find(rx), text = it ? A.answerOf(it.entry) : fallback[key];
+      return {text: text, tag: it ? from(it) : ["Answer bank", "ok"]};
+    };
+    var rows = [["Are you legally authorized to work in the United States?", pick(/work authorization/i, "auth")],
+      ["Will you now or in the future require sponsorship?", pick(/sponsorship/i, "spons")],
+      ["LinkedIn profile", pick(/linkedin/i, "linkedin")]];
+    var pay = pick(/pay/i, "pay");
+    rows.push(["Salary expectations", {text: (j.salary ? "Posted range: " + j.salary + ". " : "No range is posted. ") + (pay.text ? "Your rule: " + pay.text : ""), tag: j.salary ? ["Rule from your answer bank", "ok"] : ["Needs you", "ask"]}]);
+    var heard = pick(/how did you hear/i, "heard");
+    rows.push(["How did you hear about this role?", NEEDS_YOU.test(heard.text) ? {text: "The company's job board", tag: ["Suggested: confirm it", "draft"]} : heard]);
+    var why = find(/why do you want|why .*company|why this/i);
+    var whyText = why ? A.answerOf(why.entry) : "";
+    var essay = el("div", {class: "dp-q"}, el("strong", {}, "Why " + j.company + "?"),
+      whyText ? whyText.split(/\n\s*\n/).filter(function (x) { return !/^\*\*Rules\*\*/.test(x.trim()); }).map(function (para) { return el("p", {}, filled(para, j)); })
+        : [el("p", {}, el("em", {}, "Version A: "), "The " + j.title + " role is close to work I already do, and the posting is specific about what the team needs."),
+          el("p", {}, el("em", {}, "Version B: "), "I like roles where I can own something from the front end to the data, and this one reads that way.")],
+      el("span", {class: "dp-tag draft"}, why ? (from(why)[1] === "draft" ? "Draft: review it" : "Template" + (why.source === "profile" ? " from the " + j.profile + " profile" : "")) + ": fill in the highlighted parts" : "Drafted: pick one, then make it yours"));
+    var waiting = A && demo.files && demo.files.list ? A.queue().filter(function (r) {
+      try { return (JSON.parse(localStorage.getItem("jobwatch.answers.skipped")) || []).indexOf(r.type) < 0; } catch (e) { return true; }
+    }) : [];
     return el("div", {class: "dp-qs"},
-      el("p", {class: "dp-intro"}, "Questions read from the company's application form and matched to your answer bank. You review every answer and submit the form yourself; the toolkit never submits."),
+      el("p", {class: "dp-intro"}, "Questions read from the company's application form and matched to your answer bank" + (j.profile ? " (answers from the " + j.profile + " profile where it has its own)" : "") + ". You review every answer and submit the form yourself; the toolkit never submits."),
       rows.map(function (r) {
-        return el("div", {class: "dp-q"}, el("strong", {}, r[0]), el("p", {}, r[1]), el("span", {class: "dp-tag " + r[3]}, r[2]));
+        return el("div", {class: "dp-q"}, el("strong", {}, r[0]), el("p", {}, r[1].text), el("span", {class: "dp-tag " + r[1].tag[1]}, r[1].tag[0]));
       }),
-      why,
+      essay,
+      waiting.length ? el("div", {class: "dp-q"}, el("strong", {}, "Waiting for your answer (" + waiting.length + ")"),
+        el("p", {}, waiting.slice(0, 5).map(function (r) { return r.type; }).join(", ") + (waiting.length > 5 ? " and more" : "") + ". Forms ask these too, and the toolkit won't guess."),
+        el("a", {class: "dp-tag ask", href: "answers.html#queue"}, "Answer them in the queue")) : null,
       el("div", {class: "dp-q"}, el("strong", {}, "Voluntary self-identification (gender, race, veteran status, disability)"),
         el("p", {}, "Left blank on purpose."), el("span", {class: "dp-tag skip"}, "Never filled")));
   }
@@ -265,6 +291,16 @@
       el("h3", {}, "In the posting, not on your resume"), chips(lacking, "lack"),
       el("h3", {}, "Check before applying"),
       el("ul", {}, [(j.workplace ? "Workplace: " + j.workplace : ""), (j.location ? "Location: " + j.location : ""), (j.salary ? "Pay: " + j.salary : "Pay: not listed")].filter(Boolean).map(function (t) { return el("li", {}, t); })));
+  }
+
+  // The user's resume as it is on the disk now (the Answers page can change it); the story bank comes with the persona file.
+  function currentPersona() {
+    var text = demo.answers && demo.files && demo.files.read ? demo.files.read(demo.answers.BASE.resume) : null;
+    if (text) {
+      var parsed = demo.answers.parseResume(text);
+      if (parsed.name && parsed.roles.length) return Object.assign({}, persona, parsed);
+    }
+    return persona;
   }
 
   // ---- the dialog
@@ -327,18 +363,22 @@
   }
 
   function prepare(j) {
+    if (demo.flag) { demo.flag("prepared"); demo.activity.add("Opened Prepare for " + j.title + " at " + j.company); }
     var d = dialog(), status = el("p", {role: "status", "aria-live": "polite"}, STEPS[0]);
     d.replaceChildren(head("Prepare: " + j.title + " at " + j.company),
       el("div", {class: "dlg-body"}, status, el("progress", {max: String(STEPS.length), value: "0", "aria-label": "Progress"})),
       foot());
     d.showModal();
     var stepMs = (demo && demo.stepMs) || 650, i = 0, bar = d.querySelector("progress");
-    var loaded = persona ? Promise.resolve() : loadScript("data/persona.js").then(function () { persona = window.DEMO_PERSONA; });
+    var loaded = Promise.all([
+      persona ? Promise.resolve() : loadScript("data/persona.js").then(function () { persona = window.DEMO_PERSONA; }),
+      demo.files && demo.files.ready ? demo.files.ready() : Promise.resolve()
+    ]);
     (function next() {
       if (!d.open) return;
       bar.value = i;
       if (i < STEPS.length) { status.textContent = STEPS[i++]; setTimeout(next, stepMs); return; }
-      loaded.then(function () { if (d.open) showResult(d, j, persona); })
+      loaded.then(function () { if (d.open) showResult(d, j, currentPersona()); })
         .catch(function () { status.textContent = "The sample resume could not be loaded."; });
     })();
     return Promise.resolve();

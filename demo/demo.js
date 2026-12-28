@@ -2,14 +2,14 @@
 //  - a banner saying what the page is, a "Demo" marker and a guided tour
 //  - the run picker: each run type is a profile whose results the build saved; picking one
 //    shows its results on every sample day, and "Run job watcher" replays it as a live run
-//  - on the preferences page, a note tying the profiles there to the run types
+//  - on the profiles page, a note tying the profiles there to the run types
 // demo-prepare.js adds the simulated "Prepare application". Nothing here sends anything anywhere.
 // Text from job boards is only ever put in with textContent, never as HTML.
 (function () {
   "use strict";
   var el = function (tag, attrs) {
     var n = document.createElement(tag), kids = Array.prototype.slice.call(arguments, 2);
-    Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+    Object.keys(attrs || {}).forEach(function (k) { if (attrs[k] != null && attrs[k] !== false) n.setAttribute(k, attrs[k]); });  // null and false leave it unset
     kids.flat(Infinity).forEach(function (k) { if (k != null) n.append(k instanceof Node ? k : String(k)); });
     return n;
   };
@@ -21,6 +21,7 @@
     if (hook) hook(key, value); else window.JOBWATCH[key] = value;
   };
   var isResults = !!document.querySelector(".titlebar");
+  var page = document.body.getAttribute("data-page") || (isResults ? "jobs" : "prefs");  // jobs, prefs or answers
   var latest = "", RUNS = null, active = "all", runBar = null, runStatus = null, runBlurb = null, sim = null;
 
   // ---- banner
@@ -33,6 +34,7 @@
       listingsNote = el("li", {}, el("strong", {}, "Listings: "), "from public company boards. Descriptions are shortened; each title links to the original posting."),
       el("li", {}, el("strong", {}, "Sample days: "), "the boards only show what is open today, so the day split is made up: the newest postings land on the latest day. All dates move forward with the calendar, so the latest day is always today."),
       el("li", {}, el("strong", {}, "Simulated: "), "Run job watcher (saved results, replayed as a run) and Prepare (application questions, a tailored resume and a cover letter, for a made-up user). The real toolkit does both on your own machine."),
+      el("li", {}, el("strong", {}, "Answers: "), "a prototype of the answer bank (#105). It reads and writes the toolkit's own answer files on the same pretend disk, so an answer you edit there is what Prepare uses next. Importing a resume only shows what the real agent skill would propose."),
       el("li", {}, el("strong", {}, "Files: "), "connecting a folder or file works on a made-up home folder kept in this browser. Nothing touches your disk, and it works in any browser.")));
   more.addEventListener("click", function () {
     var open = detail.hasAttribute("hidden");
@@ -49,6 +51,13 @@
   if (wrap) bar.style.setProperty("--demo-w", getComputedStyle(wrap).maxWidth);
   document.body.insertBefore(bar, document.body.firstChild);
   document.body.append(el("div", {id: "demo-pill", "aria-hidden": "true"}, "Demo"));
+  // the Answers page is part of the demo only: its tab joins the page's own tabs (the Answers page has it already)
+  var tabsNav = document.querySelector("nav.tabs"), prefsTab = tabsNav && tabsNav.querySelector("a[href='preferences.html']");
+  if (prefsTab && !tabsNav.querySelector("a[href='answers.html']")) prefsTab.before(el("a", {class: "tab", href: "answers.html"}, "Answers"));
+  // The theme switch lives on the Settings page in the demo: the other pages get a gear button that opens it.
+  if (page !== "settings") document.querySelectorAll("[data-theme-switch]").forEach(function (n) {
+    n.replaceWith(el("a", {class: "btn icon demo-gear", href: "settings.html", "aria-label": "Settings", title: "Settings"}, "⚙"));
+  });
 
   // ---- the page loads its list of days with its own script tags: this file may run first
   function whenDay(tries) {
@@ -61,7 +70,7 @@
     var days = window.JOBWATCH.days;
     listingsNote.lastChild.textContent = " from public company boards, collected " + days[days.length - 1] +
       ". Descriptions are shortened; each title links to the original posting.";
-    if (isResults) initRunBar(); else initProfileNote();
+    if (isResults) initRunBar(); else if (page === "prefs") initProfileNote();
   }
 
   // ---- run types
@@ -166,11 +175,22 @@
       ["wheel", "touchmove", "keydown"].forEach(function (ev) { setTimeout(function () { window.removeEventListener(ev, mark); }, tickMs * 2); });
       var cards = data.jobs.filter(function (j) { return j.status === "match" || j.status === "less"; }).length;
       runStatus.textContent = "Finished: " + run.label + ". " + total + " job pages checked, " + cards + " recommended.";
+      if (window.JOBWATCH_DEMO.activity) window.JOBWATCH_DEMO.activity.add("Ran " + run.label + ": " + total + " job pages checked, " + cards + " recommended");
       go.disabled = false;
       inputs.forEach(function (i) { i.disabled = false; });
       sim = null;
     }, tickMs);
   }
+
+  // The matches heading names the run type: "Backend & platform matches (12)". The page draws "Matches (12)"; this renames it
+  // whenever the list is redrawn. "All boards" is the whole lot, so it stays "All matches".
+  function nameMatches() {
+    var run = RUNS && RUNS.runs[active], h2 = document.querySelector("h2.section[data-section='match']");
+    if (!h2) return;
+    var m = /\((\d+)\)\s*$/.exec(h2.textContent), want = (active === "all" || !run ? "All" : run.label) + " matches" + (m ? " (" + m[1] + ")" : "");
+    if (h2.textContent !== want) h2.textContent = want;
+  }
+  new MutationObserver(nameMatches).observe(document.body, {childList: true, subtree: true, characterData: true});
 
   // Serve a run type's saved results (or the growing replay snapshot) whenever the page loads a day's data,
   // so a range, a composite view or a late poll never brings back another run type's cards.
@@ -221,14 +241,14 @@
   var TOURS = {
     jobs: [
       {sel: "#demo-runbar", title: "Run types", text: "Each run type is a profile: the boards it reads and the rules that score them. Pick one to see its results on every day, or press Run job watcher to watch a run arrive."},
-      {sel: "nav.tabs", title: "Pages", text: "Jobs is this page. Applications tracks where you applied. Files lists connected data (off in the demo). Preferences edits profiles and scoring."},
+      {sel: "nav.tabs", title: "Pages", text: "Jobs is this page. Applications tracks where you applied. Files lists the files the pages read and write. Answers holds what Prepare answers with, and your base documents. Profiles edits profiles and scoring. The gear button opens Settings."},
       {sel: "#datebtn", title: "Days", text: "Choose a day, a range or several days. Jobs are grouped by the day they were posted (or found). The days here are samples that always end today."},
       {sel: "#tiles", title: "Quick filters", text: "Click a pill to narrow the list: new this run, scored 70+, fully remote, not applied yet."},
       {sel: "#openfilters", title: "Filters", text: "More ways to narrow it down: a minimum score, the top of the pay range (with or without a listed salary), remote only, level and more. The demo's salaries are samples, marked on each card."},
       {sel: "#main .card.job .scorebadge", title: "The score", text: "A 0 to 100 fit score for this profile. It rewards the stack you have and the level you want, and docks roles you wouldn't take."},
       {sel: "#main .card.job .why", title: "Why this score", text: "Every point is explained. “why this score” lists each reason, so you can see what moved a job up or down."},
       {sel: "#main .card.job .acts", title: "Actions", text: "Open the posting, read its Description, Prepare an application (questions, resume, cover letter), or add a Note. Mark it Interested or Applied on the right."},
-      {sel: "nav.tabs a[href='preferences.html']", title: "Preferences", text: "Open Preferences to see the profiles behind the run types and how their scoring differs."}
+      {sel: "nav.tabs a[href='preferences.html']", title: "Profiles", text: "Open Profiles to see the profiles behind the run types and how their scoring differs."}
     ],
     apps: [
       {sel: "#apps-summary", title: "Your applications", text: "A log of where you applied, with counts by status. In the real toolkit it reads your own applications file; here it is a made-up one."},
@@ -241,6 +261,22 @@
       {sel: "#main", title: "Files", text: "Every file the pages read or write: your application log, company ratings and settings. Connect a folder (or one file) and marking a job Applied can add the row for you, with a backup of the file first."},
       {sel: "#main .ftable", title: "Status and backups", text: "Each file shows whether it is connected, when it was last read and written, and the versions kept for undo. Restore brings one back, after backing up the current text."},
       {sel: "#main", title: "A made-up folder", text: "In the demo, connecting uses a pretend home folder kept in this browser, with the sample user's files. In the real toolkit it is a folder on your own computer, and nothing is uploaded."}
+    ],
+    answers: [
+      {sel: "nav.tabs", title: "Answers", text: "This page is where the toolkit keeps what it answers application questions with, and the files it starts from. It reads and writes the toolkit's own files (here, a pretend home folder in your browser)."},
+      {sel: "#ans-profile", title: "Answers for", text: "Shared answers apply to every profile. Pick a profile to see its answers: it can replace a shared answer with its own, and Prepare uses the answer of the profile a job came from."},
+      {sel: "#ans-tabs", title: "Four sections", text: "The answer bank, the queue of questions waiting for you, your base documents to download or edit, and an import that reads an existing resume."},
+      {sel: "#ans-main .ans-card", title: "An answer", text: "Each answer shows the wording it was seen as, its status (draft, approved, used) and its text. Edit it and Save; only that entry in the file changes. Parts in <angle brackets> are filled in for each job."},
+      {sel: "#ans-main .ans-badge.profile", title: "Per-profile answers", text: "On a profile, this answer replaces the shared one for jobs from that profile only. “Use the shared answer” drops it again.", before: function () { var s = document.querySelector("#ans-profile"); if (s && s.value !== "product") { s.value = "product"; s.dispatchEvent(new Event("change")); } }},
+      {sel: "#ans-main [data-queued]", title: "Question queue", text: "Questions found on forms that still need your own answer, once. Answer one and it moves into the answer bank; skip what you'd rather not answer yet. Prepare lists what is still waiting.", before: function () { click("#ans-tab-queue"); }},
+      {sel: "#ans-main [data-doc='Resume_Base.txt']", title: "Base documents", text: "The base resume and cover letter every tailored one starts from. Edit them here (a dated copy is kept) and the next Prepare uses the new text.", before: function () { click("#ans-tab-documents"); }},
+      {sel: "#ans-main [data-download='all']", title: "Download", text: "Download the resume, cover letter, a readable list of your skills and answers, or everything together, to keep a copy or start a new home folder.", before: function () { click("#ans-tab-documents"); }},
+      {sel: "#ans-import-text", title: "Import", text: "Paste an existing resume and see what it would propose: the skills it names (tick the ones you confirm) and whether it is in the toolkit's layout. In the toolkit an agent skill does this from your resume file and asks before it writes anything.", before: function () { click("#ans-tab-import"); }}
+    ],
+    settings: [
+      {sel: "[data-set='appearance']", title: "Theme", text: "Light, dark, or follow your device. The theme switch used to be on every page; it lives here now, behind the gear button."},
+      {sel: "[data-set='next']", title: "What to do next", text: "Hide the Next steps button, or reset its list to start over: what is done, set aside and visited is forgotten, and the tour comes back."},
+      {sel: "[data-set='data']", title: "Start over", text: "Everything you change in the demo (answers, files, marks, notes) is kept in this browser only. This clears it all and takes you back to the start."}
     ],
     prefs: [
       {sel: "nav.tabs", title: "Pages", text: "The same tabs as the results page. Jobs takes you back to the results."},
@@ -276,6 +312,7 @@
   function startTour(steps, opts) {
     if (tour) return;
     opts = opts || {};
+    if (window.JOBWATCH_DEMO.flag) { window.JOBWATCH_DEMO.flag("tour"); window.JOBWATCH_DEMO.activity.add("Started a tour"); }
     steps = steps.filter(function (s) { return s.before || document.querySelector(s.sel); });
     if (!steps.length) return;
     var host = opts.host || null, i = 0, target = null;
@@ -331,10 +368,19 @@
   }
   // The banner's button tours whatever the visitor is looking at.
   function tourForView() {
+    if (page === "answers") return TOURS.answers;
+    if (page === "settings") return TOURS.settings;
     if (!isResults) return TOURS.prefs;
     var view = hashDay();
     return view === "applications" ? TOURS.apps : view === "files" ? TOURS.files : TOURS.jobs;
   }
   tourBtn.addEventListener("click", function () { startTour(tourForView()); });
   window.JOBWATCH_DEMO.startTour = startTour;
+  window.JOBWATCH_DEMO.tourThisPage = function () { startTour(tourForView()); };
+  // links from "Next steps" can open something once the page is ready: ?prepare=1 opens Prepare on the top card, ?tour=1 starts the tour
+  (function () {
+    var q = location.search;
+    if (/[?&]prepare=1/.test(q)) (function wait(n) { var b = document.querySelector(".card.job .prepbtn"); if (b) b.click(); else if (n) setTimeout(function () { wait(n - 1); }, 200); })(40);
+    else if (/[?&]tour=1/.test(q)) setTimeout(function () { tourBtn.click(); }, 500);
+  })();
 })();

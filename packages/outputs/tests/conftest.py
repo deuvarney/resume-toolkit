@@ -155,11 +155,21 @@ def day_data(day, jobs, runs=None, live=None):
 
 
 def write_site(
-    root, days, before="", script="return null;", hash_="", page="index.html", files=None, ready=None, axe=False
+    root,
+    days,
+    before="",
+    script="return null;",
+    hash_="",
+    page="index.html",
+    files=None,
+    ready=None,
+    axe=False,
+    html=None,
 ):
     """The jobs folder layout the viewer output writes, plus the test script. `page` is
     the page opened (index.html or preferences.html); `files` adds {relative path: text}
-    (e.g. data/settings.js); `ready` is what to wait for before the script runs."""
+    (e.g. data/settings.js); `ready` is what to wait for before the script runs; `html` is the page's own
+    text, for a page that isn't one of the toolkit's templates (the demo's)."""
     data = root / "data"
     data.mkdir(parents=True, exist_ok=True)
     for day, value in days.items():
@@ -194,7 +204,7 @@ def write_site(
     if axe:
         (root / "axe.min.js").write_text(AXE.read_text())
         tags += '<script src="axe.min.js"></script>'
-    html_ = src.read_text().replace("<head>", "<head>\n" + tags, 1)
+    html_ = (src.read_text() if html is None else html).replace("<head>", "<head>\n" + tags, 1)
     (root / page).write_text(html_)
     return (root / page).as_uri() + (f"#{hash_}" if hash_ else "")
 
@@ -267,12 +277,22 @@ def run_page(tmp_path):
         scheme=None,
         axe=False,
         timeout=60,
+        html=None,
     ):
         nonlocal n
         n += 1
         root = tmp_path / f"site{n}" / "jobs"
         url = write_site(
-            root, days, before=before, script=script, hash_=hash, page=page, files=files, ready=ready, axe=axe
+            root,
+            days,
+            before=before,
+            script=script,
+            hash_=hash,
+            page=page,
+            files=files,
+            ready=ready,
+            axe=axe,
+            html=html,
         )
         return result_of(chrome_dom(url, tmp_path / f"profile{n}", window=window, scheme=scheme, timeout=timeout))
 
