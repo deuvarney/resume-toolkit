@@ -1,0 +1,68 @@
+# Builds the demo site (scripts/build_demo.py: the real results and preferences pages, a
+# fictional user, listings from a few public company boards) and publishes it to GitHub Pages.
+# Needs: repository Settings > Pages > Source = "GitHub Actions". No secrets.
+# Weekly, so the listings stay fresh; a failed build (no board answered) deploys nothing and
+# leaves the last site up. See docs/demo-mode.md.
+name: pages
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1"
+  push:
+    branches: [main]
+    paths:  # what the demo is made of: its own files, the sample user, and the code that scores and draws it
+      - "demo/**"
+      - "examples/**"
+      - "scripts/build_demo.py"
+      - "packages/**"
+      - "uv.lock"
+      - ".github/workflows/pages.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      # Fetches the boards, scores them, writes demo-site/, and checks it (exit 2: nothing to show; 3: the checks
+      # failed). Either way nothing is uploaded, so the last site stays up.
+      - name: Build the demo site
+        run: uv run python scripts/build_demo.py demo-site
+      - name: Check the built site again
+        run: uv run python scripts/build_demo.py --verify demo-site
+      - name: What was built
+        run: |
+          {
+            echo "### Demo site"
+            echo
+            echo "- Days: $(ls demo-site/data | grep -c '^20.*\.js$')"
+            echo "- Size: $(du -sh demo-site | cut -f1)"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: demo-site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
