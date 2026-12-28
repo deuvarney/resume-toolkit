@@ -1,0 +1,1 @@
+- **A stray "null" on the results page** (#103): the Views dialog showed the word "null" under "No saved views yet", and the "your filters hide all jobs" message ended with "null" when there was no search term. `replaceChildren()` writes the word for a `null` argument; both calls now pass nothing instead.

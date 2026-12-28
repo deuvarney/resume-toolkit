@@ -24,3 +24,5 @@ htmlcov/
 .audit-requirements.txt
 .mypy_cache/
 .ruff_cache/
+/demo-site/
+/demo-homes/

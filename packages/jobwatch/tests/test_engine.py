@@ -352,7 +352,7 @@ def test_page_renders_in_chrome(ctx):
         ).stdout
 
     page = dom(url)
-    assert page.count('class="card job') == 2 and "Showing all 2 jobs (2 matches + 0 less preferred)" in page
+    assert page.count('class="card job') == 2 and "2 jobs · 2 matches, 0 less preferred" in page
     assert "Research the company" in page and 'aria-label="No rating"' in page  # research links: the card's More menu
     assert 'class="chip mine"' in page
     # the page's own tooltips, never the browser's
@@ -363,7 +363,7 @@ def test_page_renders_in_chrome(ctx):
     assert "Your filters hide all 2 jobs on this day." in page  # said, not just empty sections
     # one run today: "new this run" means nothing and must not hide every job
     page = dom(url + "&new=1")
-    assert "Showing all 2 jobs" in page and "Your filters hide" not in page.split("<script", 1)[0]
+    assert "2 jobs" in page and "Your filters hide" not in page.split("<script", 1)[0]
 
 
 @pytest.mark.slow

@@ -1,0 +1,2 @@
+- **Preferences page tabs** (demo site): the preferences page now has the same page tabs as the results page (Jobs, Applications, Files, Preferences), replacing the "Results" button, so navigation stays in one place. The tab styles moved into `shared.css`.
+- **Results toolbar** (demo site): the count line ("Showing all N jobs…") moved beside the quick filters and was shortened, the run-details summary lists only what was dropped (rejected on stack, outside the US), and its details open as a small popover instead of pushing the page down.

@@ -62,9 +62,14 @@ def prefs(run_page, tmp_path, job):
         "data/settings.js": f"window.JOBWATCH = window.JOBWATCH || {{}};\nJOBWATCH.settings = {json.dumps(settings)};\n"
     }
 
-    def run(script, before="", days=None):
+    def run(script, before="", days=None, extra=None):
         return run_page(
-            days or {DAY: [job()]}, script, before=before, page="preferences.html", files=files, ready=READY
+            days or {DAY: [job()]},
+            script,
+            before=before,
+            page="preferences.html",
+            files={**files, **(extra or {})},
+            ready=READY,
         )
 
     return run
@@ -546,3 +551,290 @@ def test_templates_include_blank_and_backend_leaning(prefs):
     assert got["be"]["plugins"]["backend_focus"] == {"backend_only_penalty": 0, "mainly_backend_penalty": 0}
     assert "back" in got["be"]["plugins"]["title_bonus"]["patterns"][0][0]
     assert got["plain"]["plugins"] == {} and got["plain"]["meta"]["extends"] == "be"  # extends the profile in view
+
+
+def test_preferences_keeps_the_same_page_tabs_as_the_results_page(prefs):
+    got = prefs(
+        """
+        const tabs = [...T.$$('nav.tabs > .tab')];
+        return {labels: tabs.map(t => t.textContent.trim()), hrefs: tabs.map(t => t.getAttribute('href')),
+                current: tabs.filter(t => t.getAttribute('aria-current') === 'page').map(t => t.textContent.trim()),
+                styled: getComputedStyle(T.$('nav.tabs')).borderTopWidth, theme: !!T.$('.topbar [data-theme-switch] input')};
+        """
+    )
+    assert got["labels"] == ["Jobs", "Applications", "Files", "Preferences"]
+    assert got["hrefs"] == ["index.html", "index.html#applications", "index.html#files", "preferences.html"]
+    assert got["current"] == ["Preferences"] and got["styled"] == "1px" and got["theme"]  # the shared tab styles apply
+
+
+def test_demo_note_ties_the_profiles_to_the_run_types(prefs):
+    demo_js = (Path(__file__).resolve().parents[3] / "demo" / "demo.js").read_text()
+    runs = {
+        "order": ["all", "be"],
+        "runs": {
+            "all": {"label": "All boards", "blurb": "Together.", "days": {}},
+            "be": {"label": "Backend & platform", "blurb": "Backend boards.", "days": {}},
+        },
+    }
+    got = prefs(
+        f"""
+        (0, eval)({json.dumps(demo_js)});
+        await T.wait('#demo-profilenote tbody tr');
+        const rows = T.$$('#demo-profilenote tbody tr').map(r => [...r.children].map(c => c.textContent.trim()));
+        const buttons = T.$$('#demo-profilenote button').length;
+        T.click(T.$('#demo-profilenote button'));
+        await T.sleep(50);
+        return {{rows, buttons, profile: T.$('#profile').value, tour: !!T.$('#demo-tour-go')}};
+        """,
+        extra={"data/runs.js": "window.DEMO_RUNS = " + json.dumps(runs) + ";\n"},
+    )
+    assert got["rows"][0][:2] == ["All boards", "not a profile"] and got["rows"][1][:2] == ["Backend & platform", "be"]
+    assert got["buttons"] == 1 and got["tour"]  # "All boards" has no profile to open
+
+
+def test_demo_preferences_tour_opens_each_section(prefs):
+    demo_js = (Path(__file__).resolve().parents[3] / "demo" / "demo.js").read_text()
+    got = prefs(
+        f"""
+        (0, eval)({json.dumps(demo_js)});
+        T.click(T.$('#demo-tour-go'));
+        const card = await T.wait('#demo-tour-card');
+        const seen = [], shown = {{}};
+        for (let i = 0; i < 30; i++) {{
+          const title = card.querySelector('h2').textContent;
+          seen.push(title);
+          for (const s of ['skills', 'scoring', 'advanced']) {{
+            const sec = T.$('#sec-' + s);
+            if (sec && !sec.classList.contains('hidden')) shown[title] = s;
+          }}
+          const b = [...card.querySelectorAll('button')].find(x => /^(Next|Done)$/.test(x.textContent));
+          if (b.textContent === 'Done') break;
+          b.click();
+        }}
+        return {{seen, shown}};
+        """,
+    )
+    for title in (
+        "Pages",
+        "Profile",
+        "Where changes go",
+        "Search settings",
+        "Colours",
+        "Skills",
+        "Scoring",
+        "Advanced",
+        "Saving",
+    ):
+        assert title in got["seen"], title
+    assert (
+        got["shown"]["Skills"] == "skills"
+        and got["shown"]["Scoring"] == "scoring"
+        and got["shown"]["Advanced"] == "advanced"
+    )
+
+
+SET_Q = """
+const search = text => { const q = T.$('#termsq'); q.value = text; q.dispatchEvent(new Event('input', {bubbles: true})); };
+const names = () => T.$$('#termslist button.term').map(b => b.dataset.term);
+"""
+
+
+def test_browse_terms_search_letters_and_adding(prefs):
+    got = prefs(
+        SET_Q
+        + """
+        T.click('[data-nav=skills]');
+        T.click(await T.wait('[data-browse="skills.my_skills"]'));
+        await T.wait('#termsdlg[open]');
+        const out = {title: T.text('#termstitle'), total: names().length};
+        out.rail = T.$$('#termsrail button').map(b => b.textContent + (b.disabled ? '-' : ''));
+        out.haveReact = T.$('#termslist button.term[data-term="React"]').disabled;      // already in the list
+        out.count0 = T.text('#termscount'); out.add0 = T.$('#termsadd').disabled;
+        search('kube');
+        out.kube = names();
+        T.click(T.$('#termslist button.term[data-term="Kubernetes"]'));
+        out.pressed = T.$('#termslist button.term[data-term="Kubernetes"]').getAttribute('aria-pressed');
+        out.count1 = T.text('#termscount'); out.addLabel = T.$('#termsadd').textContent;
+        search('Zorblax');
+        out.custom = T.text('#termslist button.custom');
+        T.click(T.$('#termslist button.custom'));
+        out.count2 = T.text('#termscount');
+        search('');
+        T.click(T.$('#termsrail button[data-letter=K]'));
+        await T.sleep(80);
+        out.scrolled = T.$('#termslist').scrollTop > 0;
+        out.current = T.$$('#termsrail button[aria-current=true]').map(b => b.textContent);
+        T.click(T.$('[data-src=selected]'));
+        out.selected = names();
+        T.click('#termsadd');
+        await T.sleep(50);
+        out.closed = !T.$('#termsdlg').open;
+        out.chips = T.$$('[data-list="skills.my_skills"] .chip.new').map(c => c.dataset.item);
+        return out;
+        """
+    )
+    assert got["title"].startswith("Add to ") and got["total"] > 600  # an extensive catalog, not a handful
+    assert (
+        got["rail"][0] == "A" and got["rail"][-1].startswith("#") and len(got["rail"]) == 27 and "K" in got["rail"]
+    )  # # is greyed: no term starts with a digit
+    assert got["haveReact"] is True and got["count0"].endswith("pick any, then add") and got["add0"] is True
+    assert "Kubernetes" in got["kube"] and all("kube" in n.lower() for n in got["kube"])  # search narrows the list
+    assert got["pressed"] == "true" and got["count1"] == "1 selected" and got["addLabel"] == "Add 1"
+    assert (
+        got["custom"] == "Add “Zorblax” as a new term" and got["count2"] == "2 selected"
+    )  # type a term that isn't listed
+    assert got["scrolled"] is True and got["current"] == ["K"]  # the letter rail jumps, and follows the scroll
+    assert sorted(got["selected"]) == ["Kubernetes", "Zorblax"] and got["closed"] is True
+    assert sorted(got["chips"]) == ["Kubernetes", "Zorblax"]  # added to the list as pending changes
+
+
+def test_browse_terms_offers_what_other_profiles_use(prefs):
+    got = prefs(
+        SET_Q
+        + """
+        T.click('[data-nav=skills]');
+        T.click(await T.wait('[data-browse="skills.common_skills"]'));
+        await T.wait('#termsdlg[open]');
+        const sources = T.$$('#termssrc button').map(b => b.dataset.src);
+        T.click(T.$('[data-src=others]'));
+        return {sources, others: names().sort(), tags: T.$$('#termslist button.term .tp').map(s => s.textContent).filter((v, i, a) => a.indexOf(v) === i)};
+        """
+    )
+    assert "others" in got["sources"] and "selected" in got["sources"]
+    assert got["others"] == [
+        "APIs",
+        "CI/CD",
+        "Docker",
+        "Git",
+        "REST",
+        "SQL",
+    ]  # what the frontend profile counts as common
+    assert got["tags"] == ["in frontend"]
+
+
+def test_browse_terms_for_unwanted_stacks_and_title_words(prefs):
+    got = prefs(
+        SET_Q
+        + """
+        T.click('[data-nav=unwanted]');
+        T.click(await T.wait('[data-browse="stack.dealbreakers"]'));
+        await T.wait('#termsdlg[open]');
+        search('zig');
+        T.click(T.$('#termslist button.term[data-term="Zig"]'));
+        T.click('#termsadd');
+        await T.sleep(50);
+        const out = {row: !!T.$('[data-table="stack.dealbreakers"] tr[data-key="Zig"]'),
+                     pattern: (T.$('[data-table="stack.dealbreakers"] tr[data-key="Zig"] input.rx') || {}).value};
+        T.click('[data-nav=focus]');
+        T.click(await T.wait('[data-browse="title_bonus.patterns"]'));
+        await T.wait('#termsdlg[open]');
+        out.kind = names().includes('Staff') && names().includes('Platform') && !names().includes('Kubernetes');
+        const before = T.$$('[data-pairs="title_bonus.patterns"] input.rx').length;
+        search('platform');
+        T.click(T.$('#termslist button.term[data-term="Platform"]'));
+        T.click('#termsadd');
+        await T.sleep(50);
+        const rows = T.$$('[data-pairs="title_bonus.patterns"] input.rx').map(i => i.value);
+        out.added = rows.length - before; out.words = rows.filter(v => v.includes('Platform'));
+        return out;
+        """
+    )
+    assert (
+        got["row"] is True and got["pattern"] == r"(?i)(?<![\w.#+])Zig(?![\w#+])"
+    )  # a whole-word pattern, as typing it would make
+    assert got["kind"] is True  # title fields get title words, not technologies
+    assert got["added"] == 1 and got["words"] == [r"(?i)(?<![\w.#+])Platform(?![\w#+])"]
+
+
+def test_the_terms_catalog_is_sorted_out_and_has_no_duplicates(prefs):
+    got = prefs(
+        """
+        const out = {};
+        for (const kind of ['tech', 'titles']) {
+          const names = RTK_TERMS[kind].map(([n]) => n.toLowerCase());
+          out[kind] = {n: names.length, dupes: names.length - new Set(names).size, blank: RTK_TERMS[kind].filter(([n, c]) => !n.trim() || !c).length};
+        }
+        return out;
+        """
+    )
+    assert got["tech"]["n"] > 800 and got["titles"]["n"] > 100
+    assert got["tech"]["dupes"] == got["titles"]["dupes"] == 0 and got["tech"]["blank"] == got["titles"]["blank"] == 0
+
+
+# every write-in list where a catalog of terms makes sense, with one term its dialog must offer
+BROWSE_FIELDS = {
+    "skills.my_skills": "Kubernetes",
+    "skills.common_skills": "Docker",
+    "skills.known_tools": "Kubernetes",
+    "stack.dealbreakers": "Zig",
+    "stack.less_preferred": "Zig",
+    "stack.flags": "Snowflake",
+    "title.exclude_words": "Intern",
+    "title.area_words": "Platform",
+    "title.role_words": "Engineer",
+    "title_bonus.patterns": "Staff",
+    "wording.banned": "significantly",
+    "wording.shared_credit": "co-designed",
+    "applied.stale_pending_statuses": "Ghosted",
+    "stack.reject_on_title": "Go",
+}
+
+
+def test_every_suitable_write_in_list_can_browse_terms(prefs):
+    got = prefs(
+        """
+        const sections = {};
+        for (const x of T.$$('[data-browse]')) sections[x.dataset.browse] = x.closest('section.sec').dataset.sec;
+        const opened = {};
+        for (const [key, sec] of Object.entries(sections)) {
+          T.click(T.$('[data-nav=' + sec + ']')); await T.sleep(20);
+          T.click(T.$('[data-browse="' + key + '"]'));
+          await T.wait('#termsdlg[open]');
+          opened[key] = {title: T.text('#termstitle'), names: T.$$('#termslist button.term').map(b => b.dataset.term), placeholder: T.$('#termsq').placeholder};
+          T.$('#termsdlg').close();
+        }
+        return {sections, opened};
+        """
+    )
+    assert set(got["sections"]) == set(BROWSE_FIELDS)  # exactly the lists where a catalog makes sense
+    for key, term in BROWSE_FIELDS.items():
+        assert term in got["opened"][key]["names"], (key, term)
+    assert (
+        got["opened"]["wording.banned"]["names"] != got["opened"]["skills.my_skills"]["names"]
+    )  # each list gets its own catalog
+    assert "Ghosted" in got["opened"]["applied.stale_pending_statuses"]["names"]
+    assert (
+        "Kubernetes" not in got["opened"]["title.area_words"]["names"]
+        and "Kubernetes" not in got["opened"]["wording.banned"]["names"]
+    )
+    # a title rejection can only name a dealbreaker: its list is the profile's own, not a catalog
+    strict = got["opened"]["stack.reject_on_title"]
+    assert strict["title"].startswith("Choose from your ") and strict["placeholder"] == "Search your dealbreakers"
+    assert "Kubernetes" not in strict["names"] and len(strict["names"]) < 40
+
+
+def test_choosing_a_dealbreaker_name_cannot_add_a_typed_term(prefs):
+    got = prefs(
+        """
+        T.click('[data-nav=unwanted]');
+        T.$('#add-stack-dealbreakers').value = 'Zig';             // a new dealbreaker, which a title rejection may now name
+        T.click('[data-add="stack.dealbreakers"]');
+        await T.wait('[data-table="stack.dealbreakers"] tr[data-key="Zig"]');
+        T.click('[data-nav=advanced]');
+        T.click(await T.wait('[data-browse="stack.reject_on_title"]'));
+        await T.wait('#termsdlg[open]');
+        const search = text => { const q = T.$('#termsq'); q.value = text; q.dispatchEvent(new Event('input', {bubbles: true})); };
+        search('Zorblax');
+        const custom = !!T.$('#termslist button.custom'), empty = T.text('#termslist');
+        search('zig');
+        const offered = T.$$('#termslist button.term').map(b => b.dataset.term);
+        T.click(T.$('#termslist button.term:not(:disabled)'));
+        T.click('#termsadd');
+        await T.sleep(50);
+        return {custom, empty, offered, chips: T.$$('[data-list="stack.reject_on_title"] .chip.new').map(c => c.dataset.item)};
+        """
+    )
+    assert (
+        got["custom"] is False and "No matching terms" in got["empty"]
+    )  # nothing outside the dealbreakers can be typed in
+    assert got["offered"] == ["Zig"] and got["chips"] == ["Zig"]

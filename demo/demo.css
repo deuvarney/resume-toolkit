@@ -1,0 +1,233 @@
+/* The demo layer's look (added by scripts/build_demo.py). It uses the pages' own tokens from shared.css
+   (--card, --line, --accent, ...), so it follows the light/dark theme like everything else. */
+
+/* ---- banner */
+#demo-banner {
+  margin: 0 0 var(--s4);
+  background: var(--accent-soft);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line-strong);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+#demo-banner .demo-inner,
+#demo-banner .demo-detail {
+  max-width: var(--demo-w, 1180px);
+  margin: 0 auto;
+  padding: var(--s2) var(--s4);
+  box-sizing: border-box;
+}
+#demo-banner .demo-inner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
+#demo-banner .demo-badge {
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+#demo-banner .demo-text { flex: 1 1 18rem; min-width: 0; font-size: 14px; }
+.demo-tour {
+  height: var(--ctl-h-sm);
+  padding: 0 14px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.demo-tour:hover { filter: brightness(1.08); }
+.demo-tour:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#demo-banner .demo-more {
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+#demo-banner button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#demo-banner .demo-detail { padding-top: 0; }
+#demo-banner .demo-detail[hidden] { display: none; }
+#demo-banner .demo-detail ul { margin: 0; padding-left: 1.1rem; }
+#demo-banner .demo-detail li { margin-bottom: 2px; }
+#demo-pill {
+  position: fixed;
+  left: var(--s3);
+  bottom: var(--s3);
+  z-index: 50;
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.7;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  pointer-events: none;
+  box-shadow: var(--shadow-sm);
+}
+
+/* ---- run picker (results page) */
+#demo-runbar {
+  margin: 0 0 var(--s4);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--fs-small);
+}
+#demo-runbar .demo-run-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+#demo-runbar .demo-run-label { font-size: 14px; font-weight: 600; }
+#demo-runbar .demo-seg {
+  display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px;
+  border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--raise);
+}
+#demo-runbar .demo-seg label { cursor: pointer; }
+#demo-runbar .demo-seg input { position: absolute; opacity: 0; pointer-events: none; }
+#demo-runbar .demo-seg span {
+  display: inline-block; padding: 4px 12px; border-radius: var(--r-sm);
+  color: var(--muted); font-size: 14px; font-weight: 500;
+}
+#demo-runbar .demo-seg label:hover span { background: var(--card); color: var(--ink); }
+#demo-runbar .demo-seg input:checked + span { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+#demo-runbar .demo-seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+#demo-runbar .demo-seg input:disabled + span { opacity: 0.55; cursor: not-allowed; }
+#demo-runbar #demo-run-go { margin-left: auto; }
+#demo-runbar p { margin: var(--s2) 0 0; color: var(--muted); }
+#demo-runbar .demo-run-status { color: var(--ink); min-height: 1.4em; }
+#demo-runbar .demo-run-link { color: var(--accent); text-underline-offset: 3px; }
+#demo-runbar code, #demo-profilenote code {
+  padding: 0 5px; border-radius: 4px; background: var(--o-default-bg); color: var(--ink);
+  font-family: var(--mono); font-size: 12.5px; white-space: nowrap;
+}
+
+/* ---- preferences page: profiles and run types */
+#demo-profilenote {
+  margin: 0 0 var(--s5);
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--fs-small);
+}
+#demo-profilenote h2 { margin: 0 0 var(--s2); font-size: var(--fs-h3); }
+#demo-profilenote p { margin: 0 0 var(--s3); color: var(--muted); }
+#demo-profilenote table { width: 100%; border-collapse: collapse; }
+#demo-profilenote th, #demo-profilenote td { padding: var(--s2); text-align: left; vertical-align: top; border-top: 1px solid var(--line); font-weight: 400; }
+#demo-profilenote thead th { border-top: 0; font-size: var(--fs-xs); color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+#demo-profilenote tbody th { font-weight: 600; white-space: nowrap; }
+
+/* ---- guided tour */
+#demo-tour-spot {
+  position: fixed; z-index: 80; border-radius: var(--r); pointer-events: none;
+  box-shadow: 0 0 0 3px var(--accent), 0 0 0 100vmax rgba(10, 15, 25, 0.6);
+  transition: left 0.18s, top 0.18s, width 0.18s, height 0.18s;
+}
+#demo-tour-card {
+  position: fixed; z-index: 90; width: min(23rem, calc(100vw - 16px)); box-sizing: border-box; padding: var(--s4);
+  border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--card); color: var(--ink);
+  box-shadow: var(--shadow); font-size: 14px; line-height: 1.5;
+}
+#demo-tour-card h2 { margin: 2px 0 var(--s1); font-size: var(--fs-h3); }
+#demo-tour-card p { margin: 0 0 var(--s3); color: var(--muted); }
+#demo-tour-card .demo-tour-count { font-size: var(--fs-xs); color: var(--faint); text-transform: uppercase; letter-spacing: 0.05em; }
+#demo-tour-card .demo-tour-btns { display: flex; justify-content: flex-end; gap: var(--s2); }
+#demo-tour-card .demo-tour-x {
+  position: absolute; top: var(--s2); right: var(--s2); width: var(--ctl-h-sm); height: var(--ctl-h-sm);
+  border: 1px solid transparent; border-radius: var(--r-sm); background: none; color: var(--muted); font-size: 14px; cursor: pointer;
+}
+#demo-tour-card .demo-tour-x:hover { background: var(--raise); border-color: var(--line-strong); color: var(--ink); }
+#demo-tour-card button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- Prepare dialog (the page's dialog pieces: .dlg-head, .dlg-body, .dlg-foot) */
+#demo-prep { max-width: 1040px; width: calc(100% - 32px); }
+#demo-prep .dlg-body { padding-top: var(--s3); }
+#demo-prep .dlg-head .demo-tour { margin-right: var(--s2); }
+#demo-prep progress { width: 100%; height: 8px; accent-color: var(--accent); }
+#demo-prep h3 { margin: var(--s4) 0 var(--s1); font-size: var(--fs-h3); }
+#demo-prep ul { margin: 0; padding-left: 1.2rem; }
+#demo-prep li { margin-bottom: 2px; }
+#demo-prep .dp-sample, #demo-prep .dp-intro {
+  margin: 0 0 var(--s3); padding: var(--s2) var(--s3); border-left: 3px solid var(--accent);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0; background: var(--accent-soft); color: var(--ink); font-size: var(--fs-small);
+}
+#demo-prep .dp-tabs { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 var(--s4); border-bottom: 1px solid var(--line); }
+#demo-prep .dp-tabs button {
+  height: 36px; padding: 0 var(--s4); border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px;
+  background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+}
+#demo-prep .dp-tabs button:hover { color: var(--ink); }
+#demo-prep .dp-tabs button[aria-selected=true] { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
+#demo-prep .dp-tabs button:focus-visible, #demo-prep .dp-panel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#demo-prep .dp-cols { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(15rem, 1fr); gap: var(--s5); align-items: start; }
+@media (max-width: 760px) { #demo-prep .dp-cols { grid-template-columns: 1fr; } }
+#demo-prep .dp-side { font-size: var(--fs-small); }
+#demo-prep .dp-side h3:first-of-type { margin-top: var(--s4); }
+#demo-prep .dp-actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s2); }
+#demo-prep .dp-small { margin: 0 0 var(--s2); color: var(--muted); font-size: var(--fs-xs); }
+#demo-prep .dp-gap {
+  margin: var(--s3) 0 0; padding: var(--s2) var(--s3); border-left: 3px solid var(--warn);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0; background: var(--warn-soft);
+}
+#demo-prep .dp-gap.none { border-left-color: var(--good); background: var(--good-soft); }
+#demo-prep .dp-checks { list-style: none; padding: 0; }
+#demo-prep .dp-checks li { position: relative; padding-left: 1.5rem; margin-bottom: var(--s1); }
+#demo-prep .dp-checks li::before { position: absolute; left: 0; font-weight: 700; }
+#demo-prep .dp-checks .ok::before { content: "✓"; color: var(--good); }
+#demo-prep .dp-checks .bad::before { content: "!"; color: var(--bad); }
+/* the document preview: always a white page, whatever the theme */
+#demo-prep .dp-paper {
+  box-sizing: border-box; background: #fff; color: #1a1a1a; border: 1px solid var(--line-strong); border-radius: 4px;
+  padding: 1.1rem 1.3rem; font: 12.5px/1.45 "Avenir Next", system-ui, sans-serif; box-shadow: var(--shadow);
+}
+#demo-prep .dp-paper p { margin: 0 0 0.6rem; }
+#demo-prep .dp-head { display: flex; justify-content: space-between; border-top: 3px solid #1d4ed8; padding-top: 6px; font-size: 15px; }
+#demo-prep .dp-contact { color: #555; margin-bottom: 4px; }
+#demo-prep .dp-sect { margin: 0.7rem 0 0.2rem; color: #1d4ed8; font-variant: small-caps; font-size: 13px; letter-spacing: 0.03em; border-bottom: 1px solid #d6dcf0; }
+#demo-prep .dp-role { margin-bottom: 0.4rem; }
+#demo-prep .dp-rhead { font-weight: 600; }
+#demo-prep .dp-dates { color: #555; font-size: 11.5px; }
+#demo-prep .dp-paper ul { list-style: none; padding-left: 0.2rem; margin: 2px 0 0; }
+#demo-prep .dp-paper li { position: relative; padding-left: 1.1rem; margin-bottom: 2px; }
+#demo-prep .dp-paper li::before { content: "➢"; position: absolute; left: 0; color: #1d4ed8; }
+#demo-prep .dp-letter ul { margin: 0 0 0.6rem; }
+#demo-prep .dp-letter li::before { content: "●"; font-size: 8px; top: 4px; }
+#demo-prep .dp-up { color: #1d4ed8; font-weight: 700; }
+#demo-prep mark { background: #fff1a8; color: inherit; padding: 0 2px; border-radius: 2px; }
+/* questions and fit */
+#demo-prep .dp-q { padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
+#demo-prep .dp-q p { margin: 2px 0 var(--s1); color: var(--muted); }
+#demo-prep .dp-tag { display: inline-block; padding: 0 9px; border-radius: 999px; border: 1px solid var(--line-strong); font-size: var(--fs-xs); color: var(--muted); }
+#demo-prep .dp-tag.ok { border-color: var(--good); color: var(--good); background: var(--good-soft); }
+#demo-prep .dp-tag.ask { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); }
+#demo-prep .dp-tag.draft { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+#demo-prep .dp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--s1) 0; }
+#demo-prep .dp-chip { padding: 1px 10px; border-radius: 999px; border: 1px solid var(--line-strong); font-size: var(--fs-small); }
+#demo-prep .dp-chip.have { border-color: var(--good); background: var(--good-soft); }
+#demo-prep .dp-chip.lack { border-color: var(--warn); background: var(--warn-soft); }
+
+/* the run types belong to the Jobs view */
+body.apps-view #demo-runbar, body.files-view #demo-runbar { display: none; }
+
+/* phones: the profiles table becomes one card per row instead of running off the screen */
+@media (max-width: 700px) {
+  #demo-profilenote table, #demo-profilenote tbody, #demo-profilenote tr, #demo-profilenote th, #demo-profilenote td { display: block; }
+  #demo-profilenote thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  #demo-profilenote tr { padding: var(--s2) 0; border-top: 1px solid var(--line); }
+  #demo-profilenote th, #demo-profilenote td { border-top: 0; padding: 2px 0; }
+  #demo-profilenote td:empty { display: none; }
+}

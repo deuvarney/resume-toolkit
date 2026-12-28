@@ -20,14 +20,6 @@
 .sub{color:var(--muted);margin:0;font-size:var(--fs-small)}
 
 /* ---- top: page tabs, the title, live banner */
-.topbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4);margin:0 0 var(--s3)}
-nav.tabs{display:inline-flex;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:3px;box-shadow:var(--shadow-sm);
-  max-width:100%;overflow-x:auto;scrollbar-width:none}
-.tab{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 14px;border-radius:6px;border:0;background:transparent;color:var(--muted);
-  font-size:14px;font-weight:500;text-decoration:none;cursor:pointer;white-space:nowrap}
-.tab:hover{color:var(--ink);background:var(--raise)}
-.tab[aria-current=page]{background:var(--accent-soft);color:var(--accent);font-weight:600}
-.tab .n{font-size:var(--fs-xs);color:inherit;font-variant-numeric:tabular-nums}
 .titlebar{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s1) var(--s3);margin:0 0 var(--s2);min-width:0}
 .titlebar h1{margin:0;font-size:22px;line-height:1.25;letter-spacing:-.01em;min-width:0;overflow-wrap:anywhere}
 .titlebar .sub{overflow-wrap:anywhere}
@@ -61,7 +53,11 @@ details.rundetails ul{margin:4px 0 6px;padding-left:18px}
 .active-row:empty{display:none}
 .fchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:1px 4px 1px 10px;font-size:12.5px;cursor:pointer}
 .fchip span{font-size:14px;line-height:1;padding:0 4px}
-.showing{color:var(--muted);margin-left:auto}
+.meta-right{display:flex;flex-wrap:wrap;align-items:center;gap:2px var(--s3);margin-left:auto;color:var(--muted);min-width:0}
+.showing{color:var(--muted);font-variant-numeric:tabular-nums}
+details.rundetails{position:relative}
+details.rundetails > div{position:absolute;right:0;top:calc(100% + 6px);z-index:7;width:max-content;max-width:min(520px,86vw);
+  background:var(--card);border:1px solid var(--line-strong);border-radius:var(--r);box-shadow:var(--shadow-sm);padding:var(--s2) var(--s3);color:var(--ink)}
 
 /* ---- the date calendar (replaces the Day menu; the hidden #day select keeps the keys) */
 .calpop{position:absolute;z-index:25;margin-top:6px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);
@@ -429,7 +425,7 @@ details.fuedit .fupop{position:absolute;z-index:8;top:calc(100% + 4px);left:0;ba
   .c-side{flex-direction:row;align-items:center;width:100%;justify-content:flex-start;order:-1}
   .card.follower{margin-left:10px}
   .actions .marks{margin-left:0;width:100%;border-left:0;padding-left:0}
-  .active-row .showing{margin-left:0;width:100%}
+  .meta-right{margin-left:0;width:100%}
   .tb-row input[type=search]{flex-basis:100%}
   .apps-table thead{display:none}
   .apps-table,.apps-table tbody,.apps-table tr,.apps-table td{display:block;width:100%}
@@ -484,7 +480,10 @@ details.fuedit .fupop{position:absolute;z-index:8;top:calc(100% + 4px);left:0;ba
     </div>
     <div class="meta-row">
       <div class="counts" id="tiles" role="group" aria-label="Quick filters"></div>
-      <details class="rundetails" id="rundetails"><summary id="runsummary">Run details</summary><div id="runbody"></div></details>
+      <div class="meta-right">
+        <span class="showing" id="showing" role="status"></span>
+        <details class="rundetails" id="rundetails"><summary id="runsummary">Run details</summary><div id="runbody"></div></details>
+      </div>
     </div>
     <div class="active-row" id="active"></div>
   </div>
@@ -1061,6 +1060,8 @@ function prepareText(j) {
     tailorRequest(j)].join("\n");
 }
 async function prepareApplication(j) {
+  // The public demo page (demo/demo.js) swaps in a simulated version; see docs/demo-mode.md.
+  if (window.JOBWATCH_DEMO && window.JOBWATCH_DEMO.prepare) return window.JOBWATCH_DEMO.prepare(j);
   toast(await copyText(prepareText(j))
     ? "Copied: the fetch command, the saved posting and a tailoring request. Nothing was fetched."
     : "Couldn't reach the clipboard");
@@ -1069,11 +1070,15 @@ function openCompanySite(j) {
   const u = companySite(j);
   if (u) window.open(u, "_blank", "noopener"); else toast("No company-site link for this job");
 }
-// The card's labeled tools: Prepare (copies the fetch command; fetches nothing) and Note.
+// The card's labeled tools: Description, Prepare (copies the fetch command; fetches nothing) and Note.
 function cardTools(j) {
   return [
+    j.description ? h("button", {class: "btn sm descbtn desc-toggle", type: "button", "aria-expanded": String(OPEN_DESC.has(j.id)),
+      tip: "Show or hide the description (d)",
+      onclick: e => toggleDesc(j, e.currentTarget.closest(".card"))}, h("span", {class: "ic"}, icon("text", 14)), "Description") : null,
     h("button", {class: "btn sm prepbtn", type: "button",
-      tip: "Prepare application (p)\nCopies the ats fetch command, the saved posting path and a tailoring request.\nNothing is fetched.",
+      tip: () => window.JOBWATCH_DEMO && window.JOBWATCH_DEMO.tip ? window.JOBWATCH_DEMO.tip :
+        "Prepare application (p)\nCopies the ats fetch command, the saved posting path and a tailoring request.\nNothing is fetched.",
       onclick: () => prepareApplication(j)}, h("span", {class: "ic"}, icon("send", 14)), "Prepare"),
     h("button", {class: "btn sm notebtn" + (noteOf(j.id) ? " on" : ""), type: "button",
       tip: "Add or edit your note (n)\nSaved in this browser (and your page data file, if connected)",
@@ -1440,7 +1445,7 @@ function card(j) {
   el.append(h("div", {class: "group hidden"}, h("button", {class: "linkbtn grouptoggle", type: "button"})));
   return el;
 }
-// The card's "More" menu: description, saved posting, company site, compare, the
+// The card's "More" menu: saved posting, company site, compare, the
 // tailoring request, research links and snooze. Every item keeps its shortcut.
 function moreMenu(j, cardEl) {
   const site = companySite(j);
@@ -1451,11 +1456,9 @@ function moreMenu(j, cardEl) {
   const item = (ic, label, attrs) => h(attrs.href ? "a" : "button", {type: attrs.href ? null : "button", ...attrs},
     h("span", {class: "ic"}, icon(ic, 15)), label);
   return h("details", {class: "menu moremenu"},
-    h("summary", {class: "btn sm", "aria-label": "More actions", tip: "More: description, saved posting, compare, research, snooze"},
+    h("summary", {class: "btn sm", "aria-label": "More actions", tip: "More: saved posting, compare, research, snooze"},
       h("span", {class: "ic"}, icon("more", 16)), "More"),
     h("div", {class: "pop"},
-      j.description ? item("text", "Description", {class: "desc-toggle", "aria-expanded": String(OPEN_DESC.has(j.id)),
-        onclick: e => { close(e); toggleDesc(j, cardEl()); }}) : null,
       j.posting ? item("file", "Saved posting", {href: j.posting, target: "_blank",
         tip: "The local copy, in case the listing goes away"}) : null,
       site ? item("site", "Company application page", {class: "sitebtn", href: site, target: "_blank", rel: "noopener",
@@ -1505,7 +1508,8 @@ function renderRunDetails(d) {
   box.classList.toggle("hidden", !!d.saved);
   if (d.saved) return;
   const by = s => d.jobs.filter(j => j.status === s).length;
-  $("runsummary").textContent = `Run details: ${by("match")} matches · ${by("less")} less preferred · ${by("rejected")} rejected on stack · ${by("non_us")} outside the US` + errorCount(d);
+  const dropped = [[by("rejected"), "rejected on stack"], [by("non_us"), "outside the US"]].filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
+  $("runsummary").textContent = ["Run details", ...dropped].join(" · ") + errorCount(d);
   const how = r => r.status === "running" ? "in progress" : r.status === "stopped" ? `stopped early after ${dur(r.seconds)}` : dur(r.seconds);
   $("runbody").replaceChildren(h("ul", {}, d.runs.map(r => h("li", {},
     `${r.at} (${win(r.days)}): ${r.pages ?? "?"} pages, ${r.listed ?? "?"} listings, ${how(r)}; ${r.new} new, ${r.seen_before} already shown on earlier days`
@@ -1741,15 +1745,18 @@ function apply() {
   const msg = shown === total ? `Showing all ${plural(total, "job")}` : `Showing ${shown} of ${plural(total, "job")}`;
   const sum = DATA.saved ? "" : (() => {
     const n = s => DATA.jobs.filter(j => j.status === s).length;
-    return ` (${n("match")} matches + ${n("less")} less preferred)`;
+    return `${n("match")} matches, ${n("less")} less preferred`;
   })();
   $("dlgshowing").textContent = msg;
   const none = total > 0 && shown === 0, box = $("allhidden");
   box.classList.toggle("hidden", !none);
   if (none) box.replaceChildren(`Your filters hide all ${plural(total, "job")} on this day. `,
     h("button", {class: "btn", type: "button", onclick: () => { $("q").value = ""; resetAll(); }}, "Clear filters"),
-    term ? h("span", {class: "t-muted"}, ` (the search box counts too: “${$("q").value.trim()}”)`) : null);
-  renderActive(msg + (shown === total ? sum : "") + (folded ? ` · ${folded} folded under their company` : ""));
+    ...(term ? [h("span", {class: "t-muted"}, ` (the search box counts too: “${$("q").value.trim()}”)`)] : []));  // never null: replaceChildren would write "null"
+  renderActive();
+  // one quiet line beside the quick filters: what is shown, then the split and any folding
+  $("showing").textContent = [shown === total ? plural(total, "job") : `${shown} of ${plural(total, "job")}`,
+    shown === total && sum ? sum : "", folded ? `${folded} folded by company` : ""].filter(Boolean).join(" · ");
   snoozeNote(snoozedN);
   renderTiles();
   saveFilters();
@@ -1782,7 +1789,7 @@ function activeFilters() {
   if (!F.group) out.push(["Not grouped", reset("group")]);
   return out;
 }
-function renderActive(msg) {
+function renderActive() {
   filterSummaries();
   const list = activeFilters();
   const badge = $("fcount");
@@ -1791,8 +1798,7 @@ function renderActive(msg) {
   $("active").replaceChildren(
     ...list.map(([label, clear]) => h("button", {class: "fchip", type: "button", "aria-label": `Remove filter: ${label}`,
       onclick: () => { clear(); syncDialog(); apply(); }}, label, h("span", {"aria-hidden": "true"}, "×"))),
-    ...(list.length > 1 ? [h("button", {class: "linkbtn", type: "button", onclick: resetAll}, "Clear all")] : []),
-    h("span", {class: "showing"}, msg));
+    ...(list.length > 1 ? [h("button", {class: "linkbtn", type: "button", onclick: resetAll}, "Clear all")] : []));
 }
 function resetAll() { F = {...DEFAULTS, levelsoff: []}; syncDialog(); apply(); }
 
@@ -3748,7 +3754,7 @@ function renderViews() {
       h("span", {class: "vdesc"}, describeQs(v.qs)),
       h("label", {class: "vdesc"}, h("input", {type: "radio", name: "defview", checked: !!v.default, "data-act": "default",
         onchange: () => setDefaultView(i)}), " Open the page with this view")))) : h("p", {class: "hint"}, "No saved views yet."),
-    VIEWS.length ? h("p", {class: "hint"}, none) : null);
+    ...(VIEWS.length ? [h("p", {class: "hint"}, none)] : []));  // never null: replaceChildren would write "null"
 }
 $("openviews").addEventListener("click", () => { renderViews(); $("viewsdlg").showModal(); $("viewname").focus(); });
 $("saveview").addEventListener("click", saveCurrentView);

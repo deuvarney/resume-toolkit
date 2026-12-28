@@ -238,3 +238,30 @@ def test_live_alerts_off_by_default_and_never_on_reload(run_page, job):
         + 'Object.defineProperty(window, "Notification", {value: undefined, configurable: true});',
     )
     assert reload == {"alerted": [], "title": f"Job matches · {DAY} · by posting date", "checked": True}
+
+
+def test_views_dialog_never_shows_the_word_null(run_page, job):
+    """replaceChildren() turns a null argument into the text "null": the dialog is empty-state safe."""
+    got = run_page(
+        {DAY: [job(id="a")]},
+        """
+        T.click('#openviews');
+        const empty = T.text('#viewlist');
+        T.$('#viewname').value = 'Mine';
+        T.click('#saveview');
+        await T.sleep(50);
+        return {empty, saved: T.text('#viewlist')};
+        """,
+        hash=DAY,
+    )
+    assert got["empty"] == "No saved views yet."
+    assert "null" not in got["saved"] and "Open the page with" in got["saved"]
+
+
+def test_all_filtered_message_never_shows_the_word_null(run_page, job):
+    got = run_page(
+        {DAY: [job(id="a", score=40)]},
+        "return T.text('#allhidden');",
+        hash=f"{DAY}&score=90",
+    )
+    assert got.startswith("Your filters hide all 1 job on this day.") and "null" not in got

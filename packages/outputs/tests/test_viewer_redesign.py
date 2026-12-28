@@ -372,8 +372,8 @@ def test_card_has_labeled_actions_and_a_more_menu(run_page, job):
         """,
         hash=f"{D3}&by=found",
     )
-    assert got["labeled"] == ["Open", "Prepare", "Note", "More"]
-    assert got["items"][:3] == ["Description", "Saved posting", "Compare"]
+    assert got["labeled"] == ["Open", "Description", "Prepare", "Note", "More"]  # Description is its own button (#demo)
+    assert "Description" not in got["items"] and got["items"][:2] == ["Saved posting", "Compare"]
     assert (
         "Copy tailoring request" in got["items"] and got["items"][-1] == "Snooze company… (Acme Corp)"
     )  # the company is screen-reader text
@@ -453,3 +453,21 @@ def test_nothing_is_wider_than_a_narrow_screen(run_page, job):
     )
     for k in ("page", "cal", "apps"):
         assert got[k]["doc"] <= got[k]["win"], (k, got[k])
+
+
+def test_description_button_toggles_the_description(run_page, job):
+    got = run_page(
+        {D3: [job(id="a", description="Acme builds tools for teams.")]},
+        """
+        const c = T.$("#main .card.job"), b = c.querySelector(".acts > .desc-toggle");
+        const before = {open: b.getAttribute("aria-expanded"), body: !!c.querySelector(".desc-body:not(.hidden)")};
+        T.click(b);
+        const shown = {open: b.getAttribute("aria-expanded"), body: c.querySelector(".desc-body:not(.hidden)")?.textContent || ""};
+        T.click(b);
+        return {before, shown, after: {open: b.getAttribute("aria-expanded"), body: !!c.querySelector(".desc-body:not(.hidden)")}};
+        """,
+        hash=D3,
+    )
+    assert got["before"] == {"open": "false", "body": False}
+    assert got["shown"]["open"] == "true" and "Acme builds tools" in got["shown"]["body"]
+    assert got["after"] == {"open": "false", "body": False}
