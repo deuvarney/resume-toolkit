@@ -576,7 +576,7 @@ details.fuedit .fupop{position:absolute;z-index:8;top:calc(100% + 4px);left:0;ba
     <div class="dlg-head"><h2 id="logtitle">To save</h2><button class="x" value="done" aria-label="Close">✕</button></div>
     <div class="dlg-body" id="logbody"></div>
     <div class="dlg-foot">
-      <button type="button" class="btn" id="logcopyreq">Copy one request for Claude Code</button>
+      <button type="button" class="btn" id="logcopyreq">Copy one request for your agent</button>
       <span class="spacer"></span>
       <button type="button" class="btn primary hidden" id="logwrite">Write to files</button>
       <button type="button" class="btn primary" id="logdone">Mark all as saved</button>
@@ -590,7 +590,7 @@ details.fuedit .fupop{position:absolute;z-index:8;top:calc(100% + 4px);left:0;ba
     <div class="dlg-head"><h2 id="cotitle">Companies</h2><button class="x" value="done" aria-label="Close">✕</button></div>
     <div class="dlg-body" id="cobody"></div>
     <div class="dlg-foot">
-      <button type="button" class="btn" id="cocopy">Copy rating request for Claude Code</button>
+      <button type="button" class="btn" id="cocopy">Copy rating request for your agent</button>
       <span class="spacer"></span>
       <button class="btn primary" value="done">Done</button>
     </div>
@@ -1076,7 +1076,7 @@ function cardTools(j) {
     j.description ? h("button", {class: "btn sm descbtn desc-toggle", type: "button", "aria-expanded": String(OPEN_DESC.has(j.id)),
       tip: "Show or hide the description (d)",
       onclick: e => toggleDesc(j, e.currentTarget.closest(".card"))}, h("span", {class: "ic"}, icon("text", 14)), "Description") : null,
-    h("button", {class: "btn sm prepbtn", type: "button",
+    h("button", {class: "btn sm primary prepbtn", type: "button",
       tip: () => window.JOBWATCH_DEMO && window.JOBWATCH_DEMO.tip ? window.JOBWATCH_DEMO.tip :
         "Prepare application (p)\nCopies the ats fetch command, the saved posting path and a tailoring request.\nNothing is fetched.",
       onclick: () => prepareApplication(j)}, h("span", {class: "ic"}, icon("send", 14)), "Prepare"),
@@ -1464,8 +1464,8 @@ function moreMenu(j, cardEl) {
       site ? item("site", "Company application page", {class: "sitebtn", href: site, target: "_blank", rel: "noopener",
         tip: "Shift+O"}) : null,
       compareButton(j),
-      item("clipboard", "Copy tailoring request", {tip: "t · paste it into Claude Code",
-        onclick: async e => { close(e); toast(await copyText(tailorRequest(j)) ? "Tailoring request copied. Paste it into Claude Code." : "Couldn't reach the clipboard"); }}),
+      item("clipboard", "Copy tailoring request", {tip: "t · paste it into your agent",
+        onclick: async e => { close(e); toast(await copyText(tailorRequest(j)) ? "Tailoring request copied. Paste it into your agent." : "Couldn't reach the clipboard"); }}),
       research.length ? [h("hr"), h("div", {class: "ph"}, "Research the company"),
         research.map(([label, url]) => item("search", label, {href: url, target: "_blank", rel: "noopener"}))] : null,
       h("hr"),
@@ -1953,7 +1953,7 @@ function renderLog() {
   const saved = loggedMarks().length + PENDING.filter(p => p.saved).length;
   const body = [dlgIntro("Rows waiting for your own files.",
     "Rows for your own files, waiting to be copied (or written, once a file is connected). Paste them into each file, " +
-    "or copy one request for Claude Code that covers them all, then mark them as saved. The next page rebuild picks them up."), fileModeNote()];
+    "or copy one request for your agent that covers them all, then mark them as saved. The next page rebuild picks them up."), fileModeNote()];
   if (apps.length) body.push(section("applications", "Applications",
     dtable(["Company", "Role", "Salary", "Applied", ""], apps.map(([id, m]) => h("tr", {},
       h("td", {}, m.company),
@@ -1990,7 +1990,7 @@ function openLog() { renderLog(); $("logdlg").showModal(); }
 const dlgIntro = (short, long) => h("p", {class: "dlg-intro"}, h("span", {}, short), long ? infoBtn(long, {label: "More about this"}) : null);
 $("openlog").addEventListener("click", openLog);
 $("logcopyreq").addEventListener("click", async () => {
-  toast(await copyText(saveRequest()) ? "Request copied. Paste it into Claude Code." : "Couldn't reach the clipboard");
+  toast(await copyText(saveRequest()) ? "Request copied. Paste it into your agent." : "Couldn't reach the clipboard");
 });
 $("logdone").addEventListener("click", markAllSaved);
 $("logwrite").addEventListener("click", writeWaiting);
@@ -2995,7 +2995,7 @@ function renderCompanies() {
       h("span", {class: "t-muted"}, `${plural(list.length, "company")} · ${todo.length} unrated or stale`)),
     dlgIntro("Ratings and layoff notices for the companies in view. Nothing here is fetched.",
       "Ratings come from user/reference/company-ratings.csv and layoff notices from the files in user/reference/layoffs/. " +
-      "Open a research link, then use Add… to record what you saw (it waits in To save). Or copy a request and Claude " +
+      "Open a research link, then use Add… to record what you saw (it waits in To save). Or copy a request and your agent " +
       "looks the ratings up (a few companies at a time)."),
     h("div", {class: "tablewrap"},
     list.length ? dtable(["Company", "Roles", "Best", "Rating", "Layoffs", "Research", ""], rows)
@@ -3015,7 +3015,7 @@ $("cocopy").addEventListener("click", async () => {
   const text = `Rate these companies, following "Company ratings and layoffs" in CLAUDE.md, and append what you find ` +
     `to user/reference/company-ratings.csv with sources:\n` + first.map(c => `- ${c.name}`).join("\n") +
     (todo.length > first.length ? `\n(${todo.length - first.length} more unrated after these; run uv run company-signals --unrated)` : "");
-  toast(await copyText(text) ? `Request for ${plural(first.length, "company")} copied. Paste it into Claude Code.` : "Couldn't reach the clipboard");
+  toast(await copyText(text) ? `Request for ${plural(first.length, "company")} copied. Paste it into your agent.` : "Couldn't reach the clipboard");
 });
 for (const d of ["filters", "logdlg", "codlg"]) $(d).addEventListener("click", e => { if (e.target === $(d)) $(d).close(); });
 

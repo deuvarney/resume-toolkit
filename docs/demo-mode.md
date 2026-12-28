@@ -102,6 +102,8 @@ connected, an over-budget base resume, and pages not yet visited. Each step goes
 guide the real pages could carry; how that would work for real users (a CLI summary, run alerts, quiet by default, providers
 a plugin can add) is issue #110.
 
+Clicking a step's button counts as doing it (opening the queue does not empty it, but the step leaves the list), and an
+open panel and the banner count refresh whenever the state changes (also when you return to the page).
 A finished step moves to a collapsed **Done (N)** list, each with a "Do it again" button (it leaves that list if it turns up
 as a to-do again). The panel's footer has **Reset the list…** (asks first; forgets what is done, set aside and visited, and
 brings the tour back) and a link to Settings.
