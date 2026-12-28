@@ -324,7 +324,7 @@ def test_more_menu_keyboard_escape_and_arrows(run_page, job):
         hash=D2,
         files=INDEX_FILES,
     )
-    assert got["moved"] and got["first"] == "Description" and got["closed"] and got["back"]
+    assert got["moved"] and got["first"] == "Saved posting" and got["closed"] and got["back"]
 
 
 def test_single_key_shortcuts_can_be_turned_off(run_page, job):

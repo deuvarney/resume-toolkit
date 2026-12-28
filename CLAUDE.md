@@ -285,6 +285,15 @@ opens at the start and fills in live; Ctrl-C keeps what was checked.
   adds one (layoffs.fyi: free for editorial/research/educational use with
   attribution; WARN notices are public records, but check each aggregator's terms).
 
+### Demo site (GitHub Pages)
+
+`scripts/build_demo.py` builds a public demo of the results and preferences pages from
+`examples/` and `demo/` plus a few public company boards (`docs/demo-mode.md`). It never
+reads `user/`. **Never put anything about the user in `demo/`.** When a page feature is
+added or changed, check the demo: it must work without a server, or `demo/demo.js` shows
+a labeled simulation, and the feature table in `docs/demo-mode.md` gets a row. Do not
+publish full posting text: cards keep a short excerpt and link to the original.
+
 ### Updating the rules
 
 When the user asks to change what the watcher finds, skips or scores:

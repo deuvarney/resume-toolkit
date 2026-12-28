@@ -28,7 +28,7 @@ import pytest
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "rtk_outputs"
 TEMPLATE = SRC / "viewer.html"
-PAGE_FILES = ("shared.js", "shared.css", "preferences.html")
+PAGE_FILES = ("shared.js", "shared.css", "preferences.html", "terms.js")
 # axe-core, for the accessibility tests only (never copied into the pages a user gets)
 AXE = Path(__file__).resolve().parent / "vendor" / "axe.min.js"
 CHROME_PATHS = [

@@ -1,0 +1,352 @@
+// The demo's simulated "Prepare application" (needs demo.js first, which provides the helpers and the tour).
+// The real toolkit runs these steps on the user's machine: fetch the application form, answer from the
+// answer bank, tailor the resume from the base resume, draft a cover letter, check both. Here the steps
+// are staged, and the result is generated in the page from the card's own scoring data and the sample
+// user's base resume (data/persona.js, built from examples/user): the tailoring is real in the small
+// (bullets are reordered by how much of the posting they cover, skills lines are re-weighted, skills the
+// base resume lacks are left out), but it is a sample, and says so. The resume and the letter can be
+// downloaded (text, in the toolkit's own format) or saved as a PDF. Nothing is sent anywhere.
+// Text from job boards is only ever put in with textContent, never as HTML.
+(function () {
+  "use strict";
+  var demo = window.JOBWATCH_DEMO, el = demo && demo.el;
+  if (!el) return;
+
+  var lc = function (s) { return String(s || "").toLowerCase(); };
+  var STEPS = [
+    "Fetching the application form from the company's site…",
+    "Mapping the questions to the answer bank…",
+    "Tailoring the resume from the base resume…",
+    "Drafting the cover letter and checking both…"
+  ];
+  var BUDGET = 3650;  // characters on a one-page resume (the toolkit's length budget)
+  var dlg = null, persona = null;
+
+  function dialog() {
+    if (dlg) return dlg;
+    dlg = el("dialog", {id: "demo-prep", "aria-labelledby": "demo-prep-h"});
+    document.body.append(dlg);
+    dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
+    return dlg;
+  }
+  function ordinalDate(d) {
+    var n = d.getDate(), s = n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th";
+    return n + s + " " + d.toLocaleString("en-GB", {month: "long"}) + " " + d.getFullYear();
+  }
+  var words = function (s) { return s.trim().split(/\s+/).filter(Boolean).length; };
+  var oxford = function (a) { return a.length < 3 ? a.join(" and ") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; };
+  var slug = function (s) { return String(s || "Company").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "Company"; };
+
+  // How much of the posting a piece of text covers: the posting's skills it names.
+  function coverage(text, jobSkills) {
+    var t = lc(text);
+    return jobSkills.filter(function (s) { return t.indexOf(lc(s)) >= 0; }).length;
+  }
+
+  // ---- the documents
+  function tailor(j, p) {
+    var jobSkills = (j.skills || []).slice(), mine = (j.my_skills || []).slice(), lacking = (j.lacking_skills || []).slice();
+    var known = {};
+    p.skills.forEach(function (c) { c.items.forEach(function (i) { known[lc(i).replace(/ \(.*/, "")] = true; }); });
+    var matched = jobSkills.filter(function (s) { return known[lc(s)] || mine.map(lc).indexOf(lc(s)) >= 0; });
+    var shortTitle = String(j.title || "").length <= 23 && /engineer|developer/i.test(j.title || "");
+    var role = shortTitle ? j.title : p.role;
+    var moved = 0;
+    var roles = p.roles.map(function (r, ri) {
+      var scored = r.bullets.map(function (b, i) { return {text: b, at: i, score: coverage(b, jobSkills)}; });
+      scored.sort(function (a, b) { return b.score - a.score || a.at - b.at; });
+      scored.forEach(function (b, i) { b.moved = ri < 2 && b.at !== i && b.score > 0; if (b.moved) moved++; });
+      return {head: r.head, dates: r.dates, bullets: scored};
+    });
+    var sentences = p.summary.split(/(?<=\.) /);
+    var top = matched.slice(0, 5);
+    var summary = "Senior software engineer with 9+ years building web products end to end. " +
+      (top.length ? "Strongest match for the " + j.title + " role at " + j.company + ": " + oxford(top) + ". " : "") +
+      sentences.slice(1, 3).join(" ");
+    var isMatched = function (name) { return matched.map(lc).indexOf(lc(name).replace(/ \(.*/, "")) >= 0; };
+    var skills = p.skills.map(function (c) {
+      return {category: c.category, items: c.items.slice().sort(function (a, b) { return (isMatched(a) ? 0 : 1) - (isMatched(b) ? 0 : 1); })};
+    });
+    var t = {role: role, shortTitle: shortTitle, summary: summary, roles: roles, skills: skills, matched: matched, lacking: lacking, moved: moved};
+    t.text = resumeText(t, p);
+    t.chars = t.text.length;
+    return t;
+  }
+
+  // The toolkit's own plain-text resume format (see examples/user/base/Resume_Base.txt).
+  function resumeText(t, p) {
+    var out = [p.name + " | " + t.role, p.contact, "", "SUMMARY", t.summary, "", "EXPERIENCE"];
+    t.roles.forEach(function (r) {
+      out.push(r.head, r.dates, "");
+      r.bullets.forEach(function (b) { out.push("➢ " + b.text); });
+      out.push("");
+    });
+    out.push("SKILLS");
+    t.skills.forEach(function (c) { out.push("➢ " + c.category + ": " + c.items.join(" | ")); });
+    out.push("", "EDUCATION");
+    p.education.forEach(function (e) { out.push(e); });
+    return out.join("\n") + "\n";
+  }
+
+  function letter(j, p) {
+    var jobSkills = j.skills || [];
+    var stories = p.stories.map(function (s, i) { return {text: s, at: i, score: coverage(s, jobSkills)}; })
+      .sort(function (a, b) { return b.score - a.score || a.at - b.at; }).slice(0, 3);
+    var need = oxford((j.my_skills && j.my_skills.length ? j.my_skills : jobSkills).slice(0, 3)) || "build and run web products";
+    var paras = [
+      "I am excited to apply for the " + j.title + " role at " + j.company + ". I'm a senior software engineer with nine years of building web products end to end, from the React front end to the services and data behind it. The problems your team describes in this posting are the kind I like working on, and the kind I have spent most of my career on. I enjoy roles where one person can follow a feature from the first conversation with a customer to the on-call rotation that keeps it running.",
+      "Your team is looking for someone who can work across " + need + ". That's close to what I do at Acme Analytics, where I own customer-facing features from the front end down to the services and data behind them, and where I am measured on whether customers can rely on what ships. Over the last few years that has meant choosing dependable tools, writing the tests that let a team move quickly, and explaining trade-offs plainly:"
+    ];
+    var closing = [
+      "What excites me most about " + j.company + " is the chance to bring that experience to a team that ships, and to do it in a role where the work is clearly defined and the results are visible. I work best with a small group that talks openly about what is working and what is not. I'd bring the same care for reliability, and for the people using the product, to the " + j.title + " role.",
+      "Thank you for your time. I'd welcome the chance to talk about the role and how I could contribute."
+    ];
+    var date = ordinalDate(new Date());
+    var text = [p.name, p.contact, "", date, "", "Hiring Manager", j.company, "", paras[0], "", paras[1], ""]
+      .concat(stories.map(function (s) { return "* " + s.text; }), ["", closing[0], "", closing[1], "", "Sincerely,", p.name]).join("\n") + "\n";
+    var count = words([paras[0], paras[1], stories.map(function (s) { return s.text; }).join(" "), closing.join(" ")].join(" "));
+    return {paras: paras, stories: stories, closing: closing, date: date, text: text, count: count};
+  }
+
+  // What the downloads contain (also used by the tests).
+  function buildDocuments(j, p) {
+    return {
+      resume: tailor(j, p).text, letter: letter(j, p).text,
+      resumeName: "Resume_" + slug(j.company) + ".txt", letterName: "CoverLetter_" + slug(j.company) + ".txt"
+    };
+  }
+
+  function download(name, text) {
+    var url = URL.createObjectURL(new Blob([text], {type: "text/plain;charset=utf-8"}));
+    var a = el("a", {href: url, download: name});
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+
+  // Save as PDF: a clean copy of the page in a new window, printed (the browser's own "Save as PDF").
+  var PRINT_CSS = "body{margin:0;background:#fff}.dp-paper{box-sizing:border-box;width:7.5in;margin:0 auto;padding:.5in;color:#1a1a1a;font:11pt/1.4 'Avenir Next',system-ui,sans-serif}" +
+    ".dp-paper p{margin:0 0 .6em}.dp-head{display:flex;justify-content:space-between;border-top:3px solid #1d4ed8;padding-top:6px;font-size:15pt}.dp-contact{color:#555;margin-bottom:4px}" +
+    ".dp-sect{margin:.7em 0 .2em;color:#1d4ed8;font-variant:small-caps;font-size:12pt;border-bottom:1px solid #d6dcf0}.dp-rhead{font-weight:600}.dp-dates{color:#555;font-size:10pt}" +
+    ".dp-paper ul{list-style:none;padding:0;margin:2px 0 0}.dp-paper li{position:relative;padding-left:1.1em;margin-bottom:2px}.dp-paper li:before{content:'\\27A2';position:absolute;left:0;color:#1d4ed8}" +
+    ".dp-letter li:before{content:'\\25CF';font-size:7pt;top:3px}.dp-up{display:none}mark{background:none;color:inherit}@page{margin:0}";
+  function savePdf(paper, name, note) {
+    var w = window.open("", "_blank");
+    if (!w) { note.textContent = "Your browser blocked the new window. Allow pop-ups for this page to save a PDF."; return; }
+    var doc = w.document;
+    doc.open();
+    doc.write("<!doctype html><meta charset='utf-8'><title></title><style>" + PRINT_CSS + "</style>" + paper.outerHTML);
+    doc.close();
+    doc.title = name;
+    w.focus();
+    setTimeout(function () { w.print(); }, 250);
+  }
+
+  // ---- the tabs
+  function actions(paper, name, text, note) {
+    var txt = el("button", {type: "button", class: "btn sm"}, "Download .txt");
+    var pdf = el("button", {type: "button", class: "btn sm"}, "Save as PDF");
+    txt.addEventListener("click", function () { download(name, text); note.textContent = "Downloaded " + name + ", in the toolkit's own plain-text format."; });
+    pdf.addEventListener("click", function () { savePdf(paper(), name.replace(/\.txt$/, ""), note); });
+    return el("div", {class: "dp-actions"}, txt, pdf);
+  }
+
+  function paperNode(t, p, matchedSet) {
+    var sect = function (name) { return el("h4", {class: "dp-sect"}, name); };
+    var item = function (name) { return matchedSet[lc(name).replace(/ \(.*/, "")] ? el("mark", {}, name) : name; };
+    return el("div", {class: "dp-paper", role: "document", "aria-label": "Tailored resume preview"},
+      el("div", {class: "dp-head"}, el("strong", {}, p.name), el("span", {}, t.role)),
+      el("div", {class: "dp-contact"}, p.contact),
+      sect("Summary"), el("p", {}, t.summary),
+      sect("Experience"),
+      t.roles.map(function (r) {
+        return el("div", {class: "dp-role"}, el("div", {class: "dp-rhead"}, r.head), el("div", {class: "dp-dates"}, r.dates),
+          el("ul", {}, r.bullets.map(function (b) {
+            return el("li", {}, b.moved ? el("span", {class: "dp-up", title: "Moved up for this posting"}, "↑ ") : null, b.text);
+          })));
+      }),
+      sect("Skills"),
+      el("ul", {class: "dp-skills"}, t.skills.map(function (c) {
+        var items = [];
+        c.items.forEach(function (name, i) { if (i) items.push(" | "); items.push(item(name)); });
+        return el("li", {}, el("strong", {}, c.category + ": "), items);
+      })),
+      sect("Education"), p.education.map(function (e) { return el("p", {}, e); }));
+  }
+
+  function resumeTab(j, p) {
+    var t = tailor(j, p), set = {};
+    t.matched.forEach(function (s) { set[lc(s)] = true; });
+    var over = t.chars > BUDGET, note = el("p", {class: "dp-small", role: "status", "aria-live": "polite"}, "The toolkit renders this as a one-page PDF and a Word copy.");
+    var paper = paperNode(t, p, set);
+    var changes = [
+      "Summary rewritten around this posting" + (t.matched.length ? ": " + oxford(t.matched.slice(0, 5)) + " lead." : "."),
+      t.moved ? t.moved + " bullet" + (t.moved === 1 ? "" : "s") + " moved up (marked ↑) because they cover more of the posting's stack." : "Bullet order kept: no bullet covers more of the posting than another.",
+      "Skills lines kept at six; the items this posting names come first (highlighted).",
+      t.shortTitle ? "Header retitled to “" + t.role + "” (fits on one line)." : "Header title kept: the posting's title is longer than the 23 characters that fit on one line."
+    ];
+    var notAdded = t.lacking.length
+      ? el("p", {class: "dp-gap"}, el("strong", {}, "Not added: "), oxford(t.lacking) + ". The base resume doesn't have " + (t.lacking.length === 1 ? "it" : "them") + ", so they are left out rather than stretched.")
+      : el("p", {class: "dp-gap none"}, el("strong", {}, "Not added: "), "nothing. Every skill in the posting that you have is already on the resume.");
+    return el("div", {class: "dp-cols"},
+      paper,
+      el("aside", {class: "dp-side"},
+        actions(function () { return paper; }, "Resume_" + slug(j.company) + ".txt", t.text, note),
+        note,
+        el("h3", {}, "What changed from the base resume"), el("ul", {}, changes.map(function (c) { return el("li", {}, c); })),
+        notAdded,
+        el("h3", {}, "Checks"),
+        el("ul", {class: "dp-checks"},
+          el("li", {class: over ? "bad" : "ok"}, "One page: " + t.chars.toLocaleString() + " of " + BUDGET.toLocaleString() + " characters"),
+          el("li", {class: "ok"}, "Structure: 5 / 4 / 2 bullets, 6 skills lines"),
+          el("li", {class: "ok"}, "Wording: no filler words, no shared-credit phrases"),
+          el("li", {class: "ok"}, "Opening verbs vary within each role"))));
+  }
+
+  function coverTab(j, p) {
+    var l = letter(j, p), note = el("p", {class: "dp-small", role: "status", "aria-live": "polite"}, "Saved next to the resume in the toolkit, in the same one-page layout.");
+    var paper = el("div", {class: "dp-paper dp-letter", role: "document", "aria-label": "Cover letter preview"},
+      el("p", {}, el("strong", {}, p.name), el("br"), p.contact),
+      el("p", {}, l.date),
+      el("p", {}, "Hiring Manager", el("br"), j.company),
+      el("p", {}, l.paras[0]), el("p", {}, l.paras[1]),
+      el("ul", {}, l.stories.map(function (s) { return el("li", {}, s.text); })),
+      el("p", {}, l.closing[0]), el("p", {}, l.closing[1]),
+      el("p", {}, "Sincerely,", el("br"), p.name));
+    return el("div", {class: "dp-cols"},
+      paper,
+      el("aside", {class: "dp-side"},
+        actions(function () { return paper; }, "CoverLetter_" + slug(j.company) + ".txt", l.text, note),
+        note,
+        el("h3", {}, "How it was written"),
+        el("ul", {}, [
+          "Follows the cover letter template: introduce first, connect the team's need to your work, then three stories with results.",
+          "The stories come from your story bank: the three that cover the most of this posting's stack were picked, results unchanged.",
+          "No gaps mentioned, no claim about using " + j.company + "'s products, and no location.",
+          "A sentence about the company itself is left for you to add from something public you've read."
+        ].map(function (c) { return el("li", {}, c); })),
+        el("h3", {}, "Checks"),
+        el("ul", {class: "dp-checks"},
+          el("li", {class: l.count >= 280 && l.count <= 340 ? "ok" : "bad"}, "Length: " + l.count + " words (target 280 to 340)"),
+          el("li", {class: "ok"}, "Opens with “I am excited to apply for…”"),
+          el("li", {class: "ok"}, "3 story bullets, each with a result"))));
+  }
+
+  function questionsTab(j, p) {
+    var link = (p.contact.match(/https?:\/\/\S+/) || [""])[0];
+    var rows = [
+      ["Are you legally authorized to work in the United States?", "Yes", "Answer bank", "ok"],
+      ["Will you now or in the future require sponsorship?", "No", "Answer bank", "ok"],
+      ["LinkedIn profile", link, "Answer bank", "ok"],
+      ["Salary expectations", j.salary ? "Posted range: " + j.salary + ". Draft: around the middle of the range." : "No range is posted, so this needs your answer.", j.salary ? "Rule from your answer bank" : "Needs you", j.salary ? "ok" : "ask"],
+      ["How did you hear about this role?", j.company + "'s job board", "Answer bank", "ok"]
+    ];
+    var why = el("div", {class: "dp-q"},
+      el("strong", {}, "Why " + j.company + "?"),
+      el("p", {}, el("em", {}, "Version A: "), "The " + j.title + " role is close to work I already do, and the posting is specific about what the team needs."),
+      el("p", {}, el("em", {}, "Version B: "), "I like roles where I can own something from the front end to the data, and this one reads that way."),
+      el("span", {class: "dp-tag draft"}, "Drafted: pick one, then make it yours"));
+    return el("div", {class: "dp-qs"},
+      el("p", {class: "dp-intro"}, "Questions read from the company's application form and matched to your answer bank. You review every answer and submit the form yourself; the toolkit never submits."),
+      rows.map(function (r) {
+        return el("div", {class: "dp-q"}, el("strong", {}, r[0]), el("p", {}, r[1]), el("span", {class: "dp-tag " + r[3]}, r[2]));
+      }),
+      why,
+      el("div", {class: "dp-q"}, el("strong", {}, "Voluntary self-identification (gender, race, veteran status, disability)"),
+        el("p", {}, "Left blank on purpose."), el("span", {class: "dp-tag skip"}, "Never filled")));
+  }
+
+  function fitTab(j) {
+    var why = (j.score_why || []).slice(0, 8), mine = j.my_skills || [], lacking = j.lacking_skills || [];
+    var chips = function (a, cls) { return a.length ? el("p", {class: "dp-chips"}, a.map(function (s) { return el("span", {class: "dp-chip " + cls}, s); })) : el("p", {}, "None."); };
+    return el("div", {class: "dp-fit"},
+      el("h3", {}, "Why it was recommended" + (j.score != null ? " (score " + j.score + ")" : "")),
+      why.length ? el("ul", {}, why.map(function (t) { return el("li", {}, t); })) : el("p", {}, "No scoring notes on this card."),
+      el("h3", {}, "Your stack in this posting"), chips(mine, "have"),
+      el("h3", {}, "In the posting, not on your resume"), chips(lacking, "lack"),
+      el("h3", {}, "Check before applying"),
+      el("ul", {}, [(j.workplace ? "Workplace: " + j.workplace : ""), (j.location ? "Location: " + j.location : ""), (j.salary ? "Pay: " + j.salary : "Pay: not listed")].filter(Boolean).map(function (t) { return el("li", {}, t); })));
+  }
+
+  // ---- the dialog
+  function head(title, tourBtn) {
+    var x = el("button", {type: "button", class: "x", "aria-label": "Close"}, "✕");
+    x.addEventListener("click", function () { dlg.close(); });
+    return el("div", {class: "dlg-head"}, el("h2", {id: "demo-prep-h"}, title), tourBtn || null, x);
+  }
+  function foot() {
+    var parts = Array.prototype.slice.call(arguments);
+    var done = el("button", {type: "button", class: "btn primary"}, "Done");
+    done.addEventListener("click", function () { dlg.close(); });
+    return el("div", {class: "dlg-foot"}, parts, el("span", {class: "spacer"}), done);
+  }
+
+  function prepareSteps(select) {
+    var pick = function (i) { return function () { select(i); }; };
+    return [
+      {sel: ".dp-tabs", title: "Four documents", text: "Prepare produces four things for one job: how well it fits, the application's questions answered, a tailored resume, and a cover letter."},
+      {sel: "#dp-panel", title: "Fit", text: "Why this job was recommended, which of your skills it names, and which it names that you don't have. Check the workplace and pay before you invest time.", before: pick(0)},
+      {sel: "#dp-panel .dp-q .dp-tag", title: "Questions", text: "Every answer says where it came from: your answer bank, a draft for you to review, or you. Demographic questions are never filled, and nothing is ever submitted for you.", before: pick(1)},
+      {sel: "#dp-panel .dp-paper", title: "The resume", text: "A one-page resume tailored to this posting, from your base resume. Bullets that cover more of the posting move up (↑) and the skills it names come first (highlighted).", before: pick(2)},
+      {sel: "#dp-panel .dp-gap", title: "Never untrue", text: "Skills the posting asks for that your base resume doesn't have are left out and listed here, rather than stretched. Only facts already on your resume are ever used.", before: pick(2)},
+      {sel: "#dp-panel .dp-checks", title: "Checks", text: "The toolkit checks the length (one page), the structure, the wording and the verbs before you see it. Anything over budget is cut first.", before: pick(2)},
+      {sel: "#dp-panel .dp-letter", title: "The cover letter", text: "Written from a template: introduce, connect the team's need to your work, three stories with results from your story bank, a short close.", before: pick(3)},
+      {sel: "#dp-panel .dp-actions", title: "Download", text: "Download either document as plain text in the toolkit's own format, or save it as a PDF. In the real toolkit they are also rendered to a one-page PDF and a Word copy.", before: pick(3)}
+    ];
+  }
+
+  function showResult(d, j, p) {
+    var tabs = [["Fit", fitTab], ["Questions", questionsTab], ["Resume", resumeTab], ["Cover letter", coverTab]];
+    var list = el("div", {role: "tablist", class: "dp-tabs", "aria-label": "Prepared documents"});
+    var panel = el("div", {role: "tabpanel", class: "dp-panel", id: "dp-panel", tabindex: "0"});
+    var buttons = tabs.map(function (t, i) {
+      var b = el("button", {type: "button", role: "tab", id: "dp-tab-" + i, "aria-controls": "dp-panel", "aria-selected": "false", tabindex: "-1"}, t[0]);
+      b.addEventListener("click", function () { select(i); });
+      b.addEventListener("keydown", function (e) {
+        var n = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null;
+        if (n == null) return;
+        e.preventDefault(); select((n + tabs.length) % tabs.length); buttons[(n + tabs.length) % tabs.length].focus();
+      });
+      list.append(b);
+      return b;
+    });
+    function select(i) {
+      buttons.forEach(function (b, k) { b.setAttribute("aria-selected", String(k === i)); b.tabIndex = k === i ? 0 : -1; });
+      panel.setAttribute("aria-labelledby", "dp-tab-" + i);
+      panel.replaceChildren(tabs[i][1](j, p));
+    }
+    var tourBtn = el("button", {type: "button", class: "demo-tour", id: "dp-tour"}, "Tour this");
+    tourBtn.addEventListener("click", function () {
+      demo.startTour(prepareSteps(select), {host: d, onEnd: function () { tourBtn.focus(); }});
+    });
+    d.replaceChildren(head("Prepared: " + j.title + " at " + j.company, tourBtn),
+      el("div", {class: "dlg-body"},
+        el("p", {class: "dp-sample"}, "Sample output, simulated in the demo, for a made-up user. The real toolkit does this on your own machine from your own resume and answer bank."),
+        list, panel),
+      foot());
+    select(0);
+  }
+
+  function prepare(j) {
+    var d = dialog(), status = el("p", {role: "status", "aria-live": "polite"}, STEPS[0]);
+    d.replaceChildren(head("Prepare: " + j.title + " at " + j.company),
+      el("div", {class: "dlg-body"}, status, el("progress", {max: String(STEPS.length), value: "0", "aria-label": "Progress"})),
+      foot());
+    d.showModal();
+    var stepMs = (demo && demo.stepMs) || 650, i = 0, bar = d.querySelector("progress");
+    var loaded = persona ? Promise.resolve() : loadScript("data/persona.js").then(function () { persona = window.DEMO_PERSONA; });
+    (function next() {
+      if (!d.open) return;
+      bar.value = i;
+      if (i < STEPS.length) { status.textContent = STEPS[i++]; setTimeout(next, stepMs); return; }
+      loaded.then(function () { if (d.open) showResult(d, j, persona); })
+        .catch(function () { status.textContent = "The sample resume could not be loaded."; });
+    })();
+    return Promise.resolve();
+  }
+
+  Object.assign(demo, {
+    prepare: prepare,
+    buildDocuments: buildDocuments,
+    tip: "Prepare application (p)\nShows what the toolkit prepares for a job: the application questions, a tailored resume and a cover letter.\nSimulated in the demo."
+  });
+})();

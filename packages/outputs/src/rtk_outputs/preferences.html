@@ -179,15 +179,52 @@ mark{background:color-mix(in srgb,var(--accent) 28%,transparent);color:inherit;b
   table.changes tr{display:block;border-top:1px solid var(--line);padding:6px 0}
   table.changes td{display:block;border:0;padding:2px 0}
 }
+
+/* ---- browse terms: search, a letter rail, and a catalog of terms to pick from */
+#termsdlg{max-width:900px}
+.terms-body{display:flex;flex-direction:column;gap:var(--s3)}
+.terms-bar{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s3);align-items:center}
+.terms-bar input[type=search]{flex:1 1 240px;min-width:0}
+.terms-src{display:flex;flex-wrap:wrap;gap:6px}
+.terms-src button{height:var(--ctl-h-sm);padding:0 12px;border:1px solid var(--line-strong);border-radius:999px;background:var(--card);color:var(--muted);font:inherit;font-size:var(--fs-small);cursor:pointer}
+.terms-src button:hover{border-color:var(--accent);color:var(--ink)}
+.terms-src button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
+.terms-main{display:grid;grid-template-columns:40px minmax(0,1fr);gap:var(--s3);height:min(50vh,440px);min-height:220px}
+.terms-rail{display:flex;flex-direction:column;gap:1px;overflow-y:auto;padding-right:6px;border-right:1px solid var(--line)}
+.terms-rail button{flex:none;height:24px;border:0;border-radius:var(--r-sm);background:none;color:var(--muted);font:600 12px var(--font);cursor:pointer}
+.terms-rail button:hover:not(:disabled){background:var(--raise);color:var(--ink)}
+.terms-rail button[aria-current=true]{background:var(--accent-soft);color:var(--accent)}
+.terms-rail button:disabled{opacity:.3;cursor:default}
+.terms-list{position:relative;overflow:auto;padding-right:var(--s2)}
+.terms-list h3{position:sticky;top:0;z-index:1;margin:0;padding:5px 0;background:var(--card);border-bottom:1px solid var(--line);color:var(--muted);font-size:var(--fs-small)}
+.terms-grid{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0 12px}
+button.term{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:2px 10px;border:1px solid var(--line-strong);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:var(--fs-small);cursor:pointer}
+button.term:hover:not(:disabled){border-color:var(--accent)}
+button.term[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
+button.term[aria-pressed=true]::before{content:"✓"}
+button.term:disabled{opacity:.55;cursor:default}
+button.term .tc{color:var(--faint);font-size:11px;font-weight:400}
+button.term .tp{color:var(--o-profile);font-size:11px;font-weight:500}
+button.term.custom{border-style:dashed}
+.terms-empty{margin:var(--s4) 0;color:var(--muted)}
+@media (max-width:640px){.terms-main{grid-template-columns:28px minmax(0,1fr)}}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the settings</a>
 <div class="wrap" id="prefs">
+  <div class="topbar">
+    <nav class="tabs" aria-label="Pages">
+      <a class="tab" href="index.html">Jobs</a>
+      <a class="tab" href="index.html#applications">Applications</a>
+      <a class="tab" href="index.html#files">Files</a>
+      <a class="tab" href="preferences.html" aria-current="page">Preferences</a>
+    </nav>
+    <span class="spacer"></span>
+    <span data-theme-switch></span>
+  </div>
   <header class="top">
     <div><h1>Preferences</h1><p class="sub" id="sub">Your skills, what you don't want, scoring and profiles.</p></div>
-    <span class="topacts"><span data-theme-switch></span>
-    <a class="btn" href="index.html"><span class="ic">←</span> Results</a></span>
   </header>
   <div class="toolbar">
     <span class="grp"><label class="lbl" for="profile">Profile</label><select id="profile"></select>
@@ -282,9 +319,27 @@ mark{background:color-mix(in srgb,var(--accent) 28%,transparent);color:inherit;b
       <button class="btn quiet" value="cancel">Close</button><button class="btn primary" id="rxuse" type="button">Use this pattern</button></div>
   </form>
 </dialog>
+<dialog id="termsdlg" class="wide" aria-labelledby="termstitle">
+  <form method="dialog" novalidate>
+    <div class="dlg-head"><h2 id="termstitle">Browse terms</h2><button class="x" value="cancel" aria-label="Close">✕</button></div>
+    <div class="dlg-body terms-body">
+      <div class="terms-bar">
+        <input type="search" id="termsq" placeholder="Search terms, or type a new one" aria-label="Search terms">
+        <div class="terms-src" id="termssrc" role="group" aria-label="Show"></div>
+      </div>
+      <div class="terms-main">
+        <nav class="terms-rail" id="termsrail" aria-label="Jump to a letter"></nav>
+        <div class="terms-list" id="termslist" role="group" aria-label="Terms" tabindex="0"></div>
+      </div>
+    </div>
+    <div class="dlg-foot"><span id="termscount" role="status" aria-live="polite"></span><span class="spacer"></span>
+      <button class="btn quiet" value="cancel">Cancel</button><button class="btn primary" id="termsadd" type="button" disabled>Add</button></div>
+  </form>
+</dialog>
 <div id="toast" role="status" aria-live="polite"><span id="toastmsg"></span><button id="toastundo" type="button" class="hidden">Undo</button></div>
 
 <script src="shared.js"></script>
+<script src="terms.js"></script>
 <script>
 "use strict";
 // fsSupported, idb*, permitted, readText, writeText, datedCopy: shared.js
@@ -1128,11 +1183,115 @@ function scalarControl(p, k, spec, eff) {
   return h("pre", {}, JSON.stringify(v, null, 1) + "\n(edit this one in toolkit.toml)");
 }
 const isPairs = v => Array.isArray(v) && v.length > 0 && v.every(x => Array.isArray(x) && x.length === 2 && typeof x[0] === "string" && typeof x[1] === "number");
-function addRow(id, placeholder, label, onAdd, hint) {
+// ---- browse terms: a catalog to pick from, plus your other profiles' terms and the skills seen in postings.
+// Offered beside the lists of words you'd otherwise type one by one (skills, unwanted stacks, title words).
+const TERM_FIELDS = {"skills.my_skills": "tech", "skills.common_skills": "tech", "stack.dealbreakers": "tech", "stack.less_preferred": "tech",
+  "stack.my_languages": "tech", "skills.known_tools": "tech", "stack.flags": "tech",
+  "title.exclude_words": "titles", "title.area_words": "titles", "title.role_words": "titles", "title_bonus.patterns": "titles", "himalayas.keywords": "titles",
+  "wording.banned": "filler", "wording.shared_credit": "credit", "applied.stale_pending_statuses": "statuses",
+  "stack.reject_on_title": "choices"};  // choices: only the names of this profile's dealbreakers are valid
+// the word a wordPattern() was made from, or ""
+const patternTerm = rx => {
+  const m = /^\(\?i\)\(\?<!\[\\w\.#\+\]\)(.*)\(\?!\[\\w#\+\]\)$/.exec(rx);
+  return m ? m[1].replace(/\\s\+/g, " ").replace(/\\(.)/g, "$1") : "";
+};
+// the plain terms in a setting's value: a list of words, a table's names, or the words behind pairs' patterns
+function termsOf(v) {
+  if (Array.isArray(v)) return v.map(x => Array.isArray(x) ? patternTerm(x[0]) : (typeof x === "string" && !looksLikePattern(x) ? x : "")).filter(Boolean);
+  return isObj(v) ? Object.keys(v) : [];
+}
+const TERMS = {sel: new Set(), q: "", src: "all", all: [], opts: null};
+const termLetter = name => { const c = name.replace(/^[^A-Za-z0-9]+/, "")[0]; return c && /[A-Za-z]/.test(c) ? c.toUpperCase() : "#"; };
+function openTerms(opts) {
+  const map = new Map();
+  const put = (name, cat) => { const key = name.toLowerCase(); if (!map.has(key)) map.set(key, {name, cat, others: [], seen: 0, have: false}); return map.get(key); };
+  if (opts.choices) for (const name of opts.choices) put(name, "Dealbreaker");
+  else for (const [name, cat] of ((window.RTK_TERMS || {})[opts.kind] || [])) put(name, cat);
+  for (const [profile, vals] of opts.others) for (const name of vals) put(name, "Your profiles").others.push(profile);
+  for (const [name, n] of opts.seen) put(name, "Seen in postings").seen = n;
+  for (const name of opts.have) put(name, "Your profiles").have = true;
+  TERMS.all = [...map.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, {sensitivity: "base"}));
+  Object.assign(TERMS, {sel: new Set(), q: "", src: "all", opts});
+  $("termstitle").textContent = opts.title;
+  $("termsq").value = "";
+  $("termsq").placeholder = opts.strict ? "Search your dealbreakers" : "Search terms, or type a new one";
+  renderTerms();
+  $("termsdlg").showModal();
+}
+function renderTerms() {
+  const {sel} = TERMS, q = TERMS.q.trim().toLowerCase();
+  // terms you typed that aren't in the catalog stay in the list while they're selected
+  const extras = [...sel].filter(n => !TERMS.all.some(e => e.name === n)).map(name => ({name, cat: "New term", others: [], seen: 0, have: false}));
+  const all = extras.length ? TERMS.all.concat(extras).sort((a, b) => a.name.localeCompare(b.name, undefined, {sensitivity: "base"})) : TERMS.all;
+  const inSrc = e => TERMS.src === "all" || (TERMS.src === "others" && e.others.length) || (TERMS.src === "seen" && e.seen) || (TERMS.src === "selected" && sel.has(e.name));
+  const shown = all.filter(e => inSrc(e) && (!q || e.name.toLowerCase().includes(q) || e.cat.toLowerCase().includes(q)));
+  const counts = {all: all.length, others: all.filter(e => e.others.length).length, seen: all.filter(e => e.seen).length, selected: sel.size};
+  $("termssrc").replaceChildren(...[["all", "All terms"], ["others", "From your other profiles"], ["seen", "Seen in postings"], ["selected", "Selected"]]
+    .filter(([k]) => k === "all" || k === "selected" || counts[k])
+    .map(([k, label]) => h("button", {type: "button", "aria-pressed": String(TERMS.src === k), "data-src": k,
+      onclick: () => { TERMS.src = k; renderTerms(); }}, `${label} (${counts[k]})`)));
+  const toggle = name => { sel.has(name) ? sel.delete(name) : sel.add(name); renderTerms(); };
+  const card = e => h("button", {type: "button", class: "term", "data-term": e.name, "aria-pressed": String(sel.has(e.name) || e.have), disabled: e.have || null,
+    title: e.have ? "Already in this list" : e.others.length ? `Also in ${e.others.join(", ")}` : e.cat, onclick: () => toggle(e.name)},
+    e.name, e.have ? h("span", {class: "tc"}, "added") : e.others.length ? h("span", {class: "tp"}, "in " + e.others.slice(0, 2).join(", ") + (e.others.length > 2 ? ` +${e.others.length - 2}` : ""))
+      : h("span", {class: "tc"}, e.cat));
+  const groups = new Map();
+  for (const e of shown) { const l = termLetter(e.name); if (!groups.has(l)) groups.set(l, []); groups.get(l).push(e); }
+  const letters = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ#"], list = $("termslist");
+  const typed = TERMS.q.trim(), custom = typed && !(TERMS.opts && TERMS.opts.strict) && !all.some(e => e.name.toLowerCase() === typed.toLowerCase());
+  const keep = list.scrollTop;
+  list.replaceChildren(
+    ...(custom ? [h("div", {class: "terms-grid"}, h("button", {type: "button", class: "term custom", "aria-pressed": String(sel.has(typed)), "data-term": typed, onclick: () => toggle(typed)},
+      `Add “${typed}” as a new term`))] : []),
+    ...letters.filter(l => groups.has(l)).map(l => h("section", {"data-letter": l},
+      h("h3", {id: "terms-" + (l === "#" ? "num" : l)}, l, " ", h("span", {class: "tc"}, `(${groups.get(l).length})`)), h("div", {class: "terms-grid"}, groups.get(l).map(card)))),
+    shown.length || custom ? null : h("p", {class: "terms-empty"}, TERMS.src === "selected" ? "Nothing selected yet." : "No matching terms. Try fewer letters, or another list."));
+  list.scrollTop = keep;
+  $("termsrail").replaceChildren(...letters.map(l => h("button", {type: "button", "data-letter": l, disabled: groups.has(l) ? null : true, "aria-label": l === "#" ? "Numbers and symbols" : "Letter " + l,
+    onclick: () => { const s = list.querySelector(`section[data-letter="${l}"]`); if (s) list.scrollTop = s.offsetTop; }}, l)));
+  markLetter();
+  const n = sel.size;
+  $("termscount").textContent = n ? `${n} selected` : `${all.filter(e => !e.have).length} terms · pick any, then add`;
+  $("termsadd").textContent = n ? `Add ${n}` : "Add";
+  $("termsadd").disabled = !n;
+}
+function markLetter() {
+  const list = $("termslist"), secs = [...list.querySelectorAll("section[data-letter]")];
+  let cur = secs.length ? secs[0].dataset.letter : "";
+  for (const s of secs) if (s.offsetTop <= list.scrollTop + 12) cur = s.dataset.letter;
+  for (const b of $("termsrail").children) b.setAttribute("aria-current", String(b.dataset.letter === cur && !b.disabled));
+}
+$("termslist").addEventListener("scroll", markLetter);
+$("termsq").addEventListener("input", e => { TERMS.q = e.target.value; renderTerms(); });
+$("termsq").addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  const first = $("termslist").querySelector("button.term:not(:disabled)");
+  if (first) first.click();
+});
+$("termsadd").addEventListener("click", () => {
+  const picked = [...TERMS.sel];
+  $("termsdlg").close();
+  if (picked.length && TERMS.opts) TERMS.opts.onPick(picked);
+});
+// what to offer beside one list: its kind of terms, what it already holds, what other profiles hold, what postings named
+function browseFor(p, k, spec, have, onPick) {
+  const kind = TERM_FIELDS[`${p}.${k}`];
+  if (!kind) return null;
+  if (kind === "choices") {  // the names a title rejection can use: this profile's own dealbreakers
+    const names = termsOf(effective(PROFILE, "stack", "dealbreakers").value);
+    return {title: `Choose from your ${names.length} dealbreakers`, kind, choices: names, have, others: [], seen: [], onPick, p, k, strict: true};
+  }
+  const others = profileNames().filter(n => n !== PROFILE).map(n => [n, termsOf(effective(n, p, k).value)]).filter(([, v]) => v.length);
+  const seen = kind === "tech" ? (S.skills || []).map(([name, n]) => [name, n]) : [];
+  return {title: `Add to ${spec.label || k}`, kind, have, others, seen, onPick, p, k};
+}
+function addRow(id, placeholder, label, onAdd, hint, browse) {
   const add = () => { const inp = document.getElementById(id), name = inp.value.trim(); if (name) onAdd(name); };
   return h("div", {class: "row"},
     h("input", {type: "text", id, placeholder, "aria-label": label, onkeydown: e => { if (e.key === "Enter") { e.preventDefault(); add(); } }}),
     h("button", {class: "btn", type: "button", "data-add": id.replace(/^add-/, "").replace("-", "."), onclick: add}, h("span", {class: "ic"}, "＋"), "Add"),
+    browse ? h("button", {class: "btn", type: "button", "data-browse": `${browse.p}.${browse.k}`, "aria-haspopup": "dialog", onclick: () => openTerms(browse)}, "Browse terms…") : null,
     hint ? h("span", {class: "hint"}, hint) : null);
 }
 function chipsControl(p, k, spec, eff, suggest) {
@@ -1147,7 +1306,11 @@ function chipsControl(p, k, spec, eff, suggest) {
   };
   const dl = suggest ? h("datalist", {id: id + "-dl"}, suggest.filter(s => !list.some(x => x.toLowerCase() === s.toLowerCase())).slice(0, 200)
     .map(s => h("option", {value: s}))) : null;
-  const row = addRow(id, suggest ? "Add a skill…" : "Add…", `Add to ${spec.label || k}`, onAdd);
+  const pick = terms => {
+    const fresh = terms.filter(x => !list.some(y => y.toLowerCase() === x.toLowerCase()));
+    if (fresh.length) { setPending(p, k, [...list, ...fresh]); toast(`Added ${fresh.length} term${fresh.length === 1 ? "" : "s"} to ${spec.label || k}`); }
+  };
+  const row = addRow(id, suggest ? "Add a skill…" : "Add…", `Add to ${spec.label || k}`, onAdd, undefined, browseFor(p, k, spec, list, pick));
   if (dl) { row.querySelector("input").setAttribute("list", id + "-dl"); row.append(dl); }
   return h("div", {"data-list": `${p}.${k}`},
     list.length ? h("div", {class: "chips"}, list.map(x => h("span", {class: "chip" + (was.includes(x) ? "" : " new"), "data-item": x}, x,
@@ -1175,7 +1338,8 @@ function pairsControl(p, k, spec, eff) {
       h("td", {class: "act"}, testBtn(`${p} · ${label} #${i + 1}`, rx, corpusFor(p, k), v => set(i, 0, v)), " ",
         h("button", {class: "btn quiet sm", type: "button", "aria-label": `Remove row ${i + 1}`, onclick: () => setPending(p, k, list.filter((_, j) => j !== i))}, "Remove")))))),
     h("div", {style: "margin-top:8px"}, addRow(`add-${p}-${k}`, "Add a title word, e.g. platform", `Add to ${label}`,
-      w => setPending(p, k, [...clone(list), [wordPattern(w), 5]]), "becomes a whole-word pattern worth 5 points")));
+      w => setPending(p, k, [...clone(list), [wordPattern(w), 5]]), "becomes a whole-word pattern worth 5 points",
+      browseFor(p, k, spec, termsOf(list), terms => setPending(p, k, [...clone(list), ...terms.filter(w => !termsOf(list).some(x => x.toLowerCase() === w.toLowerCase())).map(w => [wordPattern(w), 5])])))));
 }
 function tableControl(p, k, spec, eff) {
   const t = isObj(eff.value) ? eff.value : {}, label = spec.label || k;
@@ -1192,7 +1356,12 @@ function tableControl(p, k, spec, eff) {
       h("td", {class: "act"}, testBtn(`${label} · ${name}`, rx, corpusFor(p, k), v => setPending(p, k, {...t, [name]: v})), " ",
         h("button", {class: "btn quiet sm", type: "button", "data-remove": name, onclick: () => { const c = {...t}; delete c[name]; setPending(p, k, c); }}, "Remove"))))))
       : h("p", {class: "hint", style: "margin:0"}, "None yet."),
-    h("div", {style: "margin-top:8px"}, addRow(id, "Add by name, e.g. Ruby", `Add to ${label}`, onAdd, "matched as a whole word, any case")));
+    h("div", {style: "margin-top:8px"}, addRow(id, "Add by name, e.g. Ruby", `Add to ${label}`, onAdd, "matched as a whole word, any case",
+      browseFor(p, k, spec, Object.keys(t), terms => {
+        const c = {...t};
+        for (const name of terms) if (!Object.keys(c).some(x => x.toLowerCase() === name.toLowerCase())) c[name] = wordPattern(name);
+        setPending(p, k, c);
+      }))));
 }
 function control(p, k, spec, eff) {
   if (spec.type === "list[str]" || spec.type === "list[regex]") return chipsControl(p, k, spec, eff, p === "skills" ? (S.skills || []).map(x => x[0]) : null);
