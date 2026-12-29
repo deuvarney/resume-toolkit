@@ -120,6 +120,11 @@ select:hover,input:hover,textarea:hover{border-color:var(--faint)}
 .tip{position:absolute;left:0;top:calc(100% + 6px);z-index:30;width:max-content;max-width:min(340px,calc(100vw - 48px));background:var(--ink);color:var(--bg);
   border-radius:var(--r);padding:var(--s2) var(--s3);font:400 var(--fs-small)/1.5 var(--font);box-shadow:var(--shadow);display:none;text-align:left;white-space:normal}
 .tip p{margin:0}.tip p + p{margin-top:6px}
+.tip{max-height:min(60vh,420px);overflow:auto}
+.tip .tip-from{opacity:.8;font-size:var(--fs-xs)}
+.tip-toml{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px var(--s2);margin:8px 0 0;padding:8px 0 0;border-top:1px solid color-mix(in srgb,var(--bg) 25%,transparent)}
+.tip-toml dt{font-size:var(--fs-xs);font-weight:700;text-transform:uppercase;letter-spacing:.04em;opacity:.75}.tip-toml dd{margin:0;overflow-wrap:anywhere}
+.tip-toml code{background:color-mix(in srgb,var(--bg) 16%,transparent);border-radius:4px;padding:1px 6px;opacity:1}
 .tip code{color:inherit;opacity:.85}
 .tipwrap:hover .tip,.tipwrap:focus-within .tip{display:block}
 .tipwrap.right .tip{left:auto;right:0}

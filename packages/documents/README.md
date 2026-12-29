@@ -72,5 +72,6 @@ No defaults: set `[plugins.tails]` in `user/toolkit.toml` (every key is explaine
 
 - `uv run resume-render`: Render a resume or cover letter .txt with your format and renderers, then run the resume checker.
 - `uv run resume-lint`: Check a resume .txt against its format's rules and print every section's length against its budget.
+- `uv run resume-rules`: List resume and cover letter profiles, show one, or choose one for a document.
 
 <!-- end generated -->

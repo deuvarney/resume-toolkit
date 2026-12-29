@@ -8,6 +8,12 @@ from rtk_source_kit import FeedSource, parse_epoch, parse_iso, salary_text
 
 
 class RemoteOK(FeedSource):
+    settings_help = {
+        "max_requests": "The most requests one run sends this source. When it is reached the source stops and unchecked jobs are tried next run. Lower it to be gentler; raise it only within the site's terms.",
+        "delay_seconds": "Each run waits a random time between these two numbers before the next request. Raising them makes runs slower and gentler on the site; the source's own minimum applies whatever you set. Example: [3.0, 6.0].",
+        "cache_hours": "Pages already fetched are reused for this many hours instead of being requested again. Raise it to send fewer requests; lower it to see new postings sooner.",
+        "tag": "The site's tag to ask for, such as dev. The run's keywords replace it when you set them.",
+    }
     name = "remoteok"
     description = "Remote OK remote jobs (public API: one request per run)"
     terms = (

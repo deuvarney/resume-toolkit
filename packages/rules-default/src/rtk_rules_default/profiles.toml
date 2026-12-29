@@ -1,0 +1,304 @@
+# Shipped profiles. Each may extend another and change only what differs.
+
+[[profile]]
+slug = "classic-one-page"
+name = "Classic one page"
+doc_type = "resume"
+description = "The toolkit's own rules: one page, 5/4/2 bullets, six skills lines."
+[profile.rules]
+pages = 1
+sections = ["SUMMARY", "EXPERIENCE", "SKILLS", "EDUCATION"]
+bullets_per_role = [5, 4, 2]
+exact_bullets = true
+bullet_chars = [220, 200, 170]
+one_line_chars = 115
+three_line_chars = 330
+summary_chars = 550
+skills_lines = 6
+exact_skills_lines = true
+skill_line_chars = 113
+total_chars = 3650
+require_dates_caps = true
+vary_opening_verbs = true
+banned = ["significantly", "sophisticated", "rigorously", "seamlessly", "elegant", "comprehensive", "mission-critical", "cutting-edge", "robust", "diverse", "numerous", "essential"]
+shared_credit = ["co-designed", "co-wrote", "helped with", "contributed to"]
+tone = "Plain and specific: say what was built and what changed."
+
+[[profile]]
+slug = "classic-flexible"
+name = "Classic, flexible counts"
+doc_type = "resume"
+description = "The classic limits, but fewer bullets or skills lines are fine."
+extends = "default/classic-one-page"
+[profile.rules]
+exact_bullets = false
+exact_skills_lines = false
+
+[[profile]]
+slug = "senior-two-page"
+name = "Senior, two pages"
+doc_type = "resume"
+description = "Room for a long history: two pages, up to six positions."
+extends = "default/classic-flexible"
+[profile.rules]
+pages = 2
+positions_max = 6
+bullets_per_role = [6, 5, 4, 3, 2, 2]
+skills_lines = 8
+total_chars = 7000
+summary_chars = 700
+
+[[profile]]
+slug = "compact-one-page"
+name = "Compact, more on a page"
+doc_type = "resume"
+description = "Smaller type and tighter margins to fit more on one page."
+extends = "default/classic-flexible"
+[profile.rules]
+bullets_per_role = [6, 5, 3]
+total_chars = 4300
+skill_line_chars = 128
+one_line_chars = 128
+[profile.design]
+body_size = 9.0
+line_height = 1.1
+margin_side = 0.55
+margin_top = 0.4
+name_size = 24.0
+
+[[profile]]
+slug = "ats-plain"
+name = "Plain for application systems"
+doc_type = "resume"
+description = "Black, standard font, no rule or ornaments, for automated screening."
+extends = "default/classic-flexible"
+[profile.rules]
+require_dates_caps = false
+vary_opening_verbs = false
+[profile.design]
+accent = "#000000"
+font = "Arial"
+bullet = "•"
+heading_style = "uppercase"
+top_rule = false
+
+[[profile]]
+slug = "early-career"
+name = "Early career"
+doc_type = "resume"
+description = "Short history: education and skills matter most."
+extends = "default/classic-flexible"
+[profile.rules]
+sections = ["SUMMARY", "SKILLS", "EDUCATION"]
+positions_max = 3
+bullets_per_role = [3, 3, 2]
+summary_chars = 320
+total_chars = 2800
+
+[[profile]]
+slug = "career-change"
+name = "Career change"
+doc_type = "resume"
+description = "A longer summary that connects past work to the new field."
+extends = "default/classic-flexible"
+[profile.rules]
+summary_chars = 750
+positions_max = 4
+bullets_per_role = [4, 3, 2, 2]
+tone = "Lead with what carries over to the new field."
+
+[[profile]]
+slug = "executive"
+name = "Executive"
+doc_type = "resume"
+description = "Outcomes over tasks: few bullets, a serif face."
+extends = "default/classic-flexible"
+[profile.rules]
+pages = 2
+bullets_per_role = [4, 3, 3, 2]
+bullet_chars = [200, 180, 160, 140]
+summary_chars = 800
+total_chars = 5500
+tone = "Scope, outcomes and money; leave out implementation detail."
+[profile.design]
+accent = "#1f2a44"
+font = "Georgia"
+heading_style = "uppercase"
+
+[[profile]]
+slug = "engineering-manager"
+name = "Engineering manager"
+doc_type = "resume"
+description = "People and delivery alongside the technical work."
+extends = "default/classic-flexible"
+[profile.rules]
+bullets_per_role = [5, 4, 3]
+tone = "Team size, delivery and growth of people, then technical direction."
+[profile.design]
+accent = "#0f6b5c"
+
+[[profile]]
+slug = "academic-cv"
+name = "Academic CV"
+doc_type = "resume"
+description = "Any length, every position; no character limits."
+extends = "default/classic-flexible"
+[profile.rules]
+pages = 6
+sections = ["EXPERIENCE", "EDUCATION"]
+positions_max = 0
+bullets_per_role = [12]
+bullet_chars = [0]
+summary_chars = 0
+skills_lines = 20
+skill_line_chars = 0
+total_chars = 0
+vary_opening_verbs = false
+banned = []
+[profile.design]
+font = "Times New Roman"
+accent = "#222222"
+heading_style = "plain"
+top_rule = false
+
+[[profile]]
+slug = "federal-detailed"
+name = "Government, detailed"
+doc_type = "resume"
+description = "Long form with full duties, as public-sector postings ask."
+extends = "default/classic-flexible"
+[profile.rules]
+pages = 4
+bullets_per_role = [10, 8, 6, 4]
+bullet_chars = [350]
+total_chars = 0
+summary_chars = 900
+skills_lines = 10
+[profile.design]
+accent = "#000000"
+font = "Arial"
+heading_style = "uppercase"
+top_rule = false
+
+[[profile]]
+slug = "contract-freelance"
+name = "Contract and freelance"
+doc_type = "resume"
+description = "Many short engagements, one or two bullets each."
+extends = "default/classic-flexible"
+[profile.rules]
+pages = 2
+positions_max = 10
+bullets_per_role = [3, 2]
+total_chars = 6000
+
+[[profile]]
+slug = "startup-generalist"
+name = "Startup generalist"
+doc_type = "resume"
+description = "Breadth and ownership, in a brighter design."
+extends = "default/classic-flexible"
+[profile.rules]
+bullets_per_role = [5, 4, 3]
+tone = "What you owned end to end."
+[profile.design]
+accent = "#c2410c"
+bullet = "▸"
+heading_style = "uppercase"
+
+[[profile]]
+slug = "creative-color"
+name = "Creative, color"
+doc_type = "resume"
+description = "A stronger accent and large name, for design-minded roles."
+extends = "default/classic-flexible"
+[profile.design]
+accent = "#7c3aed"
+font = "Helvetica Neue"
+name_size = 34.0
+bullet = "◆"
+
+[[profile]]
+slug = "monochrome-print"
+name = "Black and white"
+doc_type = "resume"
+description = "For printing: no color."
+extends = "default/classic-one-page"
+[profile.design]
+accent = "#222222"
+
+[[profile]]
+slug = "a4-international"
+name = "A4, two pages"
+doc_type = "resume"
+description = "A4 paper for applications outside North America."
+extends = "default/classic-flexible"
+[profile.rules]
+pages = 2
+total_chars = 6500
+bullets_per_role = [6, 5, 4]
+[profile.design]
+paper = "a4"
+
+[[profile]]
+slug = "letter-standard"
+name = "Cover letter, standard"
+doc_type = "letter"
+description = "280 to 340 words with story bullets."
+[profile.rules]
+pages = 1
+min_words = 280
+max_words = 340
+bullets_min = 3
+bullets_max = 4
+banned = ["significantly", "sophisticated", "rigorously", "seamlessly", "elegant", "comprehensive", "mission-critical", "cutting-edge", "robust", "diverse", "numerous", "essential"]
+
+[[profile]]
+slug = "letter-short"
+name = "Cover letter, short note"
+doc_type = "letter"
+description = "A few short paragraphs, no bullets."
+extends = "default/letter-standard"
+[profile.rules]
+min_words = 120
+max_words = 200
+bullets_min = 0
+bullets_max = 0
+paragraphs_max = 4
+
+[[profile]]
+slug = "letter-detailed"
+name = "Cover letter, detailed"
+doc_type = "letter"
+description = "Up to 450 words for senior or research roles."
+extends = "default/letter-standard"
+[profile.rules]
+min_words = 340
+max_words = 450
+bullets_max = 5
+
+[[profile]]
+slug = "letter-bulleted"
+name = "Cover letter, mostly bullets"
+doc_type = "letter"
+description = "Quick to scan: a short opening and five results."
+extends = "default/letter-standard"
+[profile.rules]
+min_words = 180
+max_words = 300
+bullets_min = 4
+bullets_max = 6
+paragraphs_max = 4
+
+[[profile]]
+slug = "letter-referral"
+name = "Cover letter, referral"
+doc_type = "letter"
+description = "Short, for when someone introduced you."
+extends = "default/letter-standard"
+[profile.rules]
+min_words = 150
+max_words = 260
+bullets_min = 0
+bullets_max = 3
+tone = "Name the person who referred you in the first line."

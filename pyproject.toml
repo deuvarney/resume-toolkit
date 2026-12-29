@@ -14,6 +14,7 @@ dependencies = [
     "rtk-source-remotive", "rtk-source-remoteok", "rtk-source-himalayas", "rtk-source-jobicy", "rtk-ats",
     "rtk-checks", "rtk-eligibility", "rtk-scoring", "rtk-signals", "rtk-outputs",
     "rtk-documents", "rtk-format-classic", "rtk-render-chrome", "rtk-render-docx", "rtk-apply", "rtk-server",
+    "rtk-rules-default",
 ]
 
 [dependency-groups]
@@ -34,6 +35,7 @@ exclude-newer = "2026-12-02T00:00:00Z"
 members = ["packages/*"]
 
 [tool.uv.sources]
+rtk-rules-default = { workspace = true }
 rtk-core = { workspace = true }
 rtk-jobwatch = { workspace = true }
 rtk-source-boards = { workspace = true }

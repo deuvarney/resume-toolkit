@@ -390,3 +390,47 @@ def test_prepare_and_run_open_on_the_results_page(server, tmp_path, monkeypatch)
         axe=True,
     )
     assert got["run"] == [] and got["axe"] == [] and "Read the application form" in got["prepare"]
+
+
+def test_rules_can_be_chosen_changed_and_saved_from_the_editor(server, paths):
+    got = json.loads(call(server, "GET", f"/api/rules?path={DOC}")[2])
+    assert got["kind"] == "resume" and got["assigned"] == "" and len(got["profiles"]) >= 10
+    assert call(server, "PUT", f"/api/rules/use?path={DOC}&id=default/ats-plain")[0] == 200
+    assert json.loads(call(server, "GET", f"/api/rules?path={DOC}")[2])["assigned"] == "default/ats-plain"
+    text = (paths.home / DOC).read_text()
+    ask = {"path": DOC, "text": text, "changes": {"rules": {"summary_chars": 5}, "design": {"accent": "#ff0000"}}}
+    preview = json.loads(call(server, "POST", "/api/preview", json.dumps(ask).encode())[2])
+    assert "--blue:#ff0000" in preview["html"] and any(i["where"] == "SUMMARY" for i in preview["issues"])
+    body = {"name": "Mine", "base": "default/ats-plain", "rules": {"pages": 2}, "design": {}}
+    assert json.loads(call(server, "POST", "/api/rules/save", json.dumps(body).encode())[2]) == {"id": "mine/mine"}
+    assert call(server, "POST", "/api/rules/save", json.dumps(body).encode())[0] == 400
+
+
+@pytest.mark.slow
+def test_the_editors_own_controls_change_rules_and_mark_what_changed(server, tmp_path, monkeypatch):
+    got = in_chrome(
+        server,
+        tmp_path,
+        monkeypatch,
+        "editor.html",
+        """
+        await T.wait(() => T.$$('#lengths tr').length && T.$$('#p-rules .field').length, 15000);
+        const out = {dropdowns: T.$$('.rk-sel .rk-btn').length, native: T.$$('select').filter(s => s.offsetParent !== null).length};
+        T.$('.rk-sel .rk-btn').click();
+        out.options = T.$$('.rk-pop:not([hidden]) [role=option]').length > 0;
+        T.click('#t-rules');
+        const words = T.$('[data-key=banned] .rk-type');
+        words.value = 'synergy';
+        words.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+        out.chips = T.texts('[data-key=banned] .rk-chip').some(t => t.includes('synergy'));
+        out.changed = T.$$('.field.changed').map(f => f.dataset.key);
+        out.axe = await T.axe(document);
+        T.click('[data-key=banned] .undo');
+        out.after = T.$$('.field.changed').length;
+        return out;
+        """,
+        "#lengths",
+        axe=True,
+    )
+    assert got["dropdowns"] >= 2 and got["native"] == 0 and got["options"] and got["chips"]
+    assert got["changed"] == ["banned"] and got["after"] == 0 and got["axe"] == [], got["axe"]

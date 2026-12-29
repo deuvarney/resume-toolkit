@@ -23,6 +23,7 @@ members = [
     "rtk-outputs",
     "rtk-render-chrome",
     "rtk-render-docx",
+    "rtk-rules-default",
     "rtk-scoring",
     "rtk-server",
     "rtk-signals",
@@ -678,6 +679,7 @@ dependencies = [
     { name = "rtk-outputs" },
     { name = "rtk-render-chrome" },
     { name = "rtk-render-docx" },
+    { name = "rtk-rules-default" },
     { name = "rtk-scoring" },
     { name = "rtk-server" },
     { name = "rtk-signals" },
@@ -710,6 +712,7 @@ requires-dist = [
     { name = "rtk-outputs", editable = "packages/outputs" },
     { name = "rtk-render-chrome", editable = "packages/render-chrome" },
     { name = "rtk-render-docx", editable = "packages/render-docx" },
+    { name = "rtk-rules-default", editable = "packages/rules-default" },
     { name = "rtk-scoring", editable = "packages/scoring" },
     { name = "rtk-server", editable = "packages/server" },
     { name = "rtk-signals", editable = "packages/signals" },
@@ -890,6 +893,17 @@ requires-dist = [
     { name = "python-docx" },
     { name = "rtk-core", editable = "packages/core" },
 ]
+
+[[package]]
+name = "rtk-rules-default"
+version = "0.0.2"
+source = { editable = "packages/rules-default" }
+dependencies = [
+    { name = "rtk-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "rtk-core", editable = "packages/core" }]
 
 [[package]]
 name = "rtk-scoring"

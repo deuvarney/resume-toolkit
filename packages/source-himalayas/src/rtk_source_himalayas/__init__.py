@@ -11,6 +11,15 @@ from rtk_source_kit import FeedSource, parse_epoch, salary_text
 
 
 class Himalayas(FeedSource):
+    settings_help = {
+        "max_requests": "The most requests one run sends this source. When it is reached the source stops and unchecked jobs are tried next run. Lower it to be gentler; raise it only within the site's terms.",
+        "delay_seconds": "Each run waits a random time between these two numbers before the next request. Raising them makes runs slower and gentler on the site; the source's own minimum applies whatever you set. Example: [3.0, 6.0].",
+        "cache_hours": "Pages already fetched are reused for this many hours instead of being requested again. Raise it to send fewer requests; lower it to see new postings sooner.",
+        "keywords": "What to search for. Each entry is searched separately, unless the run's filters give their own keywords.",
+        "pages_per_keyword": "Result pages read for each search. More finds older postings and sends more requests.",
+        "sort": "The order asked of the site, such as recent.",
+        "seniority": "Seniority levels to ask the site for. Empty asks for all of them.",
+    }
     name = "himalayas"
     description = "Himalayas remote jobs (public API: search by keyword and country, 20 a page)"
     terms = (

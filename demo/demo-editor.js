@@ -23,44 +23,13 @@
       variant: /_copy/.test(path) ? "copy" : ""};
   };
 
-  var esc = function (s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
-  var BUDGET = {SUMMARY: 550, SKILLS: 113, total: 3650}, ROLE_BUDGET = [220, 200, 170];
-  var FILLER = /\b(significantly|sophisticated|rigorously|seamlessly|elegant|comprehensive|mission-critical|cutting-edge|robust|diverse|numerous|essential)\b/i;
-  function preview(path, text) {
-    var letter = /cover/i.test(path), section = "", role = -1, summary = "", openers = {}, lengths = [], issues = [], html = [];
-    var lines = text.split("\n");
-    var check = function (where, n, limit) {
-      lengths.push([where, n, limit]);
-      if (n > limit) issues.push({level: "error", where: where, message: n + " characters; the limit is " + limit});
-    };
-    lines.forEach(function (raw, i) {
-      var line = raw.trim();
-      if (!line) { openers = section === "EXPERIENCE" ? openers : {}; return; }
-      var filler = FILLER.exec(line);
-      if (filler) issues.push({level: "warn", where: "line " + (i + 1), message: "filler word \"" + filler[1] + "\""});
-      if (letter) { html.push("<p>" + esc(line) + "</p>"); return; }
-      if (/^(SUMMARY|EXPERIENCE|SKILLS|EDUCATION)$/.test(line)) { section = line; html.push("<h2>" + line + "</h2>"); return; }
-      if (!section) { html.push(html.length ? "<p class=c>" + esc(line) + "</p>" : "<h1>" + esc(line) + "</h1>"); return; }
-      var bullet = /^[➢*•-]\s*/.test(line);
-      if (section === "SUMMARY") summary += (summary ? " " : "") + line;
-      if (section === "EXPERIENCE" && /\|/.test(line) && !bullet) { role++; openers = {}; html.push("<h3>" + esc(line) + "</h3>"); return; }
-      if (section === "EXPERIENCE" && bullet) {
-        var body = line.replace(/^[➢*•-]\s*/, ""), verb = body.split(" ")[0].toLowerCase();
-        check("role " + (role + 1) + ": " + body.slice(0, 24) + "…", body.length, ROLE_BUDGET[Math.min(Math.max(role, 0), 2)]);
-        if (openers[verb]) issues.push({level: "warn", where: "line " + (i + 1), message: "two bullets start with \"" + verb + "\""});
-        openers[verb] = true;
-      }
-      if (section === "SKILLS") check("skills: " + line.replace(/^➢\s*/, "").split(":")[0], line.length, BUDGET.SKILLS);
-      html.push("<p" + (bullet ? " class=b" : "") + ">" + esc(line) + "</p>");
-    });
-    if (!letter) {
-      check("summary", summary.length, BUDGET.SUMMARY);
-      check("whole resume", text.trim().length, BUDGET.total);
-    }
-    var css = "body{font:11px/1.45 Avenir Next,Helvetica,Arial,sans-serif;color:#111;margin:28px 34px;border-top:4px solid #1a5fb4;padding-top:14px}" +
-      "h1{font-size:19px;margin:0}h2{font-size:12px;color:#1a5fb4;margin:12px 0 4px;letter-spacing:.06em}h3{font-size:11px;margin:7px 0 2px}" +
-      "p{margin:2px 0}.c{color:#444}.b{padding-left:14px;text-indent:-14px}";
-    return {kind: letter ? "letter" : "resume", html: "<!doctype html><style>" + css + "</style>" + html.join(""), lengths: lengths, issues: issues};
+  // ---- resume profiles and the preview: demo-preview.js
+  var P = window.DEMO_PREVIEW, BOOK = P.book;
+  var store = P.store, profiles = P.profiles, byId = P.byId, put = P.save;
+  var kindOf = function (path) { return /cover/i.test(path) ? "letter" : "resume"; };
+  function preview(path, text, changes, id) {
+    var p = byId(id !== undefined ? id : store().use[path]) || {rules: {}, design: {}};
+    return P.render(path, text, Object.assign({}, p.rules, changes && changes.rules), Object.assign({}, p.design, changes && changes.design));
   }
 
   var reply = function (status, value) {
@@ -69,7 +38,31 @@
   function api(method, url, body) {
     var u = new URL(url, "http://demo.invalid"), path = u.searchParams.get("path") || "";
     if (u.pathname === "/api/documents") return reply(200, Object.keys(docs()).sort().map(describe));
-    if (u.pathname === "/api/preview") { var asked = JSON.parse(body); return reply(200, preview(asked.path, asked.text)); }
+    if (u.pathname === "/api/preview") { var asked = JSON.parse(body); return reply(200, preview(asked.path, asked.text, asked.changes, asked.rules)); }
+    if (u.pathname === "/api/rules") {
+      var kind = kindOf(path);
+      return reply(200, {kind: kind, assigned: store().use[path] || "", fields: BOOK.fields[kind], problems: [],
+        layouts: (BOOK.layouts || {})[kind] || [],
+        profiles: profiles().filter(function (p) { return p.doc_type === kind; })});
+    }
+    if (u.pathname === "/api/rules/use") {
+      var s = store();
+      s.use[path] = u.searchParams.get("id") || "";
+      put(s);
+      return reply(200, {ok: true});
+    }
+    if (u.pathname === "/api/rules/save") {
+      var made = JSON.parse(body), st = store(), base = byId(made.base);
+      var id = "mine/" + made.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      var old = byId(id);
+      if (old && !made.overwrite) return reply(400, {error: "You already have rules called " + made.name});
+      var mine = {id: id, name: made.name, doc_type: made.kind, description: "Your rules", editable: true, source_label: "Yours (this browser)",
+        extends: old ? old.extends : made.base,
+        rules: Object.assign({}, (old || base || {}).rules, made.rules), design: Object.assign({}, (old || base || {}).design, made.design)};
+      st.mine = st.mine.filter(function (p) { return p.id !== id; }).concat([mine]);
+      put(st);
+      return reply(200, {id: id});
+    }
     if (u.pathname === "/api/document" && method === "GET") return reply(200, {path: path, text: docs()[path] || "", pdf: false});
     if (u.pathname === "/api/document") {
       if (u.searchParams.get("new") === "1" && (docs()[path] != null || !/^(base|tailored)\/[^.]+\.txt$/.test(path))) {
@@ -88,13 +81,12 @@
       box.textContent = "Demo: the toolkit on your machine renders the PDF here. Nothing was rendered.";
     }};
   }
-  var ask = function () { return Promise.resolve(false); };  // nothing in the demo was ever sent
-  window.RTK_SERVER = {api: api, ui: {runner: runner, ask: ask}};
+  window.RTK_SERVER = {api: api, ui: {runner: runner}};
 
   var note = document.createElement("p");
   note.className = "t-muted";
-  note.textContent = "Demo: a made-up user. Saves stay in this browser, and the preview and checks are simplified; " +
-    "the real editor shows your own resume format.";
+  note.textContent = "Demo: a made-up user. Saves stay in this browser. The page uses the toolkit's own format; what the rules change " +
+    "in the text is an estimate, marked in yellow.";
   var header = document.querySelector("main");
   if (header) header.prepend(note);
 })();

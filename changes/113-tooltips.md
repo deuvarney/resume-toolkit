@@ -1,0 +1,1 @@
+- Every shipped setting explains what it does and what changing it does; tooltips set the toml key, section and default apart (#113).

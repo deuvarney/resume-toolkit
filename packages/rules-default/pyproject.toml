@@ -1,0 +1,18 @@
+[project]
+name = "rtk-rules-default"
+version = "0.0.2"
+description = "Resume and cover letter profiles: a range of rules and designs to start from."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["rtk-core"]
+
+[project.entry-points."rtk.plugins"]
+"rules.default" = "rtk_rules_default:DefaultRules"
+
+[tool.uv.sources]
+rtk-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

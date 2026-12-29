@@ -160,7 +160,7 @@ and a step whose area isn't on the page is skipped.
 | Run job watcher | **Simulated**: saved results of the chosen run type, replayed as a live run |
 | Prepare application | **Simulated**: a labeled sample for a made-up user (questions answered from the answer bank, tailored resume, cover letter), downloadable as text or PDF |
 | Answers page | **Prototype**: a working view of the answer bank on the pretend disk; the resume import only shows what the agent skill would propose |
-| Documents page (the local server's editor) | **Simulated**: the server's own page on sample documents; saves stay in this browser, preview and checks are a simplified version (`demo-editor.js`) |
+| Documents page (the local server's editor) | **Simulated**: the server's own page on sample documents; saves stay in this browser, the page is drawn with the classic format's own stylesheet; what content rules change in the text (trimming, rewording, placeholders) is a marked estimate (`demo-preview.js`, also used by Prepare). Resume profiles: the default plugin's, exported at build time (`data/rules.js`); your changes stay in this browser. The Layout tab's layouts are the real ones, exported with the profiles |
 | Running commands from the pages (the local server's Run, Toolkit tab, form reading) | Not in the demo |
 | Resume and cover letter rendering (PDF/Word), fetching a real application form | Not in the demo; the toolkit does them locally |
 

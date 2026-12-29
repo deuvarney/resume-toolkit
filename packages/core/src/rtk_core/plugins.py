@@ -33,7 +33,7 @@ from typing import Any
 from . import PLUGIN_API, SUPPORTED_PLUGIN_APIS
 
 GROUP = "rtk.plugins"
-KINDS = ("source", "check", "scorer", "output", "format", "renderer", "linter")
+KINDS = ("source", "check", "scorer", "output", "format", "renderer", "linter", "rules")
 
 
 class PluginError(Exception):
@@ -51,6 +51,9 @@ class Plugin:
     # optional: {key: {"type", "label", "help", "min", "max", "choices", "advanced"}}
     # for the preferences page and `toolkit check`; see rtk_core.schema
     settings_schema: dict[str, dict[str, Any]] = {}
+
+    # {key: what the setting does, how a run uses it and what changing it does}, shown in its tooltip
+    settings_help: dict[str, str] = {}
 
     def __init__(self, ctx=None, settings=None):
         self.ctx = ctx

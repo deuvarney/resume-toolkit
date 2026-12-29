@@ -577,3 +577,35 @@ label.btn { cursor: pointer; }
   #demo-welcome .dlg-body { padding-top: var(--s2); padding-bottom: var(--s2); }
   .wm-caption { margin-top: var(--s2); }
 }
+
+/* Prepare's live page, side column and fit cards */
+.dp-view { min-width: 0; }
+.dp-frame { width: 100%; height: 72vh; border: 0; border-radius: 12px; background: #e9ebef; }
+.dp-fitline { margin: 0 0 var(--s3); font-size: var(--fs-small); font-weight: 600; color: var(--good); }
+.dp-fitline.over { color: var(--bad); }
+#demo-prep .dp-side { display: flex; flex-direction: column; gap: var(--s4); line-height: 1.55; }
+#demo-prep .dp-card { border: 1px solid var(--line); border-radius: 14px; padding: var(--s4); background: var(--card); min-width: 0; }
+#demo-prep .dp-card > h3, #demo-prep .dp-side h3:first-of-type { margin: 0 0 var(--s3); }
+#demo-prep .dp-card ul { padding-left: 1.1rem; }
+#demo-prep .dp-card li { margin-bottom: var(--s2); }
+#demo-prep .dp-card li:last-child { margin-bottom: 0; }
+#demo-prep .dp-card ul.dp-checks { padding-left: 0; }
+#demo-prep .dp-card .dp-gap { margin: var(--s4) 0 0; border-radius: 10px; }
+#demo-prep .dp-card .dp-actions { margin-bottom: var(--s2); }
+#demo-prep .dp-card .dp-small { margin: 0; }
+.dp-didbox { border-top: 1px solid var(--line); padding-top: var(--s3); font-size: var(--fs-xs); }
+#demo-prep .dp-did { margin: var(--s2) 0 0; padding: 0; list-style: none; }
+#demo-prep .dp-did li { position: relative; padding-left: 1.1rem; margin-bottom: var(--s1); }
+#demo-prep .dp-did li::before { content: "↳"; position: absolute; left: 0; color: var(--accent); font-weight: 700; }
+.dp-rules > a { align-self: stretch; text-align: center; justify-content: center; }
+#demo-prep .dp-fit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
+#demo-prep .dp-score { grid-column: 1 / -1; display: flex; gap: var(--s4); align-items: center; padding: var(--s4); border-radius: 14px; background: var(--accent-soft); }
+#demo-prep .dp-score h3 { margin: 0; }
+#demo-prep .dp-score p { margin: var(--s1) 0 0; color: var(--muted); }
+.dp-num { flex: none; width: 60px; height: 60px; border-radius: 50%; display: grid; place-content: center; font-size: 22px; font-weight: 700; background: var(--card); border: 3px solid var(--accent); }
+#demo-prep .dp-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s2) var(--s4); margin: 0; }
+#demo-prep .dp-facts dt { color: var(--muted); }
+#demo-prep .dp-facts dd { margin: 0; font-weight: 600; }
+#demo-prep .dp-card .dp-chips { margin: 0; gap: var(--s2); }
+#demo-prep .dp-card p { margin: 0; }
+@media (max-width: 640px) { #demo-prep .dp-fit { grid-template-columns: minmax(0, 1fr); } }

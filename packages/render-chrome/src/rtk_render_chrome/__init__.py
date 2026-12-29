@@ -52,6 +52,9 @@ def page_count(pdf):
 
 
 class Pdf(Renderer):
+    settings_help = {
+        "chrome": "Path to the Google Chrome program used to print PDFs. Change it if Chrome is installed somewhere else.",
+    }
     name = "pdf"
     extension = "pdf"
     description = "PDF via headless Google Chrome, with the page count"

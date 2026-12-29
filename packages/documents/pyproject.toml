@@ -19,6 +19,7 @@ dependencies = ["rtk-core"]
 [project.scripts]
 resume-render = "rtk_documents.cli:render_main"
 resume-lint = "rtk_documents.cli:lint_main"
+resume-rules = "rtk_documents.cli:rules_main"
 
 [tool.uv.sources]
 rtk-core = { workspace = true }

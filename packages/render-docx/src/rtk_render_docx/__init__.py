@@ -7,6 +7,10 @@ from rtk_core.plugins import PluginError
 
 
 class Docx(Renderer):
+    settings_help = {
+        "font": "The font of the Word copy of a resume. It only changes the .docx file; the PDF keeps the format's font.",
+        "size": "The body text size of the Word copy, in points. It does not change the PDF.",
+    }
     name = "docx"
     extension = "docx"
     description = "Word (.docx) copy via python-docx"

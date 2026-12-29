@@ -1,0 +1,561 @@
+# Page layouts. Each one sets every layout setting.
+
+[[layout]]
+slug = "classic"
+name = "Classic"
+description = "The format as it ships: one column, rule above the name."
+[layout.design]
+columns = "one"
+order = "standard"
+header = "left"
+heading_mark = "none"
+section_space = 10.5
+margin_side = 0.95
+margin_top = 0.62
+line_height = 1.17
+top_rule = true
+dates_side = "below"
+role_line = "none"
+section_shade = false
+
+[[layout]]
+slug = "compact"
+name = "Compact"
+description = "Tighter spacing and margins to fit more on a page."
+[layout.design]
+columns = "one"
+order = "standard"
+header = "left"
+heading_mark = "none"
+section_space = 6
+margin_side = 0.6
+margin_top = 0.45
+line_height = 1.1
+top_rule = true
+dates_side = "below"
+role_line = "none"
+section_shade = false
+
+[[layout]]
+slug = "airy"
+name = "Airy"
+description = "More room between lines and sections."
+[layout.design]
+columns = "one"
+order = "standard"
+header = "left"
+heading_mark = "none"
+section_space = 17
+margin_side = 0.95
+margin_top = 0.62
+line_height = 1.3
+top_rule = true
+dates_side = "below"
+role_line = "none"
+section_shade = false
+
+[[layout]]
+slug = "centered"
+name = "Centered header"
+description = "Name and contact centered over one column."
+[layout.design]
+columns = "one"
+order = "standard"
+header = "center"
+heading_mark = "none"
+section_space = 10.5
+margin_side = 0.95
+margin_top = 0.62
+line_height = 1.17
+top_rule = false
+dates_side = "below"
+role_line = "none"
+section_shade = false
+
+[[layout]]
+slug = "right-header"
+name = "Right-aligned header"
+description = "Name and contact against the right edge."
+[layout.design]
+columns = "one"
+order = "standard"
+header = "right"
+heading_mark = "none"
+section_space = 10.5
+margin_side = 0.95
+margin_top = 0.62
+line_height = 1.17
+top_rule = true
+dates_side = "below"
+role_line = "none"
+section_shade = false
+
+[[layout]]
+slug = "band"
+name = "Header band"
+description = "Name and contact on a band of the accent color."
+[layout.design]
+columns = "one"
+order = "standard"
+header = "band"
+heading_mark = "none"
+section_space = 10.5
+margin_side = 0.75
+margin_top = 0.45
+line_height = 1.17
+top_rule = false
+dates_side = "below"
+role_line = "none"
+section_shade = false
+
+[[layout]]
+slug = "ruled"
+name = "Ruled headings"
+description = "A line under each section heading."
+[layout.design]
+columns = "one"
+order = "standard"
+header = "left"
+heading_mark = "rule"
+section_space = 10.5
+margin_side = 0.95
+margin_top = 0.62
+line_height = 1.17
+top_rule = false
+dates_side = "below"
+role_line = "none"
+section_shade = false
+
+[[layout]]
+slug = "accent-bar"
+name = "Accent bar"
+description = "A bar of color beside each section heading."
+[layout.design]
+columns = "one"
+order = "standard"
+header = "left"
+heading_mark = "bar"
+section_space = 10.5
+margin_side = 0.75
+margin_top = 0.62
+line_height = 1.17
+top_rule = true
+dates_side = "below"
+role_line = "none"
+section_shade = false
+
+[[layout]]
+slug = "skills-right"
+name = "Skills on the right"
+description = "Experience on the left, skills and education in a right column. Some application systems read columns out of order."
+[layout.design]
+columns = "skills-right"
+order = "standard"
+header = "left"
+heading_mark = "none"
+section_space = 10.5
+margin_side = 0.55
+margin_top = 0.62
+line_height = 1.17
+top_rule = true
+dates_side = "below"
+role_line = "none"
+section_shade = false
+
+[[layout]]
+slug = "skills-left"
+name = "Skills on the left"
+description = "Skills and education in a left column. Some application systems read columns out of order."
+[layout.design]
+columns = "skills-left"
+order = "standard"
+header = "left"
+heading_mark = "none"
+section_space = 10.5
+margin_side = 0.55
+margin_top = 0.62
+line_height = 1.17
+top_rule = true
+dates_side = "below"
+role_line = "none"
+section_shade = false
+
+[[layout]]
+slug = "band-sidebar"
+name = "Band and sidebar"
+description = "A header band over two columns, skills on the right. Some application systems read columns out of order."
+[layout.design]
+columns = "skills-right"
+order = "standard"
+header = "band"
+heading_mark = "none"
+section_space = 10.5
+margin_side = 0.55
+margin_top = 0.45
+line_height = 1.17
+top_rule = false
+dates_side = "below"
+role_line = "none"
+section_shade = false
+
+[[layout]]
+slug = "ruled-sidebar"
+name = "Ruled sidebar"
+description = "Centered header, ruled headings, skills on the right. Some application systems read columns out of order."
+[layout.design]
+columns = "skills-right"
+order = "standard"
+header = "center"
+heading_mark = "rule"
+section_space = 10.5
+margin_side = 0.55
+margin_top = 0.62
+line_height = 1.17
+top_rule = false
+dates_side = "below"
+role_line = "none"
+section_shade = false
+
+[[layout]]
+slug = "skills-first"
+name = "Skills first"
+description = "Skills before experience, for stack-led applications."
+[layout.design]
+columns = "one"
+order = "skills-first"
+header = "left"
+heading_mark = "none"
+section_space = 10.5
+margin_side = 0.95
+margin_top = 0.62
+line_height = 1.17
+top_rule = true
+dates_side = "below"
+role_line = "none"
+section_shade = false
+
+[[layout]]
+slug = "education-first"
+name = "Education first"
+description = "Education right after the summary, for recent graduates."
+[layout.design]
+columns = "one"
+order = "education-first"
+header = "left"
+heading_mark = "none"
+section_space = 10.5
+margin_side = 0.95
+margin_top = 0.62
+line_height = 1.17
+top_rule = true
+dates_side = "below"
+role_line = "none"
+section_shade = false
+
+[[layout]]
+slug = "minimal"
+name = "Minimal"
+description = "No rules or bars, centered, with generous margins."
+[layout.design]
+columns = "one"
+order = "standard"
+header = "center"
+heading_mark = "none"
+section_space = 13
+margin_side = 0.85
+margin_top = 0.62
+line_height = 1.17
+top_rule = false
+dates_side = "below"
+role_line = "none"
+section_shade = false
+
+[[layout]]
+slug = "dates-right"
+name = "Dates on the right"
+description = "Each role's dates sit at the end of its line, saving a line per role."
+[layout.design]
+columns = "one"
+order = "standard"
+header = "left"
+heading_mark = "none"
+section_space = 10.5
+margin_side = 0.95
+margin_top = 0.62
+line_height = 1.17
+top_rule = true
+dates_side = "right"
+role_line = "none"
+section_shade = false
+
+[[layout]]
+slug = "timeline"
+name = "Timeline"
+description = "A line runs beside each role."
+[layout.design]
+columns = "one"
+order = "standard"
+header = "left"
+heading_mark = "none"
+section_space = 10.5
+margin_side = 0.95
+margin_top = 0.62
+line_height = 1.17
+top_rule = true
+dates_side = "below"
+role_line = "line"
+section_shade = false
+
+[[layout]]
+slug = "shaded-sidebar"
+name = "Shaded sidebar"
+description = "Skills and education in a tinted right column. Some application systems read columns out of order."
+[layout.design]
+columns = "skills-right"
+order = "standard"
+header = "left"
+heading_mark = "none"
+section_space = 10.5
+margin_side = 0.55
+margin_top = 0.62
+line_height = 1.17
+top_rule = true
+dates_side = "below"
+role_line = "none"
+section_shade = true
+
+[[layout]]
+slug = "executive"
+name = "Executive"
+description = "Centered header, ruled headings and room to breathe."
+[layout.design]
+columns = "one"
+order = "standard"
+header = "center"
+heading_mark = "rule"
+section_space = 14.0
+margin_side = 0.95
+margin_top = 0.62
+line_height = 1.25
+top_rule = false
+dates_side = "right"
+role_line = "none"
+section_shade = false
+
+[[layout]]
+slug = "modern"
+name = "Modern"
+description = "Header band, accent bars and a tinted left column. Some application systems read columns out of order."
+[layout.design]
+columns = "skills-left"
+order = "standard"
+header = "band"
+heading_mark = "bar"
+section_space = 10.5
+margin_side = 0.55
+margin_top = 0.45
+line_height = 1.17
+top_rule = false
+dates_side = "below"
+role_line = "none"
+section_shade = true
+
+[[layout]]
+slug = "one-pager"
+name = "Tight one-pager"
+description = "The most on one page: small gaps and dates on the right."
+[layout.design]
+columns = "one"
+order = "standard"
+header = "left"
+heading_mark = "none"
+section_space = 5.0
+margin_side = 0.55
+margin_top = 0.4
+line_height = 1.08
+top_rule = false
+dates_side = "right"
+role_line = "none"
+section_shade = false
+
+# Cover letter layouts, named like the resume ones so the two can match.
+
+[[layout]]
+slug = "letter-classic"
+name = "Classic"
+doc_type = "letter"
+description = "The letter as the format ships: rule above a bold name."
+[layout.design]
+header = "left"
+heading_mark = "none"
+section_space = 8.25
+section_shade = false
+margin_side = 1.0
+margin_top = 0.95
+line_height = 1.55
+top_rule = true
+
+[[layout]]
+slug = "letter-compact"
+name = "Compact"
+doc_type = "letter"
+description = "Tighter lines and margins for a longer letter."
+[layout.design]
+header = "left"
+heading_mark = "none"
+section_space = 5.0
+section_shade = false
+margin_side = 0.75
+margin_top = 0.7
+line_height = 1.35
+top_rule = true
+
+[[layout]]
+slug = "letter-airy"
+name = "Airy"
+doc_type = "letter"
+description = "More room between paragraphs."
+[layout.design]
+header = "left"
+heading_mark = "none"
+section_space = 14.0
+section_shade = false
+margin_side = 1.0
+margin_top = 0.95
+line_height = 1.7
+top_rule = true
+
+[[layout]]
+slug = "letter-centered"
+name = "Centered header"
+doc_type = "letter"
+description = "Name and contact centered."
+[layout.design]
+header = "center"
+heading_mark = "none"
+section_space = 8.25
+section_shade = false
+margin_side = 1.0
+margin_top = 0.95
+line_height = 1.55
+top_rule = false
+
+[[layout]]
+slug = "letter-right-header"
+name = "Right-aligned header"
+doc_type = "letter"
+description = "Name and contact against the right edge."
+[layout.design]
+header = "right"
+heading_mark = "none"
+section_space = 8.25
+section_shade = false
+margin_side = 1.0
+margin_top = 0.95
+line_height = 1.55
+top_rule = true
+
+[[layout]]
+slug = "letter-band"
+name = "Header band"
+doc_type = "letter"
+description = "Name and contact on a band of the accent color."
+[layout.design]
+header = "band"
+heading_mark = "none"
+section_space = 8.25
+section_shade = false
+margin_side = 1.0
+margin_top = 0.6
+line_height = 1.55
+top_rule = false
+
+[[layout]]
+slug = "letter-ruled"
+name = "Ruled header"
+doc_type = "letter"
+description = "A line under name and contact."
+[layout.design]
+header = "left"
+heading_mark = "rule"
+section_space = 8.25
+section_shade = false
+margin_side = 1.0
+margin_top = 0.95
+line_height = 1.55
+top_rule = false
+
+[[layout]]
+slug = "letter-accent-bar"
+name = "Accent bar"
+doc_type = "letter"
+description = "A bar of color beside name and contact."
+[layout.design]
+header = "left"
+heading_mark = "bar"
+section_space = 8.25
+section_shade = false
+margin_side = 1.0
+margin_top = 0.95
+line_height = 1.55
+top_rule = false
+
+[[layout]]
+slug = "letter-side-header"
+name = "Side header"
+doc_type = "letter"
+description = "Name and contact in a column on the left."
+[layout.design]
+header = "side"
+heading_mark = "none"
+section_space = 8.25
+section_shade = false
+margin_side = 0.6
+margin_top = 0.95
+line_height = 1.55
+top_rule = true
+
+[[layout]]
+slug = "letter-shaded-sidebar"
+name = "Shaded sidebar"
+doc_type = "letter"
+description = "A tinted left column for name and contact."
+[layout.design]
+header = "side"
+heading_mark = "none"
+section_space = 8.25
+section_shade = true
+margin_side = 0.6
+margin_top = 0.95
+line_height = 1.55
+top_rule = false
+
+[[layout]]
+slug = "letter-executive"
+name = "Executive"
+doc_type = "letter"
+description = "Centered, ruled and roomy."
+[layout.design]
+header = "center"
+heading_mark = "rule"
+section_space = 11.0
+section_shade = false
+margin_side = 1.0
+margin_top = 0.95
+line_height = 1.55
+top_rule = false
+
+[[layout]]
+slug = "letter-minimal"
+name = "Minimal"
+doc_type = "letter"
+description = "No rules, centered, generous margins."
+[layout.design]
+header = "center"
+heading_mark = "none"
+section_space = 11.0
+section_shade = false
+margin_side = 1.1
+margin_top = 0.95
+line_height = 1.55
+top_rule = false

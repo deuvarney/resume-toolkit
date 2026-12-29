@@ -82,6 +82,8 @@ def settings_schema(cls) -> dict[str, dict[str, Any]]:
         if "type" in mine and mine["type"] != spec["type"] and "advanced" not in mine:
             spec.pop("advanced", None)  # inferred from a bare default ([] -> "list"); the declared type decides
         spec.update(mine)
+        if told := (getattr(cls, "settings_help", None) or {}).get(key):
+            spec["help"] = told
         if spec["type"] not in TYPES:
             raise ValueError(f"{getattr(cls, 'name', cls)}: setting {key!r} has unknown type {spec['type']!r}")
         spec.setdefault("label", label_of(key))

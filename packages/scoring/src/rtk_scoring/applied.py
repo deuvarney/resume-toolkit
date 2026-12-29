@@ -40,6 +40,21 @@ def company_norm(name):
 
 
 class Applied(Scorer):
+    settings_help = {
+        "applied_before_penalty": "Points taken off a job at a company you already applied to, according to your application log. Set 0 to keep the chip without changing the score.",
+        "applied_before_months": "Only applications from the last this many months count against a job. 0 counts every application, however old.",
+        "stale_pending_days": "An application still 'Pending' after this many days is labeled as not followed up.",
+        "stale_interview_days": "An application marked interviewing with no change for this many days is treated as ended.",
+        "min_name_length": "Company names shorter than this must match exactly, so a short name is not matched inside a longer one.",
+        "table": "Path to your application log (a CSV). It is read to mark companies you applied to and fill the Applications page.",
+        "dirs": "Extra folders of tailored documents. A company with a folder there also counts as applied to.",
+        "file_prefix": "The prefix on your document file names, used to tell which company a document belongs to.",
+        "ignore": "Folder or company names to leave out when working out where you have applied.",
+        "profile": "Path to your applicant profile; your current employer there gets its own chip.",
+        "stale_pending_statuses": "The statuses in your log that count as still waiting for a reply.",
+        "stale_pending_label": "The words shown for an application that was never followed up.",
+        "stale_interview_label": "The words shown for interviews that seem to have ended without an update.",
+    }
     name = "applied"
     description = '"Applied" chip from your application log and folders, and points off for a past application'
     settings_schema = {

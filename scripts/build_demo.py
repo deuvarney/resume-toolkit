@@ -411,6 +411,7 @@ REQUIRED = (
     "demo-files.js",
     "demo.js",
     "demo-prepare.js",
+    "demo-preview.js",
     "demo-answers.js",
     "demo-answers-page.js",
     "demo-next.js",
@@ -426,6 +427,8 @@ REQUIRED = (
     "data/runs.js",
     "data/persona.js",
     "data/vfs.js",
+    "data/rules.js",
+    "controls.js",
     "data/index.js",
     "data/settings.js",
     "data/applications.js",
@@ -480,13 +483,53 @@ class SiteProblem(Exception):
     """The built site failed verify_site."""
 
 
+def demo_rules():
+    """The default plugin's profiles and the fields the editor shows for them, for demo-editor.js."""
+    import rtk_format_classic
+    from rtk_core.api import Context
+    from rtk_core.paths import Paths
+    from rtk_documents import rules
+
+    with tempfile.TemporaryDirectory() as home:  # an empty home: nobody's own rules get in
+        ctx = Context(Paths(home=Path(home), repo=ROOT))
+        found, _ = rules.catalog(ctx)
+        layouts = {
+            k: [x for x in rules.layouts(ctx, k) if x["id"].startswith("default/")] for k in ("resume", "letter")
+        }
+    fields = {
+        kind: [
+            {"table": table, "key": key, "type": list(t) if isinstance(t, tuple) else t, "label": label}
+            for table, specs in (("rules", rules.specs(kind)), ("design", rules.design_specs(kind)))
+            for key, (t, label) in specs.items()
+        ]
+        for kind in ("resume", "letter")
+    }
+    # the classic format's pages, without their scripts: the demo draws on the real stylesheet
+    pages = Path(rtk_format_classic.__file__).parent
+    templates = {
+        kind: re.sub(r"(?s)<script.*?</script>\s*|<!--.*?-->\s*", "", (pages / f"{kind}.html").read_text())
+        for kind in ("resume", "letter")
+    }
+    return {
+        "profiles": [p for p in found.values() if p["source"] == "default"],
+        "fields": fields,
+        "templates": templates,
+        "layouts": layouts,
+    }
+
+
 def editor_page():
     """The server's document editor, with demo-editor.js standing in for the server."""
     tag = '<script src="shared.js"></script>'
     html = EDITOR.read_text()
     if tag not in html:
         raise ValueError("editor.html has no shared.js tag")
-    return html.replace(tag, tag + '\n<script src="data/vfs.js"></script>\n<script src="demo-editor.js"></script>', 1)
+    return html.replace(
+        tag,
+        tag
+        + '\n<script src="data/vfs.js"></script>\n<script src="data/rules.js"></script>\n<script src="controls.js"></script>\n<script src="demo-preview.js"></script>\n<script src="demo-editor.js"></script>',
+        1,
+    )
 
 
 def publish(homes, out, min_cards=1):
@@ -511,6 +554,9 @@ def publish(homes, out, min_cards=1):
             (staging / "data" / f"{day}.js").write_text(render_day(day, combined[day]))
         (staging / "data" / "runs.js").write_text(runs_script(per, combined))
         (staging / "data" / "vfs.js").write_text(f"window.DEMO_VFS = {json.dumps(vfs_files(), ensure_ascii=False)};\n")
+        (staging / "data" / "rules.js").write_text(
+            f"window.DEMO_RULES = {json.dumps(demo_rules(), ensure_ascii=False)};\n"
+        )
         (staging / "data" / "persona.js").write_text(
             f"window.DEMO_PERSONA = {json.dumps(persona(), ensure_ascii=False)};\n"
         )
@@ -532,6 +578,7 @@ def publish(homes, out, min_cards=1):
             "demo-settings-page.js",
             "demo-welcome.js",
             "demo-editor.js",
+            "demo-preview.js",
             "demo-files.js",
             "demo.css",
         ):
@@ -539,6 +586,7 @@ def publish(homes, out, min_cards=1):
         (staging / "answers.html").write_text(inject((DEMO / "answers.html").read_text()))
         (staging / "settings.html").write_text(inject((DEMO / "settings.html").read_text()))
         (staging / "engineering.html").write_text(inject((DEMO / "engineering.html").read_text()))
+        shutil.copy(EDITOR.with_name("controls.js"), staging / "controls.js")
         (staging / "editor.html").write_text(inject(editor_page()))
         (staging / "demo-boot.js").write_text(boot_script(label))
         (staging / ".nojekyll").write_text("")

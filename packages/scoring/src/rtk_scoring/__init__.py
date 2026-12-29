@@ -12,6 +12,11 @@ from .applied import Applied  # noqa: F401
 
 
 class Salary(Scorer):
+    settings_help = {
+        "salary_points": "Points a job earns when its top salary reaches the cap below; lower salaries earn a proportional share.",
+        "salary_cap": "The salary that earns all the salary points. Raising it spreads scores further among high salaries.",
+        "no_salary_points": "Points for a posting that lists no salary, so it is neither rewarded nor buried.",
+    }
     name = "salary"
     description = "Points for the top of the salary range (neutral when not listed)"
     settings_schema = {
@@ -102,6 +107,17 @@ def word_rx(names, flags=re.I):
 
 
 class Skills(Scorer):
+    settings_help = {
+        "my_skills": "The technologies you have. Each one a posting names adds points; they are matched as whole words in any case.",
+        "skill_points_each": "Points for each of your skills a job names, up to the maximum below.",
+        "skill_points_max": "The most points skills can add to one job, so a long keyword list cannot dominate the score.",
+        "from_description": "When a job has no skill tags, search its description for your skills.",
+        "common_skills": "Skills nearly every posting names (Git, CI/CD, APIs). They show on the card but earn the smaller points below.",
+        "common_points_each": "Points for each common skill. 0 means they count for nothing.",
+        "few_tools_threshold": "A posting naming fewer technologies than this is treated as written in prose, and may get the floor below.",
+        "few_tools_points": "The least stack points a prose posting gets when it names nothing you lack. 0 turns this off.",
+        "known_tools": "The technology names counted to decide whether a posting's stack is barely named.",
+    }
     name = "skills"
     description = (
         "Points per listed top skill that's one of your skills (from the posting when a job has no skill tags)"
@@ -197,6 +213,9 @@ class Skills(Scorer):
 
 
 class Level(Scorer):
+    settings_help = {
+        "level_points": "[pattern, points] rows read against the title; the first that matches wins. Reorder or change points to favor the levels you want.",
+    }
     name = "level"
     description = "Points for the title's level (first matching pattern wins)"
     settings_schema = {
@@ -226,6 +245,9 @@ class Level(Scorer):
 
 
 class TitleBonus(Scorer):
+    settings_help = {
+        "patterns": "[pattern, points] rows read against the title. Every row that matches adds its points; use negative points to push titles down.",
+    }
     name = "title_bonus"
     description = "Extra points for title patterns (all matches add up)"
     settings_schema = {
@@ -252,6 +274,17 @@ class TitleBonus(Scorer):
 
 
 class Industry(Scorer):
+    settings_help = {
+        "pattern": "A pattern naming the industries you want, such as health or fintech. A match on the job's industry adds the points below.",
+        "points": "Points added when a job is in an industry you prefer.",
+        "from_description": "For a posting with no industry tags, look for your pattern in the company's introduction.",
+        "intro_lines": "How many lines count as the introduction when a posting has no role heading to end it.",
+        "role_heading": "A pattern for the heading where the introduction ends and the role begins.",
+        "skip_lines": "A pattern for lines that do not describe the company (benefits, pay, legal notices); they are ignored.",
+        "ignore_words": "Matched words that never mean the company's industry, such as 'healthy' in 'a healthy balance'.",
+        "weak_words": "Words that often describe the job or a perk. They count only with a company cue nearby.",
+        "company_cue": "A pattern for wording that shows a sentence is about the company ('we are', 'a leading').",
+    }
     name = "industry"
     description = "Extra points when the listing's industry tags match a pattern (or, with no tags, its company intro)"
     settings_schema = {
@@ -319,6 +352,10 @@ class Industry(Scorer):
 
 
 class Remote(Scorer):
+    settings_help = {
+        "fully_remote_points": "Points added to a fully remote job.",
+        "other_remote_points": "Points added to a remote-or-hybrid job that is not fully remote.",
+    }
     name = "remote"
     description = "Points for fully remote (fewer for remote-or-hybrid)"
     settings_schema = {
@@ -337,6 +374,10 @@ class Remote(Scorer):
 
 
 class Freshness(Scorer):
+    settings_help = {
+        "fresh_hours": "A job posted within this many hours counts as fresh.",
+        "fresh_points": "Points added to a fresh posting, so new ones rank higher. 0 turns the bonus off.",
+    }
     name = "freshness"
     description = "Points for jobs posted in the last few hours"
     settings_schema = {
@@ -353,6 +394,10 @@ class Freshness(Scorer):
 
 
 class Warnings(Scorer):
+    settings_help = {
+        "penalty_per_warning": "Points taken off for each warning on a card.",
+        "penalty_per_lacking_skill": "Points taken off for each technology in the job's top skills that you lack.",
+    }
     name = "warnings"
     description = "Points off per warning and per top skill that's a stack you lack"
     settings_schema = {
@@ -374,6 +419,9 @@ class Warnings(Scorer):
 
 
 class RequiredSection(Scorer):
+    settings_help = {
+        "penalty_no_required_section": "Points taken off a posting with no requirements section, since its stack cannot be judged well.",
+    }
     name = "required_section"
     description = "Points off when the posting has no clear required section"
     settings_schema = {
@@ -398,6 +446,20 @@ TOOLS_LINE = re.compile(r"^\W*[\w&/ .-]{1,30}:\s*(?:[^,|]*[,|]){3}")
 
 
 class BackendFocus(Scorer):
+    settings_help = {
+        "backend_only_penalty": "Points taken off a role that is backend with no sign of front-end work. Set 0 if backend-only roles suit you.",
+        "mainly_backend_penalty": "Points taken off a role that leans backend but mentions some front-end work.",
+        "min_frontend_mentions": "With fewer front-end mentions than this, a backend-leaning posting counts as backend only.",
+        "mixed_frontend_mentions": "With at least this many front-end mentions, a posting counts as mixed and loses no points.",
+        "min_backend_mentions": "A posting needs at least this many backend mentions before its text alone marks it mainly backend.",
+        "backend_title": "A pattern for titles that say the role is backend.",
+        "broad_title": "A pattern for titles that say the role is wider than backend (full stack, front end, product).",
+        "backend_role_statement": "A pattern for a sentence saying the company is hiring a backend person.",
+        "backend_terms": "A pattern whose matches are counted as backend mentions in the posting.",
+        "frontend_terms": "A pattern whose matches are counted as front-end mentions in the posting.",
+        "backend_lean_title": "A pattern for titles that lean backend, such as '(Backend)' after a broader title.",
+        "backend_lean_posting": "A pattern for posting text that says the role is backend-focused.",
+    }
     name = "backend_focus"
     description = "A few points off when the job is mainly or only backend engineering"
     settings_schema = {

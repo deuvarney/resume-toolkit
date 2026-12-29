@@ -216,6 +216,9 @@ def match_form(card, forms):
 
 
 class Viewer(Output):
+    settings_help = {
+        "template": "Path to your own results page template to use in place of the shipped one. Leave empty for the shipped page.",
+    }
     name = "viewer"
     description = "Results page with filters, live progress during a run, day picker"
     defaults = {"template": ""}
