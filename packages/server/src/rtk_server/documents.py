@@ -13,10 +13,12 @@ from rtk_core.api import Context, Resume
 from rtk_core.paths import Paths
 from rtk_core.plugins import create
 from rtk_documents import rules as profiles
+from rtk_documents import sent as marks
 from rtk_documents.cli import DEFAULTS, lint
 from rtk_documents.linters import lengths
 from rtk_documents.parse import is_cover_letter, parse_letter, parse_resume
 
+from . import coverage
 from .commands import BadRequest, document
 
 
@@ -59,22 +61,67 @@ def describe(paths: Paths, path: Path, logged: dict[str, str]) -> dict[str, Any]
         "type": kind,
         "variant": variant.replace("_", " ").replace("-", " ").strip(),
         "made": [s for s in (".pdf", ".png", ".html", ".docx") if path.with_suffix(s).is_file()],
-        "sent": bool(folder) and company_key(folder) in logged and path.with_suffix(".pdf").is_file(),
+        "marked": (marked := marked_on(paths, path)),
+        "sent": bool(marked) or bool(folder) and company_key(folder) in logged and path.with_suffix(".pdf").is_file(),
     }
 
 
-def keep_pdf(path: Path) -> None:
-    """A copy of the PDF about to be replaced, in previous/ beside it."""
-    pdf = path.with_suffix(".pdf")
-    if pdf.is_file():
+def marked_on(paths: Paths, path: Path) -> str:
+    try:
+        return marks.marked(paths.home, path)
+    except ValueError as e:
+        raise BadRequest(f"can't tell which documents are marked as sent: {e}") from None
+
+
+def set_mark(paths: Paths, name: str, on: bool) -> dict[str, Any]:
+    """Mark a rendered document as sent, or take the mark off."""
+    path = document(paths, name)
+    if on and not any(path.with_suffix(s).is_file() for s in (".pdf", ".docx")):
+        raise BadRequest("render the PDF or the Word copy first: the mark locks the file you sent")
+    marked_on(paths, path)  # an unreadable record is reported, not replaced
+    return {"marked": marks.mark(paths.home, path, on)}
+
+
+def posting_coverage(
+    paths: Paths, name: str, text: str, chosen: str, vocabulary: list[str], logged: dict[str, str]
+) -> dict[str, Any]:
+    """The skills a saved posting for this document's company names: those `text` mentions, and those it doesn't."""
+    about = describe(paths, document(paths, name), logged)
+    none: dict[str, Any] = {"postings": [], "posting": "", "mentioned": [], "missing": []}
+    if not about["key"]:
+        return {**none, "note": "Postings are matched by company: open a document under tailored/<company>/."}
+    found = coverage.postings(paths, about["key"], company_key)
+    if not found:
+        return {**none, "note": f"No saved posting for {about['company']}."}
+    pick = next((p for p in found if p["id"] == chosen), found[0])
+    mentioned, missing = coverage.compare(pick["text"], text, vocabulary)
+    return {
+        "postings": [{"id": p["id"], "title": p["title"]} for p in found],
+        "posting": pick["id"],
+        "mentioned": mentioned,
+        "missing": missing,
+        "note": "" if mentioned or missing else "No skill names were recognized in this posting.",
+    }
+
+
+def keep_copy(path: Path, suffix: str = ".pdf") -> None:
+    """A copy of the PDF (or Word file) about to be replaced, in previous/ beside it."""
+    made = path.with_suffix(suffix)
+    if made.is_file():
         folder = path.parent / "previous"
         folder.mkdir(exist_ok=True)
-        shutil.copy2(pdf, folder / f"{path.stem}.{dt.datetime.now():%Y%m%d-%H%M%S}.pdf")
+        shutil.copy2(made, folder / f"{path.stem}.{dt.datetime.now():%Y%m%d-%H%M%S}{suffix}")
 
 
 def read(paths: Paths, name: str) -> dict[str, Any]:
     path = document(paths, name)
-    return {"path": name, "text": path.read_text(), "pdf": path.with_suffix(".pdf").is_file()}
+    return {
+        "path": name,
+        "text": path.read_text(),
+        "pdf": path.with_suffix(".pdf").is_file(),
+        "docx": path.with_suffix(".docx").is_file(),
+        "marked": marked_on(paths, path),
+    }
 
 
 def preview(
@@ -146,6 +193,8 @@ def save(
         path = document(paths, name)
         if path.read_text() == text:
             return
+        if day := marked_on(paths, path):
+            raise BadRequest(f"marked as sent on {day}: use Save as a copy")
         if describe(paths, path, logged)["sent"] and not sent_ok:
             raise Frozen("your application log has this company, so this document was probably sent")
         backup = path.with_name(f"{path.name}.bak-{dt.date.today():%Y%m%d}")

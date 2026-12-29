@@ -17,6 +17,24 @@
     all[path] = text;
     try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) { /* storage blocked: kept until reload */ seed[path] = text; }
   };
+  var MARKS = "jobwatch.demo.sent";
+  var marks = function () { try { return JSON.parse(localStorage.getItem(MARKS)) || {}; } catch (e) { return {}; } };
+  var sendable = {"tailored/Initech/Resume_Initech.txt": true};  // nothing is rendered here, but marking can be tried
+  // a made-up posting for the made-up tailored resume
+  var POSTING = {id: "initech-demo.md", title: "Software Engineer",
+    text: "Software Engineer at Initech. You will build React and TypeScript screens backed by Node.js services on AWS, " +
+      "with PostgreSQL, Docker and Kubernetes. GraphQL and Terraform help."};
+  var NAMES = ["AWS", "Docker", "GraphQL", "Kubernetes", "Node.js", "PostgreSQL", "React", "Terraform", "TypeScript", "Python"];
+  var escaped = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
+  var names = function (name, text) { return new RegExp("(^|[^A-Za-z0-9])" + escaped(name) + "(?![A-Za-z0-9])", "i").test(text); };
+  function coverage(path, text) {
+    if (path.indexOf("tailored/Initech/") !== 0) {
+      return {postings: [], posting: "", mentioned: [], missing: [], note: "The demo has one made-up posting, for Initech."};
+    }
+    var asked = NAMES.filter(function (n) { return names(n, POSTING.text); });
+    return {postings: [{id: POSTING.id, title: POSTING.title}], posting: POSTING.id, note: "",
+      mentioned: asked.filter(function (n) { return names(n, text); }), missing: asked.filter(function (n) { return !names(n, text); })};
+  }
   var describe = function (path) {
     var parts = path.split("/"), tailored = parts[0] === "tailored" && parts.length > 2;
     return {path: path, made: [], company: tailored ? parts[1] : "Base documents", type: /cover/i.test(path) ? "Cover letter" : "Resume",
@@ -63,11 +81,21 @@
       put(st);
       return reply(200, {id: id});
     }
-    if (u.pathname === "/api/document" && method === "GET") return reply(200, {path: path, text: docs()[path] || "", pdf: false});
+    if (u.pathname === "/api/document" && method === "GET") {
+      return reply(200, {path: path, text: docs()[path] || "", pdf: false, docx: false, sendable: !!sendable[path], marked: marks()[path] || ""});
+    }
+    if (u.pathname === "/api/coverage") { var about = JSON.parse(body); return reply(200, coverage(about.path, about.text)); }
+    if (u.pathname === "/api/sent") {
+      var all = marks();
+      if (u.searchParams.get("mark") === "1") all[path] = new Date().toISOString().slice(0, 10); else delete all[path];
+      try { localStorage.setItem(MARKS, JSON.stringify(all)); } catch (e) { /* storage blocked: the mark is lost on reload */ }
+      return reply(200, {marked: all[path] || ""});
+    }
     if (u.pathname === "/api/document") {
       if (u.searchParams.get("new") === "1" && (docs()[path] != null || !/^(base|tailored)\/[^.]+\.txt$/.test(path))) {
         return reply(400, {error: "Pick a new name under tailored/ or base/ that ends in .txt"});
       }
+      if (marks()[path]) return reply(400, {error: "Marked as sent: use Save as a copy"});
       keep(path, String(body));
       return reply(200, {ok: true});
     }

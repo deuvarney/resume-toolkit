@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from rtk_core.paths import Paths
+from rtk_documents.cli import render_main
 from rtk_server import commands
 from rtk_server.app import Server
 from rtk_server.commands import BadRequest, argv_for
@@ -328,6 +329,117 @@ def test_the_editor_previews_and_saves_without_touching_a_sent_document(server, 
     assert call(server, "PUT", "/api/document?path=tailored/Acme/New.txt&new=1", changed)[0] == 200
     for bad in (f"{DOC}&new=1", "toolkit.toml&new=1", "../outside.txt&new=1", "toolkit.toml"):
         assert call(server, "PUT", f"/api/document?path={bad}", "x")[0] == 400, bad
+
+
+def test_a_document_marked_as_sent_is_locked(server, paths, monkeypatch):
+    sent = "tailored/Initech/Resume_Initech.txt"
+    (paths.home / sent).parent.mkdir(parents=True)
+    text = (paths.home / DOC).read_text()
+    (paths.home / sent).write_text(text)
+    assert call(server, "POST", f"/api/sent?path={sent}&mark=1")[0] == 400  # nothing rendered yet
+    pdf = (paths.home / sent).with_suffix(".pdf")
+    pdf.write_bytes(b"what I sent")
+    assert call(server, "POST", f"/api/sent?path={sent}&mark=1", X_RTK=None)[0] == 403
+    status, _, body = call(server, "POST", f"/api/sent?path={sent}&mark=1")
+    day = json.loads(body)["marked"]
+    assert status == 200 and day
+    assert json.loads(call(server, "GET", f"/api/document?path={sent}")[2])["marked"] == day
+    # no override: not saving, not rendering, not with "sent=ok" or "overwrite"
+    assert call(server, "PUT", f"/api/document?path={sent}&sent=ok", (text + "x").encode())[0] == 400
+    render = {"name": "render", "path": sent, "overwrite": True}
+    assert call(server, "POST", "/api/command", json.dumps(render))[0] == 400
+    (paths.home / sent).with_suffix(".docx").write_bytes(b"word I sent")
+    assert call(server, "POST", "/api/command", json.dumps({**render, "word": True}))[0] == 400
+    assert (
+        call(server, "PUT", "/api/document?path=tailored/Initech/Resume_Initech_2.txt&new=1", text.encode())[0] == 200
+    )
+    monkeypatch.setenv("RESUME_TOOLKIT_HOME", str(paths.home))
+    with pytest.raises(SystemExit, match="marked as sent"):
+        render_main([str(paths.home / sent), "--renderers=html,docx"])
+    assert pdf.read_bytes() == b"what I sent" and (paths.home / sent).read_text() == text
+    assert json.loads(call(server, "POST", f"/api/sent?path={sent}&mark=0")[2]) == {"marked": ""}
+    assert call(server, "PUT", f"/api/document?path={sent}", (text + "x").encode())[0] == 200
+    (paths.home / "reference" / "sent.json").write_text("not json")
+    assert call(server, "PUT", f"/api/document?path={sent}", (text + "y").encode())[0] == 400  # stays locked
+
+
+def test_the_word_copy_is_made_by_the_docx_renderer(server, paths):
+    argv = argv_for(paths, {"name": "render", "path": DOC, "word": True})
+    assert argv[2:] == ["--renderers=docx", "--no-lint"]
+    assert call(server, "POST", "/api/command", json.dumps({"name": "render", "path": DOC, "word": True}))[0] == 200
+    server.runner.wait(60)
+    assert server.runner.status()["code"] == 0, server.runner.status()["output"]
+    docx = (paths.home / DOC).with_suffix(".docx")
+    status, _, body = call(server, "GET", "/" + DOC.replace(".txt", ".docx"))
+    assert status == 200 and body == docx.read_bytes() and body[:2] == b"PK"
+    assert not (paths.home / DOC).with_suffix(".pdf").exists()
+
+
+def test_posting_coverage_reports_and_changes_nothing(server, paths):
+    sent = "tailored/Initech/Resume_Initech.txt"
+    (paths.home / sent).parent.mkdir(parents=True)
+    text = "SKILLS\n➢ Backend: Node.js | Postgres | Widgetry\n"
+    (paths.home / sent).write_text(text)
+
+    def ask(doc):
+        return json.loads(call(server, "POST", "/api/coverage", json.dumps({"path": doc, "text": text}))[2])
+
+    assert "No saved posting" in ask(sent)["note"]
+    assert "tailored/" in ask(DOC)["note"]
+    folder = paths.jobs / "postings"
+    folder.mkdir(parents=True)
+    (folder / "a.md").write_text("# Engineer — Initech, Inc.\n\nNode, PostgreSQL, Kubernetes, widgetry and the rest.\n")
+    (folder / "b.md").write_text("# Engineer — Globex\n\nRust\n")
+    got = ask(sent)
+    assert [p["id"] for p in got["postings"]] == ["a.md"]
+    assert got["mentioned"] == ["Node.js", "PostgreSQL", "Widgetry"] and got["missing"] == ["Kubernetes"]
+    assert (paths.home / sent).read_text() == text
+
+
+@pytest.mark.slow
+def test_the_editor_compares_shows_coverage_and_locks(server, tmp_path, monkeypatch):
+    home = server.paths.home
+    sent = "tailored/Initech/Resume_Initech.txt"
+    (home / sent).parent.mkdir(parents=True)
+    (home / sent).write_text((home / DOC).read_text() + "\n➢ An added line about Kubernetes.\n")
+    (home / sent).with_suffix(".pdf").write_bytes(b"sent")
+    (server.paths.jobs / "postings").mkdir(parents=True)
+    (server.paths.jobs / "postings" / "a.md").write_text("# Engineer — Initech\n\nKubernetes and Rust.\n")
+    got = in_chrome(
+        server,
+        tmp_path,
+        monkeypatch,
+        "editor.html",
+        """
+        await T.wait(() => T.$$('#lengths tr').length && T.$('#text').value, 15000);
+        T.$('#doc').value = 'tailored/Initech/Resume_Initech.txt';
+        T.$('#doc').dispatchEvent(new Event('change'));
+        await T.wait(() => T.$('#text').value.includes('added line') && !T.$('#mark').disabled, 8000);
+        T.click('#t-compare');
+        await T.wait(() => T.$$('#diff li.add').length, 8000);
+        const out = {added: T.text('#diff li.add'), compare: await T.axe(document)};
+        T.click('#t-posting');
+        await T.wait(() => !T.$('#cover').hidden, 8000);
+        out.named = T.texts('#named li'); out.unnamed = T.texts('#unnamed li');
+        out.posting = await T.axe(document);
+        T.click('#mark');
+        await T.wait(() => !T.$('#locked').hidden, 8000);
+        out.locked = [T.$('#text').readOnly, T.$('#save').disabled, T.$('#render').disabled, T.text('#mark')];
+        out.axe = await T.axe(document);
+        T.click('#mark');
+        await T.wait('dialog[open] .btn.danger', 8000);
+        T.click('dialog[open] .btn.danger');
+        await T.wait(() => T.$('#locked').hidden, 8000);
+        out.unlocked = !T.$('#text').readOnly;
+        return out;
+        """,
+        "#lengths",
+        axe=True,
+    )
+    assert got["added"].endswith("An added line about Kubernetes.")
+    assert got["named"] == ["Kubernetes"] and got["unnamed"] == ["Rust"]
+    assert got["compare"] == got["posting"] == got["axe"] == []
+    assert got["locked"] == [True, True, True, "Unmark as sent"] and got["unlocked"]
 
 
 def test_the_new_commands_take_checked_values_and_problems_are_listed(server, paths):

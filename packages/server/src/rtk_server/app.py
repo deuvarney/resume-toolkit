@@ -122,10 +122,17 @@ class Server(ThreadingHTTPServer):
         the old PDF is kept in previous/."""
         if request.get("name") == "render" and not self.runner.running():
             path = document(self.paths, request.get("path"))
-            if path.with_suffix(".pdf").is_file():
+            word = bool(request.get("word"))
+            day = documents.marked_on(self.paths, path)
+            # a marked file is never made again; a first Word copy of it is still fine
+            if day and (not word or path.with_suffix(".docx").is_file()):
+                raise BadRequest(f"marked as sent on {day}: save a copy to render again")
+            if word:
+                documents.keep_copy(path, ".docx")
+            elif path.with_suffix(".pdf").is_file():
                 if documents.describe(self.paths, path, self.logged())["sent"] and not request.get("overwrite"):
                     raise documents.Frozen("this PDF was probably sent")
-                documents.keep_pdf(path)
+                documents.keep_copy(path)
                 request = {**request, "overwrite": True}
         return self.runner.start(request)
 
@@ -372,6 +379,17 @@ class Handler(BaseHTTPRequestHandler):
                 sent_ok=query.get("sent") == "ok",
             )
             return self.send_json({"ok": True})
+        if self.command == "POST" and path == "/api/sent":
+            return self.send_json(documents.set_mark(server.paths, query.get("path", ""), query.get("mark") == "1"))
+        if self.command == "POST" and path == "/api/coverage":
+            try:
+                asked = json.loads(body or b"{}")
+                name, text = str(asked["path"]), str(asked["text"])
+                chosen = str(asked.get("posting") or "")
+            except (ValueError, KeyError, TypeError, AttributeError):
+                raise BadRequest("expected a path and text") from None
+            found = documents.posting_coverage(server.paths, name, text, chosen, list(server.skills()), server.logged())
+            return self.send_json(found)
         if self.command == "PUT" and path == "/api/rules/use":
             name = query.get("path", "")
             document(server.paths, name)

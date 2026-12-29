@@ -26,7 +26,7 @@
   .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s3);align-items:start}
   @media (max-width:1000px){.cols,.head{grid-template-columns:minmax(0,1fr)}}
   .panel{overflow:hidden}
-  .tabbar{display:flex;gap:2px;padding:var(--s2) var(--s2) 0;border-bottom:1px solid var(--line)}
+  .tabbar{display:flex;flex-wrap:wrap;gap:2px;padding:var(--s2) var(--s2) 0;border-bottom:1px solid var(--line)}
   .tabbar button{border:0;border-bottom:3px solid transparent;background:transparent;color:var(--muted);padding:var(--s2) var(--s4);cursor:pointer;font-weight:600}
   .tabbar button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
   .count{display:inline-block;min-width:1.6em;margin-left:6px;border-radius:999px;background:var(--bad-soft);color:var(--bad);font-size:var(--fs-xs)}
@@ -82,6 +82,15 @@
   td{padding:4px var(--s2);border-bottom:1px solid var(--line)}
   tr.over td{font-weight:700;color:var(--bad)}
   meter{width:110px}
+  #locked{margin:0 0 var(--s3);padding:var(--s2) var(--s4);border:1px solid var(--good);border-radius:var(--r-lg);font-weight:600}
+  textarea[readonly]{color:var(--muted)}
+  .diff{list-style:none;margin:var(--s3) 0 0;padding:0;font-size:var(--fs-small)}
+  .diff li{padding:4px var(--s3);margin-bottom:3px;border-left:3px solid var(--line-strong);white-space:pre-wrap;overflow-wrap:anywhere}
+  .diff .add{border-left-color:var(--good)}.diff .del{border-left-color:var(--bad);background:var(--bad-soft)}.diff .chg{border-left-color:var(--warn);background:var(--warn-soft)}
+  .diff .same{border-left-color:transparent;color:var(--muted)}.diff s{display:block;color:var(--muted)}
+  .skillset{display:flex;flex-wrap:wrap;gap:var(--s2);list-style:none;margin:var(--s2) 0 var(--s4);padding:0;font-size:var(--fs-small)}
+  .skillset li{border:1px solid var(--line-strong);border-radius:999px;padding:2px 10px}
+  .pane h2{font-size:var(--fs-h3);margin:var(--s3) 0 0}
   #issues{list-style:none;margin:0 0 var(--s4);padding:0}
   #issues li{padding:6px var(--s3);border-left:3px solid var(--good);margin-bottom:4px;font-size:var(--fs-small)}
   #issues li.error{border-left-color:var(--bad);background:var(--bad-soft)}#issues li.warn{border-left-color:var(--warn);background:var(--warn-soft)}
@@ -109,10 +118,14 @@
         <button type="button" class="btn" id="copy">Save as a copy…</button>
         <button type="button" class="btn" id="render">Render PDF</button>
         <a class="btn" id="pdf" target="_blank" hidden>Open the PDF</a>
+        <button type="button" class="btn" id="word">Make a Word copy</button>
+        <a class="btn" id="docx" download hidden>Download the Word copy</a>
+        <button type="button" class="btn" id="mark" disabled>Mark as sent</button>
       </div>
       <p id="origin" hidden></p>
     </section>
     <p id="status" role="status"></p>
+    <p id="locked" role="status" hidden></p>
     <div id="changes" role="region" aria-label="Unsaved rule changes" hidden>
       <strong id="changed-n"></strong>
       <button type="button" class="btn sm primary" id="rules-new">Save as new rules…</button>
@@ -127,6 +140,8 @@
           <button type="button" role="tab" id="t-layout" aria-controls="p-layout" aria-selected="false" hidden>Layout</button>
           <button type="button" role="tab" id="t-design" aria-controls="p-design" aria-selected="false" hidden>Design</button>
           <button type="button" role="tab" id="t-checks" aria-controls="p-checks" aria-selected="false">Checks<span class="count" id="n-checks" hidden></span></button>
+          <button type="button" role="tab" id="t-compare" aria-controls="p-compare" aria-selected="false">Compare</button>
+          <button type="button" role="tab" id="t-posting" aria-controls="p-posting" aria-selected="false">Posting</button>
         </div>
         <div class="pane" id="p-text" role="tabpanel" aria-labelledby="t-text"><textarea id="text" aria-label="Document text" spellcheck="true"></textarea></div>
         <div class="pane" id="p-rules" role="tabpanel" aria-labelledby="t-rules" tabindex="0" hidden></div>
@@ -135,6 +150,22 @@
         <div class="pane" id="p-checks" role="tabpanel" aria-labelledby="t-checks" tabindex="0" hidden>
           <ul id="issues"></ul>
           <table><tbody id="lengths"></tbody></table>
+        </div>
+        <div class="pane" id="p-compare" role="tabpanel" aria-labelledby="t-compare" tabindex="0" hidden>
+          <label class="ff"><span>Compare with</span><select id="base"></select></label>
+          <p id="diff-n" role="status"></p>
+          <ol class="diff" id="diff"></ol>
+        </div>
+        <div class="pane" id="p-posting" role="tabpanel" aria-labelledby="t-posting" tabindex="0" hidden>
+          <label class="ff" id="postingpick" hidden><span>Saved posting</span><select id="posting"></select></label>
+          <p id="cover-note" role="status"></p>
+          <div id="cover" hidden>
+            <h2 id="named-h">In the posting and in this document</h2>
+            <ul class="skillset" id="named" aria-labelledby="named-h"></ul>
+            <h2 id="unnamed-h">In the posting, not in this document</h2>
+            <ul class="skillset" id="unnamed" aria-labelledby="unnamed-h"></ul>
+            <p class="t-muted">Only a report. Leave out anything that isn't true for you.</p>
+          </div>
         </div>
       </section>
       <section class="preview card-s" aria-label="Preview">
@@ -151,7 +182,8 @@
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var UI = window.RTKUI, el = UI.el;
-  var api = window.RTK_SERVER.api, saved = "", current = "", hasPdf = false, timer = null, asked = 0;
+  var api = window.RTK_SERVER.api, saved = "", current = "", made = {pdf: false, docx: false, marked: ""}, timer = null, asked = 0;
+  var documents = [];
   var json = function (res) {
     return res.json().then(function (j) { if (!res.ok) { var e = new Error(j.error || res.status); e.status = res.status; throw e; } return j; });
   };
@@ -165,12 +197,14 @@
   var ask = function (title, text, ok) { return UI.dialog({title: title, text: text, ok: ok, danger: true}); };
 
   // ---- tabs
-  var tabs = ["text", "rules", "layout", "design", "checks"];
+  var tabs = ["text", "rules", "layout", "design", "checks", "compare", "posting"];
   function show(name) {
     tabs.forEach(function (t) {
       $("t-" + t).setAttribute("aria-selected", String(t === name));
       $("p-" + t).hidden = t !== name;
     });
+    if (name === "compare") compare();
+    if (name === "posting") cover();
   }
   tabs.forEach(function (t) { $("t-" + t).addEventListener("click", function () { show(t); }); });
 
@@ -200,15 +234,131 @@
         return el("tr", over ? {"class": "over"} : {}, [el("td", {}, (over ? "OVER: " : "") + r[0]), el("td", {}, r[2] ? meter : ""), el("td", {}, r[1] + " / " + (r[2] || "–"))]);
       }));
       say("");
+      if (!$("p-posting").hidden) cover();
     }).catch(function (e) { say(e.message); });
   }
 
+  // ---- what you sent stays as it is
+  function paint() {
+    var locked = !!made.marked, file = function (suffix) { return current.replace(/\.txt$/, suffix).split("/").map(q).join("/"); };
+    $("text").readOnly = locked;
+    $("save").disabled = locked || !dirty();
+    $("render").disabled = locked;
+    $("word").disabled = locked && made.docx;
+    $("pdf").hidden = !made.pdf; $("pdf").href = file(".pdf");
+    $("docx").hidden = !made.docx; $("docx").href = file(".docx");
+    var sendable = made.pdf || made.docx || made.sendable;  // the demo renders nothing, and says which can be tried
+    $("mark").disabled = !(locked || sendable);
+    $("mark").textContent = locked ? "Unmark as sent" : "Mark as sent";
+    $("mark").title = locked || sendable ? "" : "Render the PDF or the Word copy first";
+    $("locked").hidden = !locked;
+    $("locked").textContent = locked ? "Marked as sent on " + made.marked + ". This file is locked: use Save as a copy to change it." : "";
+  }
+  function mark(on) {
+    return api("POST", "/api/sent?path=" + q(current) + "&mark=" + (on ? 1 : 0)).then(json)
+      .then(function (r) { made.marked = r.marked; paint(); say(on ? "" : "The mark is off."); })
+      .catch(function (e) { say(e.message); });
+  }
+  $("mark").addEventListener("click", function () {
+    if (made.marked) {
+      return ask("Unmark this document?", "It can then be changed and rendered over, so what you sent may be lost.", "Unmark")
+        .then(function (yes) { if (yes) mark(false); });
+    }
+    if (dirty()) return say("Save or undo your text changes first.");
+    mark(true);
+  });
+
+  // ---- what changed against the base document
+  var baseText = null, baseFor = "";
+  var isLetter = function (path) { return /cover/i.test(path); };
+  function bases() {
+    var found = documents.filter(function (d) { return d.path.indexOf("base/") === 0 && d.path !== current && isLetter(d.path) === isLetter(current); });
+    found.sort(function (a, b) { return (a.variant ? 1 : 0) - (b.variant ? 1 : 0); });
+    $("base").replaceChildren.apply($("base"), found.map(function (d) { return el("option", {value: d.path}, d.path.slice(5)); }));
+    return found.length;
+  }
+  // lines of a against lines of b, as [kind, old line, new line]: a longest-common-subsequence diff
+  function diff(a, b) {
+    var n = a.length, m = b.length, lcs = [], i, j;
+    for (i = n; i >= 0; i--) {
+      lcs[i] = new Array(m + 1).fill(0);
+      if (i < n) for (j = m - 1; j >= 0; j--) lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+    }
+    var out = [], gone = [], come = [];
+    var flush = function () {
+      for (var k = 0; k < Math.max(gone.length, come.length); k++) {
+        out.push(k >= gone.length ? ["add", "", come[k]] : k >= come.length ? ["del", gone[k], ""] : ["chg", gone[k], come[k]]);
+      }
+      gone = []; come = [];
+    };
+    for (i = 0, j = 0; i < n || j < m;) {
+      if (i < n && j < m && a[i] === b[j]) { flush(); out.push(["same", a[i], b[j]]); i++; j++; }
+      else if (j >= m || (i < n && lcs[i + 1][j] >= lcs[i][j + 1])) gone.push(a[i++]);
+      else come.push(b[j++]);
+    }
+    flush();
+    return out;
+  }
+  function drawDiff() {
+    var lines = function (t) { return t.split("\n").map(function (x) { return x.trimEnd(); }).filter(Boolean); };
+    var rows = diff(lines(baseText), lines($("text").value)), count = {add: 0, del: 0, chg: 0}, items = [], same = 0;
+    var LABEL = {add: ["+ ", "Added: "], del: ["− ", "Removed: "], chg: ["~ ", "Changed: "]};
+    var skipped = function () { if (same) items.push(el("li", {"class": "same"}, same + (same === 1 ? " line" : " lines") + " unchanged")); same = 0; };
+    rows.forEach(function (r) {
+      if (r[0] === "same") return same++;
+      skipped();
+      count[r[0]]++;
+      var parts = [el("span", {"aria-hidden": "true"}, LABEL[r[0]][0]), el("span", {"class": "sr-only"}, LABEL[r[0]][1])];
+      if (r[0] === "chg") parts.push(el("s", {}, [el("span", {"class": "sr-only"}, "was "), r[1]]), el("span", {}, r[2]));
+      else parts.push(el("span", {}, r[0] === "del" ? r[1] : r[2]));
+      items.push(el("li", {"class": r[0]}, parts));
+    });
+    skipped();
+    $("diff").replaceChildren.apply($("diff"), items);
+    $("diff-n").textContent = count.add + count.del + count.chg
+      ? count.chg + " changed, " + count.add + " added, " + count.del + " removed (+ added, − removed, ~ changed)"
+      : "No differences.";
+  }
+  function compare() {
+    if (!current) return;
+    var want = $("base").value;
+    if (!want) { $("diff").replaceChildren(); $("diff-n").textContent = "There is no other base document of this kind under base/."; return; }
+    if (want === baseFor && baseText !== null) return drawDiff();
+    get("/api/document?path=" + q(want)).then(function (d) {
+      if ($("base").value !== want) return;
+      baseFor = want; baseText = d.text; drawDiff();
+    }).catch(function (e) { $("diff-n").textContent = e.message; });
+  }
+  $("base").addEventListener("change", compare);
+
+  // ---- the saved posting's skills
+  var covered = 0;
+  function cover() {
+    if (!current) return;
+    var n = ++covered, path = current;
+    api("POST", "/api/coverage", JSON.stringify({path: path, text: $("text").value, posting: $("posting").value})).then(json).then(function (c) {
+      if (n !== covered || path !== current) return;
+      $("postingpick").hidden = c.postings.length < 2;
+      $("posting").replaceChildren.apply($("posting"), c.postings.map(function (p) { return el("option", {value: p.id}, p.title); }));
+      $("posting").value = c.posting;
+      $("cover-note").textContent = c.note;
+      $("cover").hidden = !c.posting || !!c.note;
+      [["named", c.mentioned], ["unnamed", c.missing]].forEach(function (x) {
+        $(x[0]).replaceChildren.apply($(x[0]), (x[1].length ? x[1] : ["None"]).map(function (s) { return el("li", {}, s); }));
+      });
+    }).catch(function (e) { $("cover-note").textContent = e.message; $("cover").hidden = true; });
+  }
+  $("posting").addEventListener("change", cover);
+
   function open(path) {
     return get("/api/document?path=" + q(path)).then(function (d) {
-      current = d.path; saved = d.text; hasPdf = d.pdf;
-      $("text").value = d.text; $("doc").value = d.path; $("save").disabled = true;
-      $("pdf").hidden = !d.pdf;
-      $("pdf").href = d.path.replace(/\.txt$/, ".pdf").split("/").map(q).join("/");
+      current = d.path; saved = d.text; made = d;
+      $("text").value = d.text; $("doc").value = d.path;
+      paint();
+      bases(); baseText = null;
+      $("posting").replaceChildren();
+      if (!$("p-compare").hidden) compare();
+      if (!$("p-posting").hidden) cover();
       say("");
       history.replaceState(null, "", "editor.html?path=" + q(d.path));
       return loadRules().then(preview);
@@ -461,6 +611,7 @@
   }
   function load() {
     return get("/api/documents").then(function (docs) {
+      documents = docs;
       var groups = {};
       $("doc").replaceChildren();
       docs.forEach(function (d) {
@@ -471,7 +622,11 @@
       return docs;
     });
   }
-  $("text").addEventListener("input", function () { $("save").disabled = !dirty(); later(); });
+  $("text").addEventListener("input", function () {
+    $("save").disabled = !!made.marked || !dirty();
+    if (!$("p-compare").hidden) compare();
+    later();
+  });
   $("doc").addEventListener("change", function () {
     var want = $("doc").value;
     if (!dirty() && !unsavedSettings()) return open(want);
@@ -486,17 +641,26 @@
         .catch(function (e) { say(e.message); });
     });
   });
-  var rendering = window.RTK_SERVER.ui.runner(function (s) {
-    hasPdf = hasPdf || s.code === 0 || s.code === 1 || s.code === 2;
-    $("pdf").hidden = !hasPdf;
+  var rendering = window.RTK_SERVER.ui.runner(function () {
+    var path = current;  // what the command made, read from the folder
+    get("/api/document?path=" + q(path)).then(function (d) {
+      if (path !== current) return;
+      made = d;
+      paint();
+    }).catch(function (e) { say(e.message); });
   });
   $("status").after(rendering.box);
   $("render").addEventListener("click", function () {
     save().then(function (ok) { if (ok) rendering.start({name: "render", path: current}); });
   });
+  $("word").addEventListener("click", function () {
+    save().then(function (ok) { if (ok) rendering.start({name: "render", path: current, word: true}); });
+  });
   window.addEventListener("beforeunload", function (e) { if (dirty() || unsavedSettings()) { e.preventDefault(); e.returnValue = ""; } });
   UI.select($("doc"));
   UI.select($("rules"));
+  UI.select($("base"));
+  UI.select($("posting"));
   var opened = location.hash.slice(1);  // editor.html#design opens that tab
   if (tabs.indexOf(opened) >= 0) show(opened);
   load().then(function (docs) {
