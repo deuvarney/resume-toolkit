@@ -1062,6 +1062,11 @@ function prepareText(j) {
 async function prepareApplication(j) {
   // The public demo page (demo/demo.js) swaps in a simulated version; see docs/demo-mode.md.
   if (window.JOBWATCH_DEMO && window.JOBWATCH_DEMO.prepare) return window.JOBWATCH_DEMO.prepare(j);
+  // toolkit-server (server.js) can read the form itself, for this one job
+  if (window.RTK_SERVER && window.RTK_SERVER.prepare) {
+    return window.RTK_SERVER.prepare({title: j.title, company: j.company, url: companySite(j) || httpsUrl(j.url),
+      posting: j.posting || "", request: prepareText(j)});
+  }
   toast(await copyText(prepareText(j))
     ? "Copied: the fetch command, the saved posting and a tailoring request. Nothing was fetched."
     : "Couldn't reach the clipboard");
@@ -1114,6 +1119,7 @@ async function copyText(text) {
 
 // Absolute path of a saved posting (jobs/postings/<id>.md) on this disk.
 function postingPath(j) {
+  if (j.posting && window.RTK_SERVER) return `${window.RTK_SERVER.homePath}/jobs/${j.posting}`;  // served by toolkit-server
   if (!j.posting || location.protocol !== "file:") return null;
   try { return decodeURIComponent(new URL(j.posting, location.href).pathname); } catch (e) { return null; }
 }
@@ -1885,7 +1891,8 @@ const waiting = () => toLog().length + pend("rating").length + pend("layoff").le
 
 function updateLog() {
   const n = waiting(), any = n || loggedMarks().length || PENDING.length;
-  $("openlog").classList.toggle("hidden", !any);
+  // with toolkit-server everything is written as it is added: the button is only for what couldn't be
+  $("openlog").classList.toggle("hidden", !(window.RTK_SERVER ? n : any));
   $("logcount").textContent = n;
   $("logcount").classList.toggle("hidden", !n);
   $("openlog").firstChild.textContent = n ? "To save" : "Saved";
@@ -2452,9 +2459,16 @@ async function onApplied(j, undoMark) {
   if (dup) {
     m.logged = true; saveMarks();
     toast(`Already logged on ${dup.applied || "an unknown date"}${dup.status ? ` (${dup.status})` : ""}, so it wasn't added again`, undoMark,
-      ["Add anyway", () => { m.logged = false; saveMarks(); toast("Added to To save as a new application", null, ["Open", openLog]); }]);
+      ["Add anyway", async () => {
+        m.logged = false; saveMarks();
+        if (!await writeApplied(m, undoMark)) toast("Added to To save as a new application", null, ["Open", openLog]);
+      }]);
     return true;
   }
+  return writeApplied(m, undoMark);
+}
+// One applied job's row, written now when the log is connected. False: it waits in To save.
+async function writeApplied(m, undoMark) {
   if (!isConnected("applications")) return false;
   try {
     const undoFile = await changeFile("applications", appendRows("applications", [csvRow(m)]));
@@ -2908,9 +2922,29 @@ function companies() {
     c.jobs.push(j);
     c.best = Math.max(c.best, j.score ?? 0);
   }
-  const needs = c => !pendingFor(c.name, "rating").length && (!c.signals || !c.signals.ratings.length || c.signals.ratings.every(x => x.stale));
+  const needs = c => !enteredFor(c.name, "rating").length && (!c.signals || !c.signals.ratings.length || c.signals.ratings.every(x => x.stale));
   return [...by.values()].map(c => ({...c, needs: needs(c)})).sort((a, b) => (b.needs - a.needs) || (b.best - a.best));
 }
+
+// A rating or notice just added: written to its file at once when that file is connected (as "Applied" is);
+// otherwise, or when writing fails, it waits in To save.
+async function saveEntry(p, what) {
+  const waits = why => toast(`${why}${what} is waiting in To save`, null, ["Open", () => { $("codlg").close(); openLog(); }]);
+  if (!isConnected(p.kind)) return waits("");
+  try {
+    const undo = await changeFile(p.kind, appendRows(p.kind, [p.kind === "rating" ? ratingRow(p) : layoffRow(p)]));
+    p.saved = true; savePending();
+    toast(`${what} added to ${relPath(p.kind)}`, async () => {
+      try { await undo(); } catch (e) { toast(e.message); return; }
+      PENDING = PENDING.filter(x => x.id !== p.id); savePending();
+    });
+  } catch (e) { waits(`${e.message} · `); }
+}
+// Entries to show under a company: those waiting, and those written today (the cards pick them up when redrawn).
+const enteredFor = (company, kind) => PENDING.filter(p => p.kind === kind && p.company.toLowerCase() === company.toLowerCase() &&
+  (!p.saved || (p.checked || p.entered) === today()));
+const enteredLine = (p, text, file) => h("div", {class: "queued", tip: p.saved ? `Written to ${file}; the cards show it after the day is redrawn` :
+  `Waiting in To save; not in ${file} yet`}, `${p.saved ? "✓" : "＋"} ${text}`);
 
 // The add form under a company's row: a rating you read, or a layoff notice.
 function field(label, input) { return h("label", {class: "ff"}, h("span", {}, label), input); }
@@ -2934,8 +2968,9 @@ function addForm(c) {
       if (!source) { other.reportValidity(); other.focus(); return; }
       PENDING.push({kind: "rating", id: crypto.randomUUID(), company: c.name, source, rating: (+v.rating.value).toFixed(1),
         reviews: v.reviews.value, checked: v.checked.value, url: v.url.value.trim(), notes: v.notes.value.trim(), saved: false});
+      const added = PENDING.at(-1);
       addedTo(c);
-      toast(`${source} ${(+v.rating.value).toFixed(1)} for ${c.name} is waiting in To save`, null, ["Open", () => { $("codlg").close(); openLog(); }]);
+      saveEntry(added, `${source} ${added.rating} for ${c.name}`);
     }}, "Add rating"));
   const w = {};
   const winp = (key, attrs) => (w[key] = h("input", attrs));
@@ -2950,8 +2985,9 @@ function addForm(c) {
       if (!w.notice_date.reportValidity()) return;
       PENDING.push({kind: "layoff", id: crypto.randomUUID(), company: c.name, notice_date: w.notice_date.value, workers: w.workers.value,
         state: w.state.value.trim(), url: w.url.value.trim(), notes: w.notes.value.trim(), entered: today(), saved: false});
+      const added = PENDING.at(-1);
       addedTo(c);
-      toast(`Notice for ${c.name} is waiting in To save`, null, ["Open", () => { $("codlg").close(); openLog(); }]);
+      saveEntry(added, `Notice for ${c.name}`);
     }}, "Add notice"));
   return h("div", {class: "addrow"}, rating, layoff,
     h("p", {class: "hint"}, "Dates default to today. Enter what the page shows; don't estimate."));
@@ -2967,13 +3003,13 @@ function renderCompanies() {
       .map(([val, l]) => h("option", {value: val, selected: val === CO_SCOPE}, l)));
   const ratingCell = c => {
     const rs = (c.signals && c.signals.ratings) || [];
-    const queued = pendingFor(c.name, "rating").map(p => h("div", {class: "queued", tip: "Waiting in To save; not in the ratings file yet"}, `＋ ${p.source} ${p.rating}`));
+    const queued = enteredFor(c.name, "rating").map(p => enteredLine(p, `${p.source} ${p.rating}`, "the ratings file"));
     if (!rs.length) return [h("span", {class: "norating"}, "unrated"), queued];
     return [h("span", {}, ratingBadge(c.signals).slice(1)), queued];
   };
   const layoffCell = c => {
     const L = c.signals && c.signals.layoffs;
-    const queued = pendingFor(c.name, "layoff").map(p => h("div", {class: "queued", tip: "Waiting in To save; not in your layoff files yet"}, `＋ notice ${p.notice_date}`));
+    const queued = enteredFor(c.name, "layoff").map(p => enteredLine(p, `notice ${p.notice_date}`, "your layoff files"));
     if (!L) return [h("span", {class: "t-muted", tip: "No notices for this company in user/reference/layoffs/.\nThat only covers the files you've downloaded or added."}, "none on file"), queued];
     return [h("span", {class: "rating low", tip: () => [h("div", {class: "t-head"}, "Layoff notices"), h("ul", {}, L.detail.map(x => h("li", {}, x)))]},
       `${plural(L.events, "notice")}, latest ${L.latest}`), queued];
@@ -2995,7 +3031,7 @@ function renderCompanies() {
       h("span", {class: "t-muted"}, `${plural(list.length, "company")} · ${todo.length} unrated or stale`)),
     dlgIntro("Ratings and layoff notices for the companies in view. Nothing here is fetched.",
       "Ratings come from user/reference/company-ratings.csv and layoff notices from the files in user/reference/layoffs/. " +
-      "Open a research link, then use Add… to record what you saw (it waits in To save). Or copy a request and your agent " +
+      "Open a research link, then use Add… to record what you saw (it is written to your file when that is connected, and waits in To save otherwise). Or copy a request and your agent " +
       "looks the ratings up (a few companies at a time)."),
     h("div", {class: "tablewrap"},
     list.length ? dtable(["Company", "Roles", "Best", "Rating", "Layoffs", "Research", ""], rows)

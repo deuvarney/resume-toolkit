@@ -19,7 +19,12 @@ about you lives there and never in git; see `examples/README.md` for each file.
 
 ## Use
 
+Two ways, on the same files: **pages only** (static pages you open from disk, nothing running) or
+**with the local server**, which connects your files in any browser and adds buttons for the commands
+([packages/server](packages/server/README.md)).
+
 ```
+uv run toolkit-server                     # the pages plus a Toolkit tab, on this machine only
 scripts/jobwatch.sh                       # job watcher, default profile (opens the results page)
 scripts/jobwatch.sh --profile boards      # another combination of plugins
 uv run resume-render user/tailored/Acme/Resume_Acme.txt   # .html .pdf .png .md, plus the resume checker
@@ -50,6 +55,7 @@ packages/
   render-chrome/   renderers: PDF and PNG via headless Chrome
   render-docx/     renderer: Word (.docx)
   apply/           application helper (`ats fetch`, `harvest`, `catalog`)
+  server/          optional local server for the pages and commands (`toolkit-server`)
 docs/              guides (writing a job source)
 examples/          a fictional user's version of every input (copied by `toolkit init`), source template
 tests/             repo-level tests: baselines on your data, privacy guard, samples

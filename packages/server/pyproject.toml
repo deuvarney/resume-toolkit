@@ -1,0 +1,20 @@
+[project]
+name = "rtk-server"
+version = "0.0.2"
+description = "Optional local server: the toolkit's pages with their files connected, and buttons for its commands."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["rtk-core", "rtk-documents", "rtk-outputs"]
+
+[project.scripts]
+toolkit-server = "rtk_server.cli:main"
+
+[tool.uv.sources]
+rtk-core = { workspace = true }
+rtk-documents = { workspace = true }
+rtk-outputs = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

@@ -184,4 +184,4 @@ def test_the_engineering_page_reads_well_in_both_themes(run_page):
             timeout=120,
         )
         assert got["h2"] == ["Architecture", "Workflows", "Tech and safeguards", "Coming next"]
-        assert got["flows"] == 6 and got["wide"] is True and got["axe"] == []
+        assert got["flows"] == 7 and got["wide"] is True and got["axe"] == []
