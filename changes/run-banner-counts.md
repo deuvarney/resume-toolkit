@@ -1,0 +1,1 @@
+- **Run banner**: says how many new jobs are matches and how many were rejected, so it agrees with the pills.
