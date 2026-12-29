@@ -1,0 +1,297 @@
+"""toolkit-server: who it answers, which files it touches, which commands it runs, and the real pages against a
+real server in headless Chrome. The home folder is a copy of the sample user; no request leaves this machine."""
+
+import http.client
+import importlib.util
+import json
+import shutil
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+from rtk_core.paths import Paths
+from rtk_server import commands
+from rtk_server.app import Server
+from rtk_server.commands import BadRequest, argv_for
+from rtk_server.files import Files, NotAllowed
+
+ROOT = Path(__file__).resolve().parents[3]
+_spec = importlib.util.spec_from_file_location("page_harness", ROOT / "packages" / "outputs" / "tests" / "conftest.py")
+harness = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(harness)
+
+LOG = "reference/applications.csv"
+
+
+@pytest.fixture
+def paths(tmp_path):
+    home = tmp_path / "home"
+    shutil.copytree(ROOT / "examples" / "user", home)
+    shutil.rmtree(home / "jobs", ignore_errors=True)
+    return Paths(home=home, repo=ROOT)
+
+
+@pytest.fixture
+def server(paths):
+    srv = Server(paths, 0)
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    yield srv
+    srv.shutdown()
+    srv.server_close()
+
+
+def call(server, method, path, body=None, key=True, **headers):
+    conn = http.client.HTTPConnection("127.0.0.1", server.port, timeout=30)
+    send = {"X-RTK-Key": server.key} if key else {}
+    if method in ("PUT", "POST"):
+        send["X-RTK"] = "1"
+    send.update({k.replace("_", "-"): v for k, v in headers.items()})
+    conn.request(method, path, body=body, headers={k: v for k, v in send.items() if v is not None})
+    res = conn.getresponse()
+    out = res.status, dict(res.getheaders()), res.read()
+    conn.close()
+    return out
+
+
+def test_only_the_key_from_the_printed_address_gets_in(server):
+    assert call(server, "GET", "/index.html", key=False)[0] == 403
+    assert call(server, "GET", "/data/applications.js", key=False)[0] == 403
+    assert call(server, "GET", "/?key=wrong", key=False)[0] == 403
+    status, headers, _ = call(server, "GET", f"/?key={server.key}", key=False)
+    cookie = headers["Set-Cookie"]
+    assert status == 303 and headers["Location"] == "/index.html"
+    assert "HttpOnly" in cookie and "SameSite=Strict" in cookie
+    status, headers, body = call(server, "GET", "/index.html", key=False, Cookie=cookie.split(";")[0])
+    assert status == 200 and headers["Cross-Origin-Resource-Policy"] == "same-origin"
+    assert b"server.js" in body and server.key.encode() not in body  # the key is never written into a page
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"Host": "evil.example"},
+        {"Origin": "http://evil.example"},
+        {"Sec_Fetch_Site": "cross-site", "Sec_Fetch_Dest": "script"},  # <script src> from another site
+        {"Sec_Fetch_Site": "same-site", "Sec_Fetch_Dest": "empty"},  # another port on this machine
+    ],
+)
+def test_other_sites_are_refused_even_with_the_cookie(server, headers):
+    assert call(server, "GET", "/data/applications.js", **headers)[0] == 403
+
+
+def test_a_link_from_elsewhere_opens_a_page_but_reads_no_data(server):
+    nav = {"Sec_Fetch_Site": "cross-site", "Sec_Fetch_Dest": "document"}
+    assert call(server, "GET", "/index.html", **nav)[0] == 200
+    assert call(server, "GET", "/data/applications.js", **nav)[0] == 403
+
+
+def test_a_change_needs_the_header_another_site_cannot_add(server, paths):
+    before = (paths.home / LOG).read_bytes()
+    assert call(server, "PUT", f"/api/file?path={LOG}", b"x", X_RTK=None)[0] == 403
+    assert call(server, "POST", "/api/command", json.dumps({"name": "version"}), X_RTK=None)[0] == 403
+    assert (paths.home / LOG).read_bytes() == before
+
+
+def test_the_pages_files_can_be_read_written_and_backed_up(server, paths):
+    status, headers, body = call(server, "GET", f"/api/file?path={LOG}")
+    assert status == 200 and body == (paths.home / LOG).read_bytes() and int(headers["X-Modified"]) > 0
+    text = "company,role,salary,applied,updated,status,url\r\nAcme,Engineer,,2026-01-05,,Pending,\r\n"
+    assert call(server, "PUT", f"/api/file?path={LOG}", text.encode())[0] == 200
+    assert (paths.home / LOG).read_bytes() == text.encode()  # line endings kept
+    assert call(server, "PUT", f"/api/file?path={LOG}.bak-20260105", b"old")[0] == 200
+    listed = json.loads(call(server, "GET", "/api/list?dir=reference")[2])
+    assert "applications.csv" in listed and "applications.csv.bak-20260105" in listed
+    assert "applicant-profile.toml" not in listed
+    assert call(server, "GET", "/api/file?path=jobs/marks.json")[0] == 404  # not made yet
+    assert call(server, "PUT", "/api/file?path=jobs/marks.json", b"{}")[0] == 200
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "reference/applicant-profile.toml",
+        "base/Resume_Base.txt",
+        "../secrets.txt",
+        "/etc/passwd",
+        "reference/applications.csv.bak-x",
+        "reference/../toolkit.toml",
+    ],
+)
+def test_no_other_file_is_reachable_through_the_file_api(server, paths, name):
+    assert call(server, "GET", f"/api/file?path={name}")[0] == 403
+    assert call(server, "PUT", f"/api/file?path={name}", b"x")[0] == 403
+
+
+@pytest.mark.parametrize("path", ["/data/../../toolkit.toml", "/data/%2e%2e/%2e%2e/toolkit.toml", "/tailored/../toolkit.toml",
+                                  "/base/%2e%2e/toolkit.toml", "/logs/jobwatch.log", "/toolkit.toml"])  # fmt: skip
+def test_served_folders_cannot_be_left(server, path):
+    assert call(server, "GET", path)[0] == 404
+
+
+def test_a_configured_log_outside_the_usual_place_is_the_one_served(paths, tmp_path):
+    config = paths.config.read_text()
+    elsewhere = tmp_path / "elsewhere.csv"
+    paths.config.write_text(config.replace('table = "reference/applications.csv"', f'table = "{elsewhere}"'))
+    files = Files(paths)
+    assert files.kinds()["applications"] == elsewhere.as_posix()
+    files.write(elsewhere.as_posix(), b"x")
+    with pytest.raises(NotAllowed):
+        files.write(LOG, b"x")
+
+
+def test_data_files_are_built_from_the_files_as_they_are_now(server, paths):
+    (paths.home / LOG).write_text(
+        "company,role,salary,applied,updated,status,url\nInitech,Engineer,,2026-01-05,,Pending,\n"
+    )
+    assert b"Initech" in call(server, "GET", "/data/applications.js")[2]
+    assert b'"profiles"' in call(server, "GET", "/data/settings.js")[2]
+    assert b"JOBWATCH.days = []" in call(server, "GET", "/data/index.js")[2]  # no run yet
+
+
+def test_commands_are_a_fixed_list_with_checked_values(paths):
+    assert argv_for(paths, {"name": "run", "profile": "default", "days": 3, "max_jobs": 5, "dry_run": True}) == [
+        "jobwatch", "--no-open", "--profile=default", "--days=3", "--max-jobs=5", "--dry-run"]  # fmt: skip
+    assert argv_for(paths, {"name": "rebuild", "day": "2026-01-05"}) == [
+        "jobwatch",
+        "--no-open",
+        "--rebuild=2026-01-05",
+    ]
+    for bad in (
+        {"name": "rm"},
+        {"name": "run", "days": 2},
+        {"name": "run", "max_jobs": "5"},
+        {"name": "run", "profile": "a b; rm"},
+        {"name": "rebuild", "day": "2026-13-01"},
+        {"name": "lint", "path": "../x.txt"},
+        {"name": "render", "path": "toolkit.toml"},
+        {"name": "fetch", "url": "file:///etc/passwd"},
+        {"name": "fetch", "url": "--max-requests=900"},
+    ):
+        with pytest.raises(BadRequest):
+            argv_for(paths, bad)
+
+
+def test_an_existing_pdf_is_only_replaced_when_asked(paths):
+    resume = "base/Resume_Base.txt"
+    assert argv_for(paths, {"name": "render", "path": resume})[0] == "resume-render"
+    (paths.home / resume).with_suffix(".pdf").write_bytes(b"%PDF sent")
+    with pytest.raises(BadRequest, match="already exists"):
+        argv_for(paths, {"name": "render", "path": resume})
+    assert argv_for(paths, {"name": "render", "path": resume, "overwrite": True})[0] == "resume-render"
+
+
+@pytest.mark.slow
+def test_a_command_runs_once_at_a_time_and_reports_its_output(server):
+    status, _, body = call(server, "POST", "/api/command", json.dumps({"name": "lint", "path": "base/Resume_Base.txt"}))
+    assert status == 200 and json.loads(body)["running"]
+    assert call(server, "POST", "/api/command", json.dumps({"name": "version"}))[0] == 409
+    server.runner.wait(60)
+    done = json.loads(call(server, "GET", "/api/command")[2])
+    assert done["running"] is False and done["code"] == 0 and done["output"], done
+    assert call(server, "POST", "/api/command", json.dumps({"name": "version"}))[0] == 200
+    server.runner.wait(60)
+    assert "0.0." in "\n".join(server.runner.status()["output"])
+
+
+def test_stop_interrupts_the_command_as_ctrl_c_would(paths, monkeypatch):
+    monkeypatch.setattr(commands, "LAUNCH", commands.SETUP + "import time; print('up', flush=True); time.sleep(60)")
+    runner = commands.Runner(paths)
+    runner.start({"name": "version"})
+    for _ in range(200):
+        if runner.lines:
+            break
+        time.sleep(0.05)
+    runner.stop()
+    runner.wait(20)
+    status = runner.status()
+    assert status["running"] is False and status["code"] in (130, -2, 1)
+    assert "KeyboardInterrupt" in "\n".join(status["output"])
+
+
+def in_chrome(server, tmp_path, monkeypatch, page, script, ready, axe=False):
+    """Open a page of the running server in headless Chrome and run `script` in it."""
+    if not harness.CHROME:
+        pytest.skip("Chrome not installed")
+    test_js = (
+        harness.HARNESS
+        + "\naddEventListener('load', async () => {\n  let out;\n  try {\n"
+        + f"    await T.wait({json.dumps(ready)}, 15000);\n    out = {{ok: true, value: await (async () => {{\n{script}\n    }})()}};\n"
+        + "  } catch (e) { out = {ok: false, error: String(e && e.stack || e)}; }\n"
+        + "  const pre = document.createElement('pre'); pre.id = '__result'; pre.textContent = JSON.stringify(out); document.body.append(pre);\n});\n"
+    )
+    real = server.page
+    if axe:
+        test_js = harness.AXE.read_text().replace("</script", "<\\/script") + "\n" + test_js
+    tag = b"<head>\n<script>" + test_js.encode() + b"</script>"
+    monkeypatch.setattr(server, "page", lambda name: real(name).replace(b"<head>", tag, 1))
+    url = server.url if page == "index.html" else server.url.replace("/?", f"/{page}?")
+    return harness.result_of(harness.chrome_dom(url, tmp_path / "profile", timeout=90))
+
+
+@pytest.mark.slow
+def test_the_results_page_is_connected_and_writes_the_log_with_a_backup(server, paths, tmp_path, monkeypatch):
+    before = (paths.home / LOG).read_text()
+    got = in_chrome(
+        server,
+        tmp_path,
+        monkeypatch,
+        "index.html",
+        """
+        await T.wait(() => typeof isConnected === 'function' && isConnected('applications') && document.querySelector('a[href="toolkit.html"]'), 15000);
+        await changeFile('applications', appendRows('applications', ['Initech,Engineer,,2026-01-05,,Pending,']));
+        await T.wait(() => PD.state.s === 'ready' || PD.state.s === 'ok', 8000);
+        return {home: CONN.home.name, state: STATE.applications.s, path: postingPath({posting: 'postings/a.md'})};
+        """,
+        "#main p, #main .card, #main .empty",
+    )
+    after = (paths.home / LOG).read_text()
+    assert got["home"] == "home" and got["state"] == "ok" and got["path"] == f"{paths.home}/jobs/postings/a.md"
+    assert after.startswith(before) and after.rstrip().endswith("Initech,Engineer,,2026-01-05,,Pending,")
+    backups = list((paths.home / "reference").glob("applications.csv.bak-*"))
+    assert [b.read_text() for b in backups] == [before]
+
+
+@pytest.mark.slow
+def test_the_profiles_page_reads_the_config_through_the_server(server, tmp_path, monkeypatch):
+    got = in_chrome(
+        server,
+        tmp_path,
+        monkeypatch,
+        "preferences.html",
+        """
+        await T.wait(() => T.$('#conn') && T.$('#conn').dataset.state === 'ok', 15000);
+        return T.text('#conn');
+        """,
+        "#conn",
+    )
+    assert "connected" in got
+
+
+@pytest.mark.slow
+def test_the_toolkit_page_shows_a_command_and_starts_the_next(server, tmp_path, monkeypatch):
+    # Chrome's test clock can't wait for a real process: the first command finishes before the page opens
+    server.runner.start({"name": "plugins"})
+    server.runner.wait(60)
+    got = in_chrome(
+        server,
+        tmp_path,
+        monkeypatch,
+        "toolkit.html",
+        """
+        await T.wait(() => T.$$('#docs tr code').length && /plugins finished/.test(T.text('#status')), 15000);
+        const out = {docs: T.texts('#docs code'), out: T.text('#output'), tab: T.text('nav.tabs [aria-current=page]'),
+                     stop: T.$('#stop').offsetParent !== null, axe: await T.axe(document)};
+        T.click('[data-command="version"]');
+        await T.wait(() => /version/.test(T.text('#status')), 8000);
+        return out;
+        """,
+        "#docs",
+        axe=True,
+    )
+    assert got["stop"] is False and got["axe"] == []
+    assert "base/Resume_Base.txt" in got["docs"] and "viewer" in got["out"] and got["tab"] == "Toolkit"
+    server.runner.wait(60)
+    assert server.runner.status()["name"] == "version" and server.runner.status()["code"] == 0

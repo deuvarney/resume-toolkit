@@ -13,7 +13,7 @@ dependencies = [
     "rtk-core", "rtk-jobwatch", "rtk-source-kit", "rtk-source-boards",
     "rtk-source-remotive", "rtk-source-remoteok", "rtk-source-himalayas", "rtk-source-jobicy", "rtk-ats",
     "rtk-checks", "rtk-eligibility", "rtk-scoring", "rtk-signals", "rtk-outputs",
-    "rtk-documents", "rtk-format-classic", "rtk-render-chrome", "rtk-render-docx", "rtk-apply",
+    "rtk-documents", "rtk-format-classic", "rtk-render-chrome", "rtk-render-docx", "rtk-apply", "rtk-server",
 ]
 
 [dependency-groups]
@@ -53,6 +53,7 @@ rtk-format-classic = { workspace = true }
 rtk-render-chrome = { workspace = true }
 rtk-render-docx = { workspace = true }
 rtk-apply = { workspace = true }
+rtk-server = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["packages", "tests"]
@@ -80,7 +81,7 @@ ignore = [
 known-first-party = ["rtk_core", "rtk_jobwatch", "rtk_source_kit", "rtk_source_boards", "rtk_source_remotive", "rtk_source_remoteok",
             "rtk_source_himalayas", "rtk_source_jobicy", "rtk_ats", "rtk_checks",
                      "rtk_eligibility", "rtk_scoring", "rtk_signals", "rtk_outputs", "rtk_documents", "rtk_format_classic",
-                     "rtk_render_chrome", "rtk_render_docx", "rtk_apply"]
+                     "rtk_render_chrome", "rtk_render_docx", "rtk_apply", "rtk_server"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -96,7 +97,7 @@ no_implicit_optional = true
 packages = ["rtk_core", "rtk_jobwatch", "rtk_source_kit", "rtk_source_boards", "rtk_source_remotive", "rtk_source_remoteok",
             "rtk_source_himalayas", "rtk_source_jobicy", "rtk_ats", "rtk_checks",
             "rtk_eligibility", "rtk_scoring", "rtk_signals", "rtk_outputs", "rtk_documents", "rtk_format_classic",
-            "rtk_render_chrome", "rtk_render_docx", "rtk_apply"]
+            "rtk_render_chrome", "rtk_render_docx", "rtk_apply", "rtk_server"]
 
 # The plugin contracts must be fully annotated: they're what plugins are checked against.
 [[tool.mypy.overrides]]
@@ -112,7 +113,7 @@ ignore_missing_imports = true
 source = ["rtk_core", "rtk_jobwatch", "rtk_source_kit", "rtk_source_boards", "rtk_source_remotive", "rtk_source_remoteok",
             "rtk_source_himalayas", "rtk_source_jobicy", "rtk_ats", "rtk_checks",
           "rtk_eligibility", "rtk_scoring", "rtk_signals", "rtk_outputs", "rtk_documents", "rtk_format_classic",
-          "rtk_render_chrome", "rtk_render_docx", "rtk_apply"]
+          "rtk_render_chrome", "rtk_render_docx", "rtk_apply", "rtk_server"]
 branch = true
 
 [tool.coverage.report]

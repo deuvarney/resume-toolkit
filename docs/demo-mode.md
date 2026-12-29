@@ -152,6 +152,7 @@ and a step whose area isn't on the page is skipped.
 | Listings, filters, scores, "why this score", skills, views, notes, marks | Real (the same page and engine); notes and marks stay in the visitor's browser |
 | Per-run-type scoring | Real: each run was scored by its own profile |
 | Welcome dialog, engineering page | Demo only: they explain the project; the toolkit's own pages do not have them |
+| Local server and its Toolkit tab | Not in the demo (a static site has no server); the engineering page describes it |
 | Days | Sample: the split of each run over four days is made up, and the dates move forward so the latest is today |
 | Salaries | Sample: postings that list no pay get a made-up range marked "(sample)"; scores and filters use it |
 | Profiles page | Real page on the fictional config; changes cannot be saved to a file |

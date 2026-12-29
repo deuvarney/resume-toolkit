@@ -75,7 +75,7 @@
       <h2 id="eng-overview">Architecture</h2>
       <figure aria-label="Layers of the toolkit">
         <ul class="layers">
-          <li><strong>Pages</strong><ul class="chips"><li>Results</li><li>Applications</li><li>Files</li><li>Profiles</li></ul></li>
+          <li><strong>Pages</strong><ul class="chips"><li>Results</li><li>Applications</li><li>Files</li><li>Profiles</li><li>Toolkit (with the server)</li></ul></li>
           <li><strong>Engines</strong><ul class="chips"><li><code>jobwatch</code>: find and rank jobs</li><li><code>resume-render</code>: build documents</li></ul></li>
           <li><strong>Plugins</strong><ul class="chips"><li>sources</li><li>checks</li><li>scorers</li><li>outputs</li><li>formats</li><li>renderers</li><li>linters</li></ul></li>
           <li><strong>Core</strong><ul class="chips"><li>plugin API</li><li>registry</li><li>config and profiles</li><li>migrations</li></ul></li>
@@ -152,6 +152,16 @@
         </ol>
         <figcaption>No server is needed. Browsers without that API copy and paste instead.</figcaption>
       </figure>
+      <h3>With the optional local server</h3>
+      <figure>
+        <ol class="flow">
+          <li><b><code>toolkit-server</code></b>This machine only, with a key made at start</li>
+          <li><b>The same pages</b>Files already connected, in any browser</li>
+          <li><b>File API</b>Only the files the pages write, with their backups</li>
+          <li><b>Toolkit tab</b>A fixed list of commands, one at a time</li>
+        </ol>
+        <figcaption>The pages can't tell the difference: the server offers the same file interface the browser does. Nothing is scheduled; a run starts when you press the button.</figcaption>
+      </figure>
       <h3>This demo</h3>
       <figure>
         <ol class="flow">
@@ -186,7 +196,6 @@
         <table>
           <thead><tr><th scope="col">Idea</th><th scope="col">What changes</th><th scope="col">Status</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Local server <span data-issue="15">#15</span></th><td>The same pages served from your machine: files connected in any browser, and buttons to run the watcher and render documents</td><td><span class="tag next">Next</span></td></tr>
             <tr><th scope="row">Docker <span data-issue="14">#14</span></th><td>Run it in a container, without installing Python</td><td><span class="tag next">Planned</span></td></tr>
             <tr><th scope="row">Answers page <span data-issue="105">#105</span></th><td>The prototype in this demo becomes part of the toolkit</td><td><span class="tag next">Planned</span></td></tr>
             <tr><th scope="row">Your own plugins <span data-issue="106">#106</span></th><td>A scaffold and tests for new sources and other fields than software</td><td><span class="tag next">Planned</span></td></tr>

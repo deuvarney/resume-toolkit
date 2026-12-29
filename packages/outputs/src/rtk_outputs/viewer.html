@@ -1114,6 +1114,7 @@ async function copyText(text) {
 
 // Absolute path of a saved posting (jobs/postings/<id>.md) on this disk.
 function postingPath(j) {
+  if (j.posting && window.RTK_SERVER) return `${window.RTK_SERVER.homePath}/jobs/${j.posting}`;  // served by toolkit-server
   if (!j.posting || location.protocol !== "file:") return null;
   try { return decodeURIComponent(new URL(j.posting, location.href).pathname); } catch (e) { return null; }
 }
