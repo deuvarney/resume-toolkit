@@ -73,9 +73,16 @@ def argv_for(paths: Paths, body: dict[str, Any]) -> list[str]:
         "signals": ["company-signals", "--check"],
         "unrated": ["company-signals", "--unrated"],
         "catalog": ["ats", "catalog"],
+        "tidy": ["applications", "--write"],  # backs the log up first
+        "harvest": ["ats", "harvest"],  # its own company and request caps apply
     }
     if name in fixed:
         return list(fixed[name])
+    if name == "init":
+        # the sample files are fictional: only for a home that has no config yet
+        if paths.config.exists():
+            raise BadRequest("this home folder is already set up")
+        return ["toolkit", "init"]
     if name == "run":
         argv = ["jobwatch", "--no-open", *_profile(body)]
         days = _number(body, "days")
@@ -83,6 +90,13 @@ def argv_for(paths: Paths, body: dict[str, Any]) -> list[str]:
             if days not in (1, 3, 7):
                 raise BadRequest("days must be 1, 3 or 7")
             argv.append(f"--days={days}")
+        if sources := body.get("sources"):
+            names = [s.strip() for s in sources.split(",")] if isinstance(sources, str) else []
+            if not names or not all(PROFILE.fullmatch(s) for s in names):
+                raise BadRequest("sources must be names separated by commas")
+            argv.append(f"--sources={','.join(names)}")
+        if (max_pages := _number(body, "max_pages")) is not None:
+            argv.append(f"--max-pages={max_pages}")
         if (max_jobs := _number(body, "max_jobs")) is not None:
             argv.append(f"--max-jobs={max_jobs}")
         if body.get("dry_run"):

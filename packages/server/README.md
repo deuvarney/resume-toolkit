@@ -10,6 +10,10 @@ a page on disk can't do.
 | Writing your CSVs, page data and `toolkit.toml` | Chrome or Edge, after connecting your folder | any browser, already connected |
 | Running the watcher, redrawing a day | command line | Toolkit tab (or command line) |
 | Checking and rendering documents, reading an application form, config checks | command line | Toolkit tab (or command line) |
+| Editing a resume or letter with a live preview, lengths and checks | any editor, then command line | Documents tab |
+| Prepare on a job card | copies the commands | reads that job's form, links the posting and editor |
+| Running the watcher from the results page, config check after saving Profiles | no | yes |
+| Run problems, tidying the log, growing the question catalog, first-time setup | command line | Toolkit tab |
 
 ```
 uv run toolkit-server            # prints the address and opens it
@@ -47,13 +51,15 @@ layoffs_dir = "~/Documents/job-search/layoffs"
 - One command runs at a time, and only when you press its button: nothing is scheduled or repeated. A watcher run
   keeps every source's pacing and caps. A site's terms still apply to you.
 - Rendering never replaces an existing PDF without asking, so a document you already sent stays as it was.
+  The editor also asks before changing the text of a document that has a PDF, offers to save a copy, and keeps a
+  dated backup before the first change each day.
 
 <!-- generated: uv run toolkit readmes (edit above this line, not below) -->
 
 ## Reference
 
 - **Distribution:** `rtk-server` 0.0.2 · import `rtk_server` · Python >=3.11
-- **Depends on:** `rtk-core`, `rtk-outputs`
+- **Depends on:** `rtk-core`, `rtk-documents`, `rtk-outputs`
 - **Tests:** `uv run pytest packages/server`
 
 ### Commands

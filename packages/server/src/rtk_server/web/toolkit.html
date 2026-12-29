@@ -42,6 +42,11 @@
   </div>
   <header><h1>Toolkit</h1><p class="sub" id="tk-home">The toolkit's commands, run on this machine, one at a time.</p></header>
   <main id="tk-main">
+    <section aria-labelledby="init-h" id="setup" hidden>
+      <h2 id="init-h">First-time setup</h2>
+      <p class="sub">There is no config yet. This copies a fictional user's sample files for you to edit; it never replaces a file.</p>
+      <button type="button" class="btn primary" data-command="init">Set up with sample files</button>
+    </section>
     <section aria-labelledby="out-h">
       <h2 id="out-h">Output</h2>
       <div class="acts"><span id="status" role="status">Nothing has run yet.</span>
@@ -54,6 +59,7 @@
       <form class="row" id="run">
         <label class="ff"><span>Profile</span><select id="profile"></select></label>
         <label class="ff"><span>Days</span><select id="days"><option value="">Profile's own</option><option>1</option><option>3</option><option>7</option></select></label>
+        <label class="ff"><span>Sources (commas)</span><input id="sources" placeholder="the profile's"></label>
         <label class="ff"><span>Most new jobs per source</span><input type="number" id="max" min="1" placeholder="no limit"></label>
         <label class="ff check"><input type="checkbox" id="dry"> Test run (saves nothing)</label>
         <button class="btn primary" type="submit">Run job watcher</button>
@@ -73,6 +79,11 @@
       <p class="sub">A dated copy is kept beside a file before its first change each day. This browser also keeps the versions it replaced.</p>
       <a class="btn" href="index.html#files">See backups and restore</a>
     </section>
+    <section aria-labelledby="prob-h" id="problems">
+      <h2 id="prob-h">Run problems</h2>
+      <p class="sub" id="retry">No job pages are waiting to be retried.</p>
+      <pre id="errors" tabindex="0" aria-label="End of the error log" hidden></pre>
+    </section>
     <section aria-labelledby="form-h">
       <h2 id="form-h">Read one application form</h2>
       <form class="row" id="fetch">
@@ -89,6 +100,8 @@
         <button type="button" class="btn" data-command="unrated">Companies to rate today</button>
         <button type="button" class="btn" data-command="eligibility">Location rules on saved postings</button>
         <button type="button" class="btn" data-command="catalog">Rebuild the question catalog</button>
+        <button type="button" class="btn" data-command="tidy" data-confirm="Apply the safe fixes to your application log? A backup is saved first.">Tidy the application log</button>
+        <button type="button" class="btn" data-command="harvest" data-confirm="Read application forms from companies in your past matches to grow the question catalog? This asks their job boards, within the command's caps.">Grow the question catalog</button>
         <button type="button" class="btn" data-command="plugins">List plugins</button>
         <button type="button" class="btn" data-command="version">Versions</button>
       </div>
@@ -152,6 +165,7 @@
       start({name: "render", path: d.path, overwrite: overwrite});
     });
     var cover = /cover/i.test(d.path.split("/").pop());
+    acts.append(el("a", {"class": "btn sm", href: "editor.html?path=" + encodeURIComponent(d.path)}, "Edit"));
     if (!cover) acts.append(check);
     acts.append(render);
     d.made.forEach(function (suffix) {
@@ -172,9 +186,16 @@
   function load() {
     get("/api/info").then(function (info) {
       $("tk-home").textContent = "The toolkit's commands, run on this machine, one at a time. Home folder: " + info.home;
+      $("setup").hidden = info.set_up;
       fill($("profile"), info.profiles, info.default_profile);
       var days = info.days.slice().reverse();
       fill($("day"), days, days[0] || "");
+    });
+    get("/api/problems").then(function (p) {
+      $("retry").textContent = p.retry.length ? p.retry.length + " job page(s) will be retried on the next run: " +
+        p.retry.map(function (r) { return r.source + " (" + r.attempts + " tries)"; }).join(", ") : "No job pages are waiting to be retried.";
+      $("errors").hidden = !p.errors.length;
+      $("errors").textContent = p.errors.join("\n");
     });
     get("/api/documents").then(function (docs) {
       if (docs.length) $("docs").replaceChildren.apply($("docs"), docs.map(docRow));
@@ -185,11 +206,14 @@
   $("run").addEventListener("submit", function (e) {
     e.preventDefault();
     start({name: "run", profile: $("profile").value, days: $("days").value ? Number($("days").value) : null,
-      max_jobs: $("max").value ? Number($("max").value) : null, dry_run: $("dry").checked});
+      sources: $("sources").value.trim(), max_jobs: $("max").value ? Number($("max").value) : null, dry_run: $("dry").checked});
   });
   $("rebuild").addEventListener("submit", function (e) { e.preventDefault(); start({name: "rebuild", day: $("day").value, profile: $("profile").value}); });
   $("fetch").addEventListener("submit", function (e) { e.preventDefault(); start({name: "fetch", url: $("url").value.trim()}); });
-  document.querySelectorAll("[data-command]").forEach(function (b) { b.addEventListener("click", function () { start({name: b.dataset.command}); }); });
+  document.querySelectorAll("[data-command]").forEach(function (b) { b.addEventListener("click", function () {
+    if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
+    start({name: b.dataset.command});
+  }); });
   $("stop").addEventListener("click", function () { api("POST", "/api/stop").then(json).then(show); });
   watch();
 })();

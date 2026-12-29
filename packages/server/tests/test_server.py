@@ -297,3 +297,85 @@ def test_the_toolkit_page_shows_a_command_and_starts_the_next(server, tmp_path, 
     assert "base/Resume_Base.txt" in got["docs"] and "viewer" in got["out"] and got["tab"] == "Toolkit"
     server.runner.wait(60)
     assert server.runner.status()["name"] == "version" and server.runner.status()["code"] == 0
+
+
+DOC = "base/Resume_Base.txt"
+
+
+def test_the_editor_previews_and_saves_without_touching_a_sent_document(server, paths):
+    status, _, body = call(server, "GET", f"/api/document?path={DOC}")
+    text = json.loads(body)["text"]
+    assert status == 200 and text == (paths.home / DOC).read_text()
+    status, _, body = call(server, "POST", "/api/preview", json.dumps({"path": DOC, "text": text}))
+    got = json.loads(body)
+    assert status == 200 and got["kind"] == "resume" and got["lengths"] and "<html" in got["html"].lower()
+    (paths.home / DOC).with_suffix(".pdf").write_bytes(b"sent")
+    changed = (text + "\n").encode()
+    assert call(server, "PUT", f"/api/document?path={DOC}", changed)[0] == 409
+    assert (paths.home / DOC).read_text() == text
+    assert call(server, "PUT", f"/api/document?path={DOC}&sent=ok", changed)[0] == 200
+    assert (paths.home / DOC).read_bytes() == changed
+    assert [b.read_text() for b in (paths.home / "base").glob("*.bak-*")] == [text]
+    assert call(server, "PUT", "/api/document?path=tailored/Acme/New.txt&new=1", changed)[0] == 200
+    for bad in (f"{DOC}&new=1", "toolkit.toml&new=1", "../outside.txt&new=1", "toolkit.toml"):
+        assert call(server, "PUT", f"/api/document?path={bad}", "x")[0] == 400, bad
+
+
+def test_the_new_commands_take_checked_values_and_problems_are_listed(server, paths):
+    argv = argv_for(paths, {"name": "run", "sources": "boards, other", "max_pages": 3, "dry_run": True})
+    assert "--sources=boards,other" in argv and "--max-pages=3" in argv
+    assert argv_for(paths, {"name": "tidy"}) == ["applications", "--write"]
+    for bad in ({"name": "run", "sources": "a b"}, {"name": "init"}):
+        with pytest.raises(BadRequest):
+            argv_for(paths, bad)
+    (paths.jobs / "logs").mkdir(parents=True)
+    (paths.jobs / "logs" / "errors.log").write_text("boom\n")
+    (paths.jobs / "retry.json").write_text(json.dumps({"j1": {"source": "boards", "attempts": 2}}))
+    got = json.loads(call(server, "GET", "/api/problems")[2])
+    assert got["errors"] == ["boom"] and got["retry"][0]["source"] == "boards"
+
+
+@pytest.mark.slow
+def test_the_editor_page_shows_lengths_and_saves(server, tmp_path, monkeypatch):
+    got = in_chrome(
+        server,
+        tmp_path,
+        monkeypatch,
+        "editor.html",
+        """
+        await T.wait(() => T.$$('#lengths tr').length && T.$('#text').value, 15000);
+        const out = {axe: await T.axe(document), tab: T.text('nav.tabs [aria-current=page]')};
+        T.$('#text').value += 'x';
+        T.$('#text').dispatchEvent(new Event('input'));
+        T.click('#save');
+        await T.wait(() => T.text('#status') === 'Saved.', 8000);
+        return out;
+        """,
+        "#lengths",
+        axe=True,
+    )
+    assert got == {"axe": [], "tab": "Documents"}
+
+
+@pytest.mark.slow
+def test_prepare_and_run_open_on_the_results_page(server, tmp_path, monkeypatch):
+    got = in_chrome(
+        server,
+        tmp_path,
+        monkeypatch,
+        "index.html",
+        """
+        await T.wait('#rtk-runbtn', 15000);
+        T.click('#rtk-runbtn');
+        await T.wait(() => T.$$('#rtk-profile option').length, 8000);
+        const out = {run: await T.axe(T.$('#rtk-run'))};
+        T.$('#rtk-run').close();
+        window.RTK_SERVER.prepare({title: 'Engineer', company: 'Acme', url: 'https://example.com/1', posting: '', request: 'x'});
+        out.prepare = T.text('#rtk-prepare');
+        out.axe = await T.axe(T.$('#rtk-prepare'));
+        return out;
+        """,
+        "#rtk-runbtn",
+        axe=True,
+    )
+    assert got["run"] == [] and got["axe"] == [] and "Read the application form" in got["prepare"]

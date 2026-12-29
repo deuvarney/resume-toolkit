@@ -19,6 +19,7 @@ from rtk_core.paths import Paths
 from rtk_outputs.settings_data import settings_data
 from rtk_outputs.viewer import application_forms, application_log
 
+from . import documents
 from .commands import BadRequest, Busy, Runner
 from .files import MAX_BYTES, Files, NotAllowed
 
@@ -29,6 +30,7 @@ HOST = "127.0.0.1"
 STATIC = {
     "index.html": PAGES / "viewer.html",
     "preferences.html": PAGES / "preferences.html",
+    "editor.html": Path(__file__).parent / "web" / "editor.html",
     "shared.js": PAGES / "shared.js",
     "shared.css": PAGES / "shared.css",
     "terms.js": PAGES / "terms.js",
@@ -107,6 +109,19 @@ class Server(ThreadingHTTPServer):
                 out.append({"path": txt.relative_to(self.paths.home).as_posix(), "made": made})
         return out
 
+    def problems(self) -> dict[str, Any]:
+        """The end of the watcher's error log, and the job pages waiting to be retried."""
+        try:
+            errors = (self.paths.jobs / "logs" / "errors.log").read_text(errors="replace").splitlines()[-40:]
+        except OSError:
+            errors = []
+        try:
+            waiting = json.loads((self.paths.jobs / "retry.json").read_text())
+            retry = [{k: str(v.get(k, "")) for k in ("source", "error", "attempts")} for v in waiting.values()]
+        except (OSError, ValueError, AttributeError):
+            retry = []
+        return {"errors": errors, "retry": retry}
+
     def info(self) -> dict[str, Any]:
         profiles, default = [], ""
         try:
@@ -115,7 +130,13 @@ class Server(ThreadingHTTPServer):
         except Exception:  # "Validate config" says what is wrong
             pass
         days = sorted(p.stem for p in (self.paths.jobs / "data").glob("????-??-??.js"))
-        return {"home": str(self.paths.home), "profiles": profiles, "default_profile": default, "days": days}
+        return {
+            "home": str(self.paths.home),
+            "profiles": profiles,
+            "default_profile": default,
+            "days": days,
+            "set_up": self.paths.config.exists(),
+        }
 
     def server_close(self) -> None:
         self.runner.stop()
@@ -232,6 +253,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("X-RTK") != "1":
                 return self.fail(HTTPStatus.FORBIDDEN, "missing X-RTK header")
             return self.change(path, query, body)
+        except documents.Frozen as e:
+            self.fail(HTTPStatus.CONFLICT, str(e))
         except Busy as e:
             self.fail(HTTPStatus.CONFLICT, str(e))
         except BadRequest as e:
@@ -266,6 +289,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(server.runner.status())
         if path == "/api/documents":
             return self.send_json(server.documents())
+        if path == "/api/problems":
+            return self.send_json(server.problems())
+        if path == "/api/document":
+            return self.send_json(documents.read(server.paths, query.get("path", "")))
         if path == "/api/list":
             folder = query.get("dir", "")
             if folder and not server.files.is_dir(folder):
@@ -302,6 +329,25 @@ class Handler(BaseHTTPRequestHandler):
         if self.command == "PUT" and path == "/api/file":
             server.files.write(query.get("path", ""), body)
             return self.send_json({"ok": True})
+        if self.command == "PUT" and path == "/api/document":
+            documents.save(
+                server.paths,
+                query.get("path", ""),
+                body.decode("utf-8", "replace"),
+                new=query.get("new") == "1",
+                sent_ok=query.get("sent") == "ok",
+            )
+            return self.send_json({"ok": True})
+        if self.command == "POST" and path == "/api/preview":
+            try:
+                asked = json.loads(body or b"{}")
+                name, text = str(asked["path"]), str(asked["text"])
+            except (ValueError, KeyError, TypeError):
+                raise BadRequest("expected a path and text") from None
+            try:
+                return self.send_json(documents.preview(server.context(), name, text))
+            except Exception as e:  # half-typed text the parser can't read yet
+                raise BadRequest(f"can't preview this yet: {e}") from None
         if self.command == "POST" and path == "/api/folder":
             server.files.make_dir(query.get("path", ""))
             return self.send_json({"ok": True})

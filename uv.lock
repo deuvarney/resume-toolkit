@@ -908,12 +908,14 @@ version = "0.0.2"
 source = { editable = "packages/server" }
 dependencies = [
     { name = "rtk-core" },
+    { name = "rtk-documents" },
     { name = "rtk-outputs" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "rtk-core", editable = "packages/core" },
+    { name = "rtk-documents", editable = "packages/documents" },
     { name = "rtk-outputs", editable = "packages/outputs" },
 ]
 

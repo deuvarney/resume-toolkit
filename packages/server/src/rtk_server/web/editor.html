@@ -1,0 +1,167 @@
+<!doctype html>
+<!-- toolkit-server's document editor: the .txt on the left; its page, lengths and checks on the right. Served only
+     by the server; file text is only ever put in with value/textContent, and the preview frame runs no scripts. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Documents</title>
+<link rel="stylesheet" href="shared.css">
+<script>/* the theme before the first paint (shared.js draws the switch) */try{var t=localStorage.getItem("rtk.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  [hidden]{display:none !important}
+  .wrap{max-width:1500px;margin:0 auto;padding:var(--s4)}
+  h1{font-size:var(--fs-title);margin:var(--s3) 0}
+  h2{font-size:var(--fs-h3);margin:var(--s3) 0 var(--s2)}
+  .bar{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s3);align-items:end;margin-bottom:var(--s3)}
+  .bar .ff{margin:0;flex:1 1 280px}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s4)}
+  @media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+  textarea{width:100%;min-height:70vh;padding:var(--s3);background:var(--card);color:var(--ink);border:1px solid var(--line-strong);
+    border-radius:var(--r);font:13px/1.5 var(--mono);resize:vertical;box-sizing:border-box}
+  iframe{width:100%;height:70vh;border:1px solid var(--line);border-radius:var(--r);background:#fff}
+  table{width:100%;border-collapse:collapse;font-size:var(--fs-small)}
+  td{padding:3px var(--s2);border-bottom:1px solid var(--line)}
+  tr.over td{font-weight:700}
+  li{font-size:var(--fs-small)}
+</style>
+</head>
+<body data-page="editor">
+<a class="skip" href="#text">Skip to the text</a>
+<div class="wrap">
+  <div class="topbar">
+    <nav class="tabs" aria-label="Pages">
+      <a class="tab" href="index.html">Jobs</a>
+      <a class="tab" href="index.html#applications">Applications</a>
+      <a class="tab" href="preferences.html">Profiles</a>
+    </nav>
+    <span class="spacer"></span>
+    <span data-theme-switch></span>
+  </div>
+  <header><h1>Documents</h1></header>
+  <main>
+    <div class="bar">
+      <label class="ff"><span>Resume or cover letter</span><select id="doc"></select></label>
+      <button type="button" class="btn primary" id="save" disabled>Save</button>
+      <button type="button" class="btn" id="copy">Save as a copy…</button>
+      <button type="button" class="btn" id="render">Render PDF</button>
+      <a class="btn" id="pdf" target="_blank" hidden>Open the PDF</a>
+    </div>
+    <p id="status" role="status"></p>
+    <div class="cols">
+      <div><textarea id="text" aria-label="Document text" spellcheck="true"></textarea></div>
+      <div>
+        <iframe id="preview" title="Page preview" sandbox=""></iframe>
+        <h2>Checks</h2><ul id="issues"></ul>
+        <h2>Lengths (characters / budget)</h2><table><tbody id="lengths"></tbody></table>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="shared.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var api = window.RTK_SERVER.api, saved = "", current = "", hasPdf = false, timer = null, asked = 0;
+  var json = function (res) {
+    return res.json().then(function (j) { if (!res.ok) { var e = new Error(j.error || res.status); e.status = res.status; throw e; } return j; });
+  };
+  var get = function (url) { return api("GET", url).then(json); };
+  var el = function (tag, text) { var n = document.createElement(tag); n.textContent = text; return n; };
+  var say = function (text) { $("status").textContent = text; };
+  var q = encodeURIComponent;
+  var dirty = function () { return $("text").value !== saved; };
+
+  function preview() {
+    var n = ++asked;
+    if (!current) return;
+    api("POST", "/api/preview", JSON.stringify({path: current, text: $("text").value})).then(json).then(function (p) {
+      if (n !== asked) return;  // an older answer
+      $("preview").srcdoc = p.html;
+      $("issues").replaceChildren.apply($("issues"), p.issues.length ? p.issues.map(function (i) {
+        return el("li", i.level.toUpperCase() + " · " + i.where + ": " + i.message);
+      }) : [el("li", p.kind === "resume" ? "No issues." : "Cover letters have no automatic checks.")]);
+      $("lengths").replaceChildren.apply($("lengths"), p.lengths.map(function (r) {
+        var tr = el("tr", ""), over = r[1] > r[2];
+        if (over) tr.className = "over";
+        tr.append(el("td", (over ? "OVER: " : "") + r[0]), el("td", r[1] + " / " + r[2]));
+        return tr;
+      }));
+    }).catch(function (e) { say(e.message); });
+  }
+  function open(path) {
+    return get("/api/document?path=" + q(path)).then(function (d) {
+      current = d.path; saved = d.text; hasPdf = d.pdf;
+      $("text").value = d.text; $("doc").value = d.path; $("save").disabled = true;
+      $("pdf").hidden = !d.pdf;
+      $("pdf").href = d.path.replace(/\.txt$/, ".pdf").split("/").map(q).join("/");
+      say(d.pdf ? "This document has a PDF. If you sent it, save a copy and change that instead." : "");
+      history.replaceState(null, "", "editor.html?path=" + q(d.path));
+      preview();
+    }).catch(function (e) { say(e.message); });
+  }
+  function put(path, extra) { return api("PUT", "/api/document?path=" + q(path) + extra, $("text").value).then(json); }
+  function save() {
+    var go = function (extra) {
+      return put(current, extra).then(function () { saved = $("text").value; $("save").disabled = true; say("Saved."); return true; });
+    };
+    if (!dirty()) return Promise.resolve(true);
+    return go("").catch(function (e) {
+      if (e.status === 409 && confirm(current + " already has a PDF.\n\nIf you sent it, press Cancel and use Save as a copy. Change the original?")) return go("&sent=ok");
+      say(e.message); return false;
+    });
+  }
+  function load() {
+    return get("/api/documents").then(function (docs) {
+      $("doc").replaceChildren.apply($("doc"), docs.map(function (d) { var o = el("option", d.path); o.value = d.path; return o; }));
+      return docs;
+    });
+  }
+  $("text").addEventListener("input", function () {
+    $("save").disabled = !dirty();
+    clearTimeout(timer);
+    timer = setTimeout(preview, 400);
+  });
+  $("doc").addEventListener("change", function () {
+    if (dirty() && !confirm("Leave without saving your changes?")) { $("doc").value = current; return; }
+    open($("doc").value);
+  });
+  $("save").addEventListener("click", save);
+  $("copy").addEventListener("click", function () {
+    var name = prompt("Save the copy as (under tailored/ or base/):", current.replace(/\.txt$/, "_copy.txt"));
+    if (!name) return;
+    put(name, "&new=1").then(function () { saved = $("text").value; return load().then(function () { return open(name); }); })
+      .catch(function (e) { say(e.message); });
+  });
+  $("render").addEventListener("click", function () {
+    save().then(function (ok) {
+      if (!ok) return;
+      var overwrite = false;
+      if (hasPdf) {
+        if (!confirm("A PDF already exists. If you already sent it, keep it as it is. Replace it?")) return;
+        overwrite = true;
+      }
+      say("Rendering…");
+      api("POST", "/api/command", JSON.stringify({name: "render", path: current, overwrite: overwrite})).then(json).then(function wait() {
+        get("/api/command").then(function (s) {
+          if (s.running) return setTimeout(wait, 800);
+          hasPdf = hasPdf || s.code === 0 || s.code === 1 || s.code === 2;
+          $("pdf").hidden = !hasPdf;
+          say(s.code === 0 ? "Rendered: one page, no errors." : s.code === 2 ? "Rendered, but it is not one page." :
+            s.code === 1 ? "Rendered, with check errors (see Checks)." : "Rendering failed: " + s.output.slice(-3).join(" "));
+        });
+      }).catch(function (e) { say(e.message); });
+    });
+  });
+  window.addEventListener("beforeunload", function (e) { if (dirty()) { e.preventDefault(); e.returnValue = ""; } });
+  load().then(function (docs) {
+    var want = new URLSearchParams(location.search).get("path");
+    var first = docs.filter(function (d) { return d.path === want; })[0] ||
+      docs.filter(function (d) { return !/cover/i.test(d.path); })[0] || docs[0];
+    if (first) open(first.path); else say("No documents under tailored/ or base/ yet.");
+  });
+})();
+</script>
+</body>
+</html>

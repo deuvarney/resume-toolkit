@@ -1062,6 +1062,11 @@ function prepareText(j) {
 async function prepareApplication(j) {
   // The public demo page (demo/demo.js) swaps in a simulated version; see docs/demo-mode.md.
   if (window.JOBWATCH_DEMO && window.JOBWATCH_DEMO.prepare) return window.JOBWATCH_DEMO.prepare(j);
+  // toolkit-server (server.js) can read the form itself, for this one job
+  if (window.RTK_SERVER && window.RTK_SERVER.prepare) {
+    return window.RTK_SERVER.prepare({title: j.title, company: j.company, url: companySite(j) || httpsUrl(j.url),
+      posting: j.posting || "", request: prepareText(j)});
+  }
   toast(await copyText(prepareText(j))
     ? "Copied: the fetch command, the saved posting and a tailoring request. Nothing was fetched."
     : "Couldn't reach the clipboard");

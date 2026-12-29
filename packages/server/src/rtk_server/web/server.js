@@ -19,7 +19,7 @@
     });
   }
   var ok = function (res) { return res.ok ? res : failed(res); };
-  cfg.api = api;
+  
 
   var q = encodeURIComponent;
   var join = function (dir, name) { return dir ? dir + "/" + name : name; };
@@ -121,13 +121,152 @@
   style.textContent = "#tab-files, .tab[href$='#files'], #openfilespage, #homecard, .ftable .acts, .ftable th:last-child, #conn button, .hint.mode .linkbtn { display: none !important; }";
   document.head.append(style);
 
-  function addTab() {
-    var nav = document.querySelector("nav.tabs");
-    if (!nav || nav.querySelector("a[href='toolkit.html']")) return;
-    var a = document.createElement("a");
-    a.className = "tab"; a.href = "toolkit.html"; a.textContent = "Toolkit";
-    if (document.body.getAttribute("data-page") === "toolkit") a.setAttribute("aria-current", "page");
-    nav.append(a);
+  style.textContent += ".rtk-out{margin:var(--s2) 0 0;max-height:320px;overflow:auto;padding:var(--s3);background:var(--raise);" +
+    "border:1px solid var(--line);border-radius:var(--r);font:12.5px/1.5 var(--mono);white-space:pre-wrap;word-break:break-word}" +
+    ".rtk-body{padding:var(--s4) var(--s5);overflow:auto}.rtk-row{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s3);align-items:end}" +
+    ".rtk-row .ff{margin:0}[data-rtk] [hidden]{display:none !important}";
+
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+    [].concat(kids == null ? [] : kids).forEach(function (c) { n.append(c); });
+    return n;
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addTab); else addTab();
+  function button(label, run, cls) {
+    var b = el("button", {type: "button", "class": "btn " + (cls || "")}, label);
+    b.addEventListener("click", run);
+    return b;
+  }
+  var field = function (label, input) { return el("label", {"class": "ff"}, [el("span", {}, label), input]); };
+  var json = function (res) { return res.json().then(function (j) { if (!res.ok) throw new Error(j.error || res.status); return j; }); };
+  var get = function (url) { return api("GET", url).then(json); };
+
+  function dialog(id, title) {
+    var old = document.getElementById(id);
+    if (old) old.remove();
+    var body = el("div", {"class": "rtk-body"});
+    var close = el("button", {type: "button", "class": "x", "aria-label": "Close"}, "✕");
+    var dlg = el("dialog", {id: id, "class": "wide", "data-rtk": "", "aria-labelledby": id + "-h"},
+      [el("div", {"class": "dlg-head"}, [el("h2", {id: id + "-h"}, title), close]), body]);
+    close.addEventListener("click", function () { dlg.close(); });
+    dlg.addEventListener("keydown", function (e) { e.stopPropagation(); });  // the page's shortcuts stay quiet
+    document.body.append(dlg);
+    dlg.showModal();
+    return {el: dlg, body: body};
+  }
+
+  // One command's status, output and Stop. start(body) runs it; done(status) is told when it ends.
+  function runner(done) {
+    var status = el("span", {role: "status"});
+    var out = el("pre", {"class": "rtk-out", tabindex: "0", "aria-label": "Command output"});
+    var stop = button("Stop", function () { api("POST", "/api/stop").then(json); }, "sm danger");
+    out.hidden = stop.hidden = true;
+    var box = el("div", {}, [el("div", {"class": "rtk-row"}, [status, stop]), out]);
+    function show(s) {
+      status.textContent = s.running ? "Running " + s.name + "…" : s.code === 0 ? s.name + " finished." : s.name + " ended with code " + s.code + ".";
+      stop.hidden = !s.running;
+      out.hidden = !s.output.length;
+      out.textContent = s.output.join("\n");
+      out.scrollTop = out.scrollHeight;
+    }
+    function watch() {
+      get("/api/command").then(function (s) {
+        if (!s.number) return;
+        show(s);
+        if (s.running) { if (box.isConnected) setTimeout(watch, 800); } else if (done) done(s);
+      }).catch(function (e) { status.textContent = e.message; });
+    }
+    return {box: box, watch: watch, start: function (body) {
+      status.textContent = "Starting…";
+      return api("POST", "/api/command", JSON.stringify(body)).then(json).then(function (s) { show(s); watch(); })
+        .catch(function (e) { status.textContent = e.message; });
+    }};
+  }
+
+  function runDialog(preset) {
+    preset = preset || {};
+    var d = dialog("rtk-run", "Run the job watcher");
+    var profile = el("select", {id: "rtk-profile"});
+    var days = el("select", {}, ["", "1", "3", "7"].map(function (v) { return el("option", {value: v}, v || "Profile's own"); }));
+    var sources = el("input", {placeholder: "the profile's"});
+    var pages = el("input", {type: "number", min: "1", placeholder: "no limit"});
+    var dry = el("input", {type: "checkbox"});
+    dry.checked = !!preset.dry;
+    if (preset.dry) pages.value = "3";
+    var reload = button("Reload results", function () { location.href = "index.html"; }, "sm");
+    reload.hidden = true;
+    var problems = el("p", {"class": "t-muted"});
+    var run = runner(function (s) { reload.hidden = s.name !== "run" || dry.checked; });
+    d.body.append(el("div", {"class": "rtk-row"}, [field("Profile", profile), field("Days", days), field("Sources (commas)", sources),
+      field("Listing pages", pages), field("Test run (saves nothing)", dry),
+      button("Run", function () {
+        reload.hidden = true;
+        run.start({name: "run", profile: profile.value, days: days.value ? Number(days.value) : null, sources: sources.value.trim(),
+          max_pages: pages.value ? Number(pages.value) : null, dry_run: dry.checked});
+      }, "primary")]), run.box, reload, problems);
+    get("/api/info").then(function (info) {
+      info.profiles.forEach(function (p) { profile.append(el("option", {value: p}, p)); });
+      profile.value = info.default_profile;
+    });
+    get("/api/problems").then(function (p) {
+      if (!p.retry.length && !p.errors.length) return;
+      problems.append(p.retry.length + " job page(s) waiting to be retried. ", el("a", {href: "toolkit.html#problems"}, "See run problems"));
+    });
+    run.watch();  // a run already going shows its progress
+  }
+
+  // Prepare, for the one job picked: the saved posting, its application form, and the request for your agent.
+  cfg.prepare = function (job) {
+    var d = dialog("rtk-prepare", "Prepare: " + job.title + " at " + job.company);
+    var run = runner();
+    var copied = el("span", {role: "status", "class": "t-muted"});
+    var row = el("div", {"class": "rtk-row"});
+    if (job.posting) row.append(el("a", {"class": "btn", href: job.posting, target: "_blank"}, "Open the saved posting"));
+    var read = button("Read the application form", function () { run.start({name: "fetch", url: job.url}); }, "primary");
+    read.disabled = !job.url;
+    row.append(read, button("Copy tailoring request", function () {
+      navigator.clipboard.writeText(job.request).then(function () { copied.textContent = "Copied."; },
+        function () { copied.textContent = "Couldn't reach the clipboard."; });
+    }), el("a", {"class": "btn", href: "editor.html"}, "Open the document editor"), copied);
+    d.body.append(el("p", {"class": "t-muted"}, "Reading the form asks the company's job board about this one job (Greenhouse, Ashby or Lever)."), row, run.box);
+  };
+
+  // After Profiles saves the config: check it, and offer a short test run to see what the rules do.
+  function checkConfig() {
+    var old = document.getElementById("rtk-check");
+    if (old) old.remove();
+    var run = runner();
+    var box = el("section", {id: "rtk-check", "data-rtk": "", "aria-label": "Config check", "class": "rtk-body"});
+    box.append(el("div", {"class": "rtk-row"}, [button("Test run", function () { runDialog({dry: true}); }, "sm"),
+      button("Dismiss", function () { box.remove(); }, "sm")]), run.box);
+    (document.querySelector("main") || document.body).prepend(box);
+    run.start({name: "check"});
+  }
+  var send = api;
+  api = function (method, url, body) {
+    var sent = send(method, url, body);
+    if (method === "PUT" && url === "/api/file?path=toolkit.toml" && document.body.getAttribute("data-page") === "preferences") {
+      sent.then(function (res) { if (res.ok) setTimeout(checkConfig, 0); });
+    }
+    return sent;
+  };
+  cfg.api = api;
+
+  function addNav() {
+    var nav = document.querySelector("nav.tabs");
+    if (!nav) return;
+    var page = document.body.getAttribute("data-page");
+    [["editor.html", "Documents", "editor"], ["toolkit.html", "Toolkit", "toolkit"]].forEach(function (t) {
+      if (nav.querySelector("a[href='" + t[0] + "']")) return;
+      var a = el("a", {"class": "tab", href: t[0]}, t[1]);
+      if (page === t[2]) a.setAttribute("aria-current", "page");
+      nav.append(a);
+    });
+    if (document.getElementById("tab-jobs")) {
+      var b = button("Run…", function () { runDialog(); }, "sm primary");
+      b.id = "rtk-runbtn";
+      nav.after(b);
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addNav); else addNav();
 })();
