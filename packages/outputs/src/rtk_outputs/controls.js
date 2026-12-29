@@ -323,18 +323,22 @@
     return new Promise(function (done) {
       var result = null, id = nid();
       var input = o.input === undefined ? null : el("input", {"class": "rk-text", id: "rtk-ask-input", "aria-label": o.text || o.title});
-      var close = btn("✕", {"class": "x", "aria-label": "Close"}, function () { dlg.close(); });
+      var settled = false;
+      // finish when a button is pressed: the close event can lag behind (it waits for the browser to draw)
+      var finish = function () { if (!settled) { settled = true; dlg.remove(); done(result); } };
+      var shut = function () { dlg.close(); finish(); };
+      var close = btn("✕", {"class": "x", "aria-label": "Close"}, function () { shut(); });
       var accept = function () {
         if (input && !input.value.trim()) return input.focus();
         result = input ? input.value.trim() : true;
-        dlg.close();
+        shut();
       };
       var body = el("div", {"class": "rk-body"}, [o.text ? el("p", {}, o.text) : "", input || "", el("div", {"class": "rk-foot"}, [
-        btn("Cancel", {"class": "btn"}, function () { dlg.close(); }),
+        btn("Cancel", {"class": "btn"}, shut),
         btn(o.ok || "OK", {"class": "btn " + (o.danger ? "danger" : "primary"), id: "rtk-ask-ok"}, accept)])]);
       var dlg = el("dialog", {"class": "rk-ask", "data-rtk": "", "aria-labelledby": id}, [el("div", {"class": "dlg-head"}, [el("h2", {id: id}, o.title), close]), body]);
       dlg.addEventListener("keydown", function (e) { e.stopPropagation(); if (e.key === "Enter" && input) { e.preventDefault(); accept(); } });
-      dlg.addEventListener("close", function () { dlg.remove(); done(result); });
+      dlg.addEventListener("close", finish);  // Esc
       document.body.append(dlg);
       dlg.showModal();
       if (input) { input.value = o.input; input.focus(); input.select(); }

@@ -115,6 +115,8 @@ def argv_for(paths: Paths, body: dict[str, Any]) -> list[str]:
         return ["resume-lint", str(document(paths, body.get("path")))]
     if name == "render":
         path = document(paths, body.get("path"))
+        if body.get("word"):
+            return ["resume-render", str(path), "--renderers=docx", "--no-lint"]
         if path.with_suffix(".pdf").exists() and not body.get("overwrite"):
             raise BadRequest("a PDF already exists")
         return ["resume-render", str(path)]

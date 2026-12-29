@@ -318,3 +318,32 @@ def test_the_demo_builds_the_same_page_as_the_classic_format(run_page):
     )
     for kind, (demo_tree, real_tree) in got.items():
         assert demo_tree == real_tree, kind
+
+
+def test_the_demo_editor_compares_reports_coverage_and_marks(run_page):
+    got = editor(
+        run_page,
+        """
+        localStorage.removeItem('jobwatch.demo.sent');
+        T.$('#doc').value = 'tailored/Initech/Resume_Initech.txt';
+        T.$('#doc').dispatchEvent(new Event('change'));
+        await T.wait(() => !T.$('#mark').disabled);
+        const out = {word: T.$('#docx').hidden};
+        const before = T.$('#text').value;
+        T.$('#text').value = before + '\\n➢ A line that is new.';
+        T.$('#text').dispatchEvent(new Event('input'));
+        T.click('#t-compare');
+        await T.wait(() => T.$$('#diff li.add').length);
+        T.click('#t-posting');
+        await T.wait(() => !T.$('#cover').hidden);
+        out.lists = T.texts('#named li').length + T.texts('#unnamed li').length;
+        T.$('#text').value = before;
+        T.$('#text').dispatchEvent(new Event('input'));
+        T.click('#mark');
+        await T.wait(() => !T.$('#locked').hidden);
+        out.locked = T.$('#text').readOnly && T.$('#render').disabled;
+        localStorage.removeItem('jobwatch.demo.sent');
+        return out;
+        """,
+    )
+    assert got["word"] and got["locked"] and got["lists"] >= 2

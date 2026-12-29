@@ -21,6 +21,7 @@ from rtk_core.plugins import PluginError, create
 from rtk_core.util import help_formatter
 
 from . import rules as profiles
+from . import sent
 from .linters import lengths
 from .parse import is_cover_letter, parse_letter, parse_resume
 
@@ -98,6 +99,14 @@ def render_main(argv=None):
     out_dir = (args.out_dir or args.txt.parent).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = args.txt.stem
+    if out_dir == args.txt.resolve().parent:
+        outputs = [out_dir / f"{stem}.{r.extension}" for r in renderers]
+        try:
+            day = sent.marked(ctx.paths.home, args.txt)
+        except ValueError as e:
+            sys.exit(f"resume-render: {e}")
+        if day and (there := [p.name for p in outputs if p.exists()]):
+            sys.exit(f"resume-render: marked as sent on {day}, so {', '.join(there)} stays as it is. Render a copy.")
     page = profiles.styled(fmt.build_html(doc), profile)
     allowed = profile["rules"].get("pages", 1) if profile else 1
     if profile:

@@ -53,6 +53,9 @@ layoffs_dir = "~/Documents/job-search/layoffs"
 - Rendering never replaces an existing PDF without asking, so a document you already sent stays as it was.
   The editor also asks before changing the text of a document that has a PDF, offers to save a copy, and keeps a
   dated backup before the first change each day.
+  **Compare** shows what a document changed against its base, **Posting** which skills a saved posting names that
+  the document does or does not mention, **Mark as sent** locks a document (recorded in `reference/sent.json`;
+  `resume-render` refuses to overwrite it too) and **Make a Word copy** writes the `.docx`.
 
 <!-- generated: uv run toolkit readmes (edit above this line, not below) -->
 
