@@ -345,10 +345,16 @@
     function place() {
       if (!target) return;
       var r = target.getBoundingClientRect(), pad = 6;
-      spot.style.left = (r.left - pad) + "px"; spot.style.top = (r.top - pad) + "px";
-      spot.style.width = (r.width + pad * 2) + "px"; spot.style.height = (r.height + pad * 2) + "px";
+      // The curtain is the spot's shadow, which only reaches so far: keep the spot at or just past the screen's
+      // edges, so scrolling its item far away can't leave part of the page uncovered.
+      var within = function (v, max) { return Math.max(-pad * 2, Math.min(max + pad * 2, v)); };
+      var left = within(r.left - pad, innerWidth), right = within(r.right + pad, innerWidth);
+      var upper = within(r.top - pad, innerHeight), lower = within(r.bottom + pad, innerHeight);
+      spot.style.left = left + "px"; spot.style.top = upper + "px";
+      spot.style.width = (right - left) + "px"; spot.style.height = (lower - upper) + "px";
       var w = card.offsetWidth, h = card.offsetHeight;
       var top = r.bottom + 14; if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 14);
+      top = Math.max(8, Math.min(innerHeight - h - 8, top));
       card.style.top = top + "px";
       card.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + "px";
     }
