@@ -91,6 +91,16 @@ share one source of truth:
 The page is demo-only for now. When #105 is built for real, the answer files, the entry format and the per-profile file
 layout carry over unchanged; the page code moves into `packages/outputs/`.
 
+## Welcome and engineering page
+
+A first-time visitor gets a **welcome dialog** (`demo-welcome.js`): what the project is for and an animated
+walkthrough (find, filter, score, your AI agent, prepare, track; then previews of planned features, each badged
+"not built yet" with its issue number) that plays once, can be paused or stepped through, and stays still for
+people who ask for reduced motion. It is remembered in the visitor's browser; Settings > "Show the welcome" opens it
+again, and "Reset the demo" forgets it. The **engineering page** (`engineering.html`) holds the architecture, workflow
+diagrams and roadmap, linked from the welcome, the banner and Settings. Update it, and the
+welcome's preview scenes, when the architecture or roadmap changes: a preview that ships loses its badge.
+
 ## What to do next
 
 The banner's **Next steps** button (with a count) opens a short, ordered panel: one **Start here** action, a few **Then**
@@ -141,6 +151,7 @@ and a step whose area isn't on the page is skipped.
 |---|---|
 | Listings, filters, scores, "why this score", skills, views, notes, marks | Real (the same page and engine); notes and marks stay in the visitor's browser |
 | Per-run-type scoring | Real: each run was scored by its own profile |
+| Welcome dialog, engineering page | Demo only: they explain the project; the toolkit's own pages do not have them |
 | Days | Sample: the split of each run over four days is made up, and the dates move forward so the latest is today |
 | Salaries | Sample: postings that list no pay get a made-up range marked "(sample)"; scores and filters use it |
 | Profiles page | Real page on the fictional config; changes cannot be saved to a file |
