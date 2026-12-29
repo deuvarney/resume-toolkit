@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 
 from rtk_documents import rules
+from rtk_format_classic import build as build_resume
+from rtk_format_classic import build_letter
 
 _spec = importlib.util.spec_from_file_location("demo_answers_setup", Path(__file__).with_name("test_demo_answers.py"))
 _setup = importlib.util.module_from_spec(_spec)
@@ -18,7 +20,7 @@ BOOK = build.demo_rules()
 SCRIPTS = {
     "demo-preview.js": (DEMO_DIR / "demo-preview.js").read_text(),
     "demo-editor.js": (DEMO_DIR / "demo-editor.js").read_text(),
-    "controls.js": build.EDITOR.with_name("controls.js").read_text(),
+    "controls.js": (build.OUTPUTS / "controls.js").read_text(),
 }
 DATA = "window.DEMO_VFS = " + json.dumps(build.vfs_files()) + ";window.DEMO_RULES = " + json.dumps(BOOK) + ";"
 EDITOR_HTML = (
@@ -119,6 +121,8 @@ def test_the_editor_redraws_the_page_as_settings_change(run_page):
         const rules = T.$('#rules');
         rules.value = 'default/early-career';
         rules.dispatchEvent(new Event('change'));
+        await T.wait('#rtk-ask-ok');  // the slider changes above are not saved
+        T.click('#rtk-ask-ok');
         await T.wait(() => frame().querySelectorAll('h2').length === 3);
         const skills = [...T.$$('[data-key=sections] .rk-seg button')].find(b => b.textContent === 'Skills');
         T.click(skills);
@@ -283,3 +287,34 @@ def test_cover_letter_layouts_move_the_header(run_page):
         axe=True,
     )
     assert got == {"count": 12, "beside": True, "unsaved": True, "axe": []}
+
+
+def test_the_demo_builds_the_same_page_as_the_classic_format(run_page):
+    letter = (Path(__file__).resolve().parents[3] / "examples/user/base/CoverLetter_Base.txt").read_text()
+    lines = [x.strip() for x in RESUME.splitlines() if x.strip()]
+    name, role = [x.strip() for x in lines[0].split("|", 1)]
+    sections, now = {}, ""
+    for x in lines[2:]:
+        if x in ("SUMMARY", "EXPERIENCE", "SKILLS", "EDUCATION"):
+            now, sections[x] = x, []
+        else:
+            sections[now].append(x)
+    blocks = [[x.strip() for x in b.splitlines()] for b in letter.strip().split("\n\n")]
+    real = {"resume": build_resume(name, role, lines[1], sections), "letter": build_letter(blocks)[1]}
+    got = editor(
+        run_page,
+        f"""
+        const real = {json.dumps(real)};
+        const tree = node => [...node.children].map(x => [x.tagName, x.getAttribute('class') || '',
+          x.children.length ? '' : x.textContent.trim().replace(/\\s+/g, ' '), tree(x)]);
+        const parse = html => new DOMParser().parseFromString(html, 'text/html');
+        const out = {{}};
+        for (const [kind, path] of [['resume', 'base/Resume_Base.txt'], ['letter', 'base/CoverLetter_Base.txt']]) {{
+          const made = parse(DEMO_PREVIEW.render(path, window.DEMO_VFS[path], {{}}, {{}}).html).getElementById('content');
+          out[kind] = [tree(made), tree(parse(real[kind]).body)];
+        }}
+        return out;
+        """,
+    )
+    for kind, (demo_tree, real_tree) in got.items():
+        assert demo_tree == real_tree, kind

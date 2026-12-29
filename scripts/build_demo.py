@@ -70,6 +70,7 @@ PAGES = {
     "preferences.html": "preferences.html",
     "shared.js": "shared.js",
     "shared.css": "shared.css",
+    "controls.js": "controls.js",
     "terms.js": "terms.js",
 }
 EDITOR = ROOT / "packages" / "server" / "src" / "rtk_server" / "web" / "editor.html"
@@ -596,7 +597,6 @@ def publish(homes, out, min_cards=1, storybook=None):
         (staging / "answers.html").write_text(inject((DEMO / "answers.html").read_text()))
         (staging / "settings.html").write_text(inject((DEMO / "settings.html").read_text()))
         (staging / "engineering.html").write_text(inject((DEMO / "engineering.html").read_text()))
-        shutil.copy(EDITOR.with_name("controls.js"), staging / "controls.js")
         (staging / "editor.html").write_text(inject(editor_page()))
         (staging / "demo-boot.js").write_text(boot_script(label))
         if storybook:

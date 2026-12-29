@@ -1,5 +1,5 @@
 import "../../packages/outputs/src/rtk_outputs/shared.css";
-import "../../packages/server/src/rtk_server/web/controls.js";
+import "../../packages/outputs/src/rtk_outputs/controls.js";
 
 export default {
   globalTypes: {

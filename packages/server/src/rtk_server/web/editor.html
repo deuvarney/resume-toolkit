@@ -159,6 +159,9 @@
   var say = function (text) { $("status").textContent = text; };
   var q = encodeURIComponent;
   var dirty = function () { return $("text").value !== saved; };
+  var unsavedSettings = function () { return Object.keys(changes.rules).length + Object.keys(changes.design).length > 0; };
+  var picked = "";  // the rules in use, to go back to
+  var discard = function () { return UI.dialog({title: "Discard your changes?", text: "The rules, layout and design changes are not saved.", ok: "Discard", danger: true}); };
   var ask = function (title, text, ok) { return UI.dialog({title: title, text: text, ok: ok, danger: true}); };
 
   // ---- tabs
@@ -409,6 +412,7 @@
   function drawRules() {
     var p = chosen();
     changes = {rules: {}, design: {}};
+    picked = $("rules").value;
     count();
     var origin = $("origin");
     origin.hidden = false;
@@ -428,7 +432,11 @@
       }).catch(function (e) { say(e.message); });
   }
   $("rules").addEventListener("change", function () {
-    useRules($("rules").value).then(function () { drawRules(); preview(); }).catch(function (e) { say(e.message); });
+    var want = $("rules").value;
+    var go = function () { $("rules").value = want; useRules(want).then(function () { drawRules(); preview(); }).catch(function (e) { say(e.message); }); };
+    if (!unsavedSettings()) return go();
+    $("rules").value = picked;
+    discard().then(function (yes) { if (yes) go(); });
   });
   $("rules-new").addEventListener("click", function () {
     var p = chosen();
@@ -466,13 +474,13 @@
   $("text").addEventListener("input", function () { $("save").disabled = !dirty(); later(); });
   $("doc").addEventListener("change", function () {
     var want = $("doc").value;
-    if (!dirty()) return open(want);
+    if (!dirty() && !unsavedSettings()) return open(want);
     $("doc").value = current;
-    ask("Leave without saving?", "Your changes to this document are not saved.", "Leave").then(function (yes) { if (yes) open(want); });
+    ask("Leave without saving?", "Your changes to this document or its settings are not saved.", "Leave").then(function (yes) { if (yes) open(want); });
   });
   $("save").addEventListener("click", save);
   $("copy").addEventListener("click", function () {
-    UI.dialog({title: "Save as a copy", text: "File name, under tailored/ or base/", input: current.replace(/\.txt$/, "_copy.txt"), ok: "Save copy"}).then(function (name) {
+    UI.dialog({title: "Save as a copy", text: "File name, under tailored/ or base/" + (unsavedSettings() ? ". Unsaved settings changes are not kept: save them as rules first." : ""), input: current.replace(/\.txt$/, "_copy.txt"), ok: "Save copy"}).then(function (name) {
       if (!name) return;
       put(name, "&new=1").then(function () { saved = $("text").value; return load().then(function () { return open(name); }); })
         .catch(function (e) { say(e.message); });
@@ -486,7 +494,7 @@
   $("render").addEventListener("click", function () {
     save().then(function (ok) { if (ok) rendering.start({name: "render", path: current}); });
   });
-  window.addEventListener("beforeunload", function (e) { if (dirty()) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", function (e) { if (dirty() || unsavedSettings()) { e.preventDefault(); e.returnValue = ""; } });
   UI.select($("doc"));
   UI.select($("rules"));
   var opened = location.hash.slice(1);  // editor.html#design opens that tab

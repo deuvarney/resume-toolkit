@@ -28,7 +28,7 @@ import pytest
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "rtk_outputs"
 TEMPLATE = SRC / "viewer.html"
-PAGE_FILES = ("shared.js", "shared.css", "preferences.html", "terms.js")
+PAGE_FILES = ("shared.js", "shared.css", "preferences.html", "terms.js", "controls.js")
 # axe-core, for the accessibility tests only (never copied into the pages a user gets)
 AXE = Path(__file__).resolve().parent / "vendor" / "axe.min.js"
 CHROME_PATHS = [
@@ -255,6 +255,13 @@ def result_of(dom):
     if not out or not out.get("ok"):
         raise AssertionError("test script failed in the page: " + (out or {}).get("error", "no result"))
     return out["value"]
+
+
+@pytest.fixture
+def chrome_binary():
+    if not CHROME:
+        pytest.skip("Chrome not installed")
+    return CHROME
 
 
 @pytest.fixture

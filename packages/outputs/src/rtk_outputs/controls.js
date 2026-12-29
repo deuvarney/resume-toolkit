@@ -1,14 +1,17 @@
-// The toolkit's own form controls, used by toolkit-server's pages and the demo's editor: dropdowns, dialogs,
+// The toolkit's own form controls, used by the results pages, toolkit-server's pages and the demo: dropdowns, dialogs,
 // switches, steppers, sliders, color picking, and inputs that hold removable values. window.RTKUI.
 // Text from files is only ever put in with textContent or value.
 (function () {
   "use strict";
+  if (window.RTKUI) return;  // a page may include it and the server add it again
   var CSS = [
     "[data-rtk] [hidden],.rk-hidden{display:none !important}",
     "input[type=checkbox]{appearance:none;-webkit-appearance:none;width:18px;height:18px;margin:0;border:1.5px solid var(--line-strong);border-radius:5px;background:var(--card);display:inline-grid;place-content:center;cursor:pointer;flex:none}",
     "input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}",
     "input[type=checkbox]:checked::after{content:'';width:5px;height:9px;border:solid var(--accent-ink);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}",
     ".rk-sel{position:relative;display:block}.rk-sel>select{display:none}",
+    ".rk-sel.rk-inline{display:inline-block;vertical-align:middle;max-width:100%}.rk-inline .rk-btn{white-space:nowrap;font:inherit;font-size:var(--fs-small)}.rk-inline .rk-pop{right:auto;min-width:100%;width:max-content;max-width:22rem}",
+    ".rk-btn:disabled{opacity:.55;cursor:default}.rk-pop{font-weight:400}",
     ".rk-btn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:var(--ctl-h);padding:4px 12px;text-align:left;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--card);color:var(--ink);cursor:pointer}",
     ".rk-btn:hover,.rk-btn[aria-expanded=true]{border-color:var(--accent)}.rk-btn::after{content:'';width:7px;height:7px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);flex:none}",
     ".rk-pop{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;max-height:300px;overflow:auto;margin:0;padding:4px;list-style:none;background:var(--card);border:1px solid var(--line-strong);border-radius:var(--r);box-shadow:var(--shadow);min-width:200px;text-align:left}",
@@ -83,7 +86,9 @@
         if (it.group && it.group !== group) { group = it.group; list.append(el("li", {"class": "rk-group", role: "presentation"}, group)); }
         var o = el("li", {"class": "rk-opt", role: "option", id: nid(), "aria-selected": String(!!it.selected)},
           it.hint ? el("span", {}, [it.label, el("small", {}, it.hint)]) : it.label);
-        o.addEventListener("mousedown", function (e) { e.preventDefault(); close(); pick(it); });
+        o.addEventListener("mousedown", function (e) { e.preventDefault(); });
+        // on click, and not passed on: a <label> around the control would otherwise open it again
+        o.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); close(); pick(it); });
         list.append(o);
       });
       list.hidden = !items.length;
@@ -107,6 +112,26 @@
     return {open: open, close: close, key: key, isOpen: function () { return !list.hidden; }};
   }
 
+  // what a <label> says, without the controls inside it
+  function labelText(node) {
+    var label = node.labels && node.labels[0];
+    if (!label) return "";
+    var copy = label.cloneNode(true);
+    copy.querySelectorAll("select,button,input,.rk-sel").forEach(function (x) { x.remove(); });
+    return copy.textContent.trim().replace(/\s+/g, " ");
+  }
+  // Every <select> on the page, and any added later, as our dropdown.
+  function auto() {
+    var run = function () {
+      document.querySelectorAll("select:not([data-rk]):not(.sr-only)").forEach(function (node) {
+        select(node);
+        node.parentElement.classList.add("rk-inline");
+      });
+    };
+    run();
+    new MutationObserver(run).observe(document.body, {childList: true, subtree: true});
+  }
+
   // Draw a native <select> as our own dropdown. The select stays as the value: reading, setting and "change" work.
   function select(node) {
     if (node.dataset.rk) return node;
@@ -114,7 +139,7 @@
     var host = el("span", {"class": "rk-sel"});
     var button = el("button", {type: "button", "class": "rk-btn", role: "combobox", "aria-haspopup": "listbox"});
     var span = node.parentElement && node.parentElement.querySelector(":scope > span:not(.rk-sel)");
-    if (span) { span.id = span.id || nid(); button.setAttribute("aria-labelledby", span.id); } else button.setAttribute("aria-label", node.getAttribute("aria-label") || "Choose");
+    if (span && !node.getAttribute("aria-label")) { span.id = span.id || nid(); button.setAttribute("aria-labelledby", span.id); } else button.setAttribute("aria-label", node.getAttribute("aria-label") || labelText(node) || "Choose");
     var text = el("span", {});
     button.append(text);
     node.before(host);
@@ -139,6 +164,9 @@
     var proto = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
     Object.defineProperty(node, "value", {configurable: true, get: function () { return proto.get.call(node); }, set: function (v) { proto.set.call(node, v); draw(); }});
     node.addEventListener("change", draw);
+    var mirror = function () { host.hidden = node.hidden; button.disabled = node.disabled; if (node.title) button.title = node.title; draw(); };
+    new MutationObserver(mirror).observe(node, {attributes: true, attributeFilter: ["hidden", "disabled", "title"]});
+    mirror();
     new MutationObserver(draw).observe(node, {childList: true, subtree: true});
     draw();
     return node;
@@ -330,6 +358,13 @@
   function pagePreview(frame, html, done) {
     var isPage = html.indexOf("class=\"page\"") >= 0;
     var zoom = isPage ? Math.min(1, Math.max(0.2, (frame.clientWidth - 24) / 840)) : 1;
+    if (isPage && window.ResizeObserver && !frame.rtkSized) {
+      frame.rtkSized = new ResizeObserver(function () {
+        var d = frame.contentDocument;
+        if (d && d.querySelector(".page")) d.documentElement.style.zoom = Math.min(1, Math.max(0.2, (frame.clientWidth - 24) / 840));
+      });
+      frame.rtkSized.observe(frame);
+    }
     if (fallback()) html = html.replace('<html lang="en">', '<html lang="en" class="fallback">');
     frame.onload = function () {
       var d = frame.contentDocument, page = d && d.querySelector(".page"), content = page && d.getElementById("content");
@@ -351,6 +386,6 @@
     return fit.spare >= 0 ? "Fits on one page, " + fit.spare + "pt to spare" : "Over one page by about " + -fit.spare + "pt (" + fit.pages + " pages)";
   }
 
-  window.RTKUI = {pagePreview: pagePreview, fitText: fitText, el: el, select: select, chips: chips, combo: combo, stepper: stepper, positions: positions, slider: slider, toggle: toggle,
+  window.RTKUI = {auto: auto, pagePreview: pagePreview, fitText: fitText, el: el, select: select, chips: chips, combo: combo, stepper: stepper, positions: positions, slider: slider, toggle: toggle,
     segmented: segmented, color: color, dialog: dialog};
 })();

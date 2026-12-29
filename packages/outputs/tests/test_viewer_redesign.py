@@ -391,7 +391,8 @@ def test_dialogs_focus_their_first_control_and_disable_an_idle_primary(run_page,
         const log = {focus: document.activeElement.className, done: T.$("#logdone").disabled, req: T.$("#logcopyreq").disabled};
         $("logdlg").close();
         T.click("#openfilters");
-        const filters = {focus: document.activeElement.id, close: document.activeElement.classList.contains("x"),
+        // the first control is a dropdown: our button, beside the select that holds its value
+        const filters = {focus: document.activeElement.parentElement.querySelector("select")?.id, close: document.activeElement.classList.contains("x"),
                          folds: T.$$("#filters details.fsec").length};
         $("filters").close();
         T.click("#openviews");
