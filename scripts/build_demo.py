@@ -76,7 +76,7 @@ BOOT_TAG = '<script src="demo-boot.js"></script>\n<script src="demo-files.js"></
 DEMO_TAGS = (
     '<link rel="stylesheet" href="demo.css">\n<script src="demo.js" defer></script>\n'
     '<script src="demo-answers.js" defer></script>\n<script src="demo-prepare.js" defer></script>\n'
-    '<script src="demo-next.js" defer></script>\n'
+    '<script src="demo-next.js" defer></script>\n<script src="demo-welcome.js" defer></script>\n'
 )
 
 
@@ -373,7 +373,7 @@ def runs_script(per, combined):
 
 REQUIRED = (
     "index.html", "preferences.html", "shared.js", "shared.css", "terms.js", "demo-boot.js", "demo-files.js", "demo.js",
-    "demo-prepare.js", "demo-answers.js", "demo-answers-page.js", "demo-next.js", "demo-settings-page.js", "answers.html", "settings.html", "demo.css", ".nojekyll", "data/runs.js", "data/persona.js", "data/vfs.js", "data/index.js",
+    "demo-prepare.js", "demo-answers.js", "demo-answers-page.js", "demo-next.js", "demo-settings-page.js", "demo-welcome.js", "engineering.html", "answers.html", "settings.html", "demo.css", ".nojekyll", "data/runs.js", "data/persona.js", "data/vfs.js", "data/index.js",
     "data/settings.js", "data/applications.js",
 )
 NOT_PUBLISHED = ("/Users/", "/home/", "/private/", "rtk-demo-homes", "demo-homes", "RESUME_TOOLKIT_HOME")
@@ -452,11 +452,12 @@ def publish(homes, out, min_cards=1):
             if (jobs_dir / "data" / name).exists():
                 (staging / "data" / name).write_text((jobs_dir / "data" / name).read_text())
         for name in (
-            "demo.js", "demo-prepare.js", "demo-answers.js", "demo-answers-page.js", "demo-next.js", "demo-settings-page.js", "demo-files.js", "demo.css"
+            "demo.js", "demo-prepare.js", "demo-answers.js", "demo-answers-page.js", "demo-next.js", "demo-settings-page.js", "demo-welcome.js", "demo-files.js", "demo.css"
         ):
             shutil.copy(DEMO / name, staging / name)
         (staging / "answers.html").write_text(inject((DEMO / "answers.html").read_text()))
         (staging / "settings.html").write_text(inject((DEMO / "settings.html").read_text()))
+        (staging / "engineering.html").write_text(inject((DEMO / "engineering.html").read_text()))
         (staging / "demo-boot.js").write_text(boot_script(label))
         (staging / ".nojekyll").write_text("")
         problems = verify_site(staging, min_cards=min_cards)

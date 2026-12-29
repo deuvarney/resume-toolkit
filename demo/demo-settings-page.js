@@ -58,6 +58,17 @@
             demo.resetGuide().then(function () { toast("The list is reset"); start(); });
           }, "list"))));
   }
+  function welcomeCard() {
+    var again = el("button", {type: "button", class: "btn sm", id: "set-welcome"}, "Show the welcome");
+    again.addEventListener("click", function () { if (demo.showWelcome) demo.showWelcome(); });
+    return el("section", {class: "ans-card set-card", "data-set": "welcome", "aria-labelledby": "set-welcome-h"},
+      el("div", {class: "ans-head"}, el("h3", {id: "set-welcome-h"}, "Welcome and how it works")),
+      el("div", {class: "set-row"}, el("div", {class: "set-text"}, el("strong", {}, "The welcome walkthrough"),
+        el("p", {}, "What the project is for, in short animated steps, with a preview of what is coming. It opened on your first visit.")), again),
+      el("div", {class: "set-row"}, el("div", {class: "set-text"}, el("strong", {}, "For developers"),
+        el("p", {}, "Architecture, workflows, diagrams and what is coming.")),
+        el("a", {class: "btn sm", href: "engineering.html"}, "Engineering page")));
+  }
   function dataCard() {
     return el("section", {class: "ans-card set-card", "data-set": "data", "aria-labelledby": "set-data-h"},
       el("div", {class: "ans-head"}, el("h3", {id: "set-data-h"}, "Your changes")),
@@ -67,8 +78,8 @@
   }
   function render(state) {
     var main = $("set-main");
-    main.querySelectorAll('[data-set="next"], [data-set="data"]').forEach(function (n) { n.remove(); });
-    main.append(guideCard(state), dataCard());
+    main.querySelectorAll('[data-set="welcome"], [data-set="next"], [data-set="data"]').forEach(function (n) { n.remove(); });
+    main.append(welcomeCard(), guideCard(state), dataCard());
   }
   function start() { demo.guideState().then(render); }
   function init() { if (demo.guideState) start(); else setTimeout(init, 50); }

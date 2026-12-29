@@ -21,7 +21,7 @@
     if (hook) hook(key, value); else window.JOBWATCH[key] = value;
   };
   var isResults = !!document.querySelector(".titlebar");
-  var page = document.body.getAttribute("data-page") || (isResults ? "jobs" : "prefs");  // jobs, prefs or answers
+  var page = document.body.getAttribute("data-page") || (isResults ? "jobs" : "prefs");  // jobs, prefs, answers, settings or engineering
   var latest = "", RUNS = null, active = "all", runBar = null, runStatus = null, runBlurb = null, sim = null;
 
   // ---- banner
@@ -35,7 +35,8 @@
       el("li", {}, el("strong", {}, "Sample days: "), "the boards only show what is open today, so the day split is made up: the newest postings land on the latest day. All dates move forward with the calendar, so the latest day is always today."),
       el("li", {}, el("strong", {}, "Simulated: "), "Run job watcher (saved results, replayed as a run) and Prepare (application questions, a tailored resume and a cover letter, for a made-up user). The real toolkit does both on your own machine."),
       el("li", {}, el("strong", {}, "Answers: "), "a prototype of the answer bank (#105). It reads and writes the toolkit's own answer files on the same pretend disk, so an answer you edit there is what Prepare uses next. Importing a resume only shows what the real agent skill would propose."),
-      el("li", {}, el("strong", {}, "Files: "), "connecting a folder or file works on a made-up home folder kept in this browser. Nothing touches your disk, and it works in any browser.")));
+      el("li", {}, el("strong", {}, "Files: "), "connecting a folder or file works on a made-up home folder kept in this browser. Nothing touches your disk, and it works in any browser."),
+      el("li", {}, el("strong", {}, "For developers: "), el("a", {href: "engineering.html"}, "how it is built"), ", with architecture and workflow diagrams.")));
   more.addEventListener("click", function () {
     var open = detail.hasAttribute("hidden");
     if (open) detail.removeAttribute("hidden"); else detail.setAttribute("hidden", "");
@@ -275,8 +276,14 @@
     ],
     settings: [
       {sel: "[data-set='appearance']", title: "Theme", text: "Light, dark, or follow your device. The theme switch used to be on every page; it lives here now, behind the gear button."},
+      {sel: "[data-set='welcome']", title: "Welcome", text: "Play the first-visit walkthrough again, or open the engineering page."},
       {sel: "[data-set='next']", title: "What to do next", text: "Hide the Next steps button, or reset its list to start over: what is done, set aside and visited is forgotten, and the tour comes back."},
       {sel: "[data-set='data']", title: "Start over", text: "Everything you change in the demo (answers, files, marks, notes) is kept in this browser only. This clears it all and takes you back to the start."}
+    ],
+    engineering: [
+      {sel: "#eng-overview", title: "The big picture", text: "Small plugins around two engines: one finds and ranks jobs, one renders documents."},
+      {sel: "#eng-workflows", title: "Workflows", text: "What happens during a run, and while preparing an application."},
+      {sel: "#eng-roadmap", title: "What is coming", text: "Work that is planned but not built yet."}
     ],
     prefs: [
       {sel: "nav.tabs", title: "Pages", text: "The same tabs as the results page. Jobs takes you back to the results."},
@@ -370,6 +377,7 @@
   function tourForView() {
     if (page === "answers") return TOURS.answers;
     if (page === "settings") return TOURS.settings;
+    if (page === "engineering") return TOURS.engineering;
     if (!isResults) return TOURS.prefs;
     var view = hashDay();
     return view === "applications" ? TOURS.apps : view === "files" ? TOURS.files : TOURS.jobs;

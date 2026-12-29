@@ -1,0 +1,220 @@
+<!doctype html>
+<!-- The demo's engineering page: how the toolkit is put together, how work flows through it, and what is planned.
+     A demo page: scripts/build_demo.py copies it next to the results page. Diagrams are plain lists styled as boxes
+     and arrows, so they read in order with a screen reader, wrap on small screens and follow the theme. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Engineering</title>
+<link rel="stylesheet" href="shared.css">
+<script>/* the theme before the first paint (shared.js draws the switch) */try{var t=localStorage.getItem("rtk.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+  .wrap{max-width:1000px;margin:0 auto;padding:var(--s4)}
+  h1{font-size:var(--fs-title);margin:var(--s3) 0 var(--s1)}
+  h2{font-size:var(--fs-h2);margin:var(--s6) 0 var(--s2);scroll-margin-top:var(--s3)}
+  h3{font-size:var(--fs-h3);margin:var(--s5) 0 var(--s2)}
+  .sub{margin:0;color:var(--muted)}
+  .toc{display:flex;flex-wrap:wrap;gap:var(--s2);margin:var(--s4) 0 0;padding:0;list-style:none}
+  figure{margin:var(--s3) 0;padding:var(--s4);background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-sm)}
+  figcaption{margin:var(--s3) 0 0;font-size:var(--fs-small);color:var(--muted)}
+  .flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:var(--s2) 30px;margin:0;padding:0;list-style:none}
+  .flow > li{position:relative;flex:1 1 130px;min-width:0;padding:var(--s2) var(--s3);border:1px solid var(--line-strong);border-radius:var(--r);
+    background:var(--raise);font-size:var(--fs-small);line-height:1.45}
+  .flow > li b{display:block;font-size:14px}
+  .flow > li + li::before{content:"";position:absolute;left:-28px;top:calc(50% - 1px);width:22px;height:2px;
+    background:repeating-linear-gradient(90deg,var(--accent) 0 5px,transparent 5px 9px);animation:eng-flow 1s linear infinite}
+  .flow > li + li::after{content:"";position:absolute;left:-10px;top:calc(50% - 4px);border:4px solid transparent;border-left-color:var(--accent);border-right:0}
+  .flow > li.you{border-color:var(--accent);background:var(--accent-soft)}
+  @keyframes eng-flow{to{background-position:9px 0}}
+  .layers{display:flex;flex-direction:column;gap:var(--s2);margin:0;padding:0;list-style:none}
+  .layers > li{display:grid;grid-template-columns:150px 1fr;gap:var(--s3);align-items:center;padding:var(--s3);border:1px solid var(--line);border-radius:var(--r);background:var(--raise)}
+  .chips{display:flex;flex-wrap:wrap;gap:var(--s2);margin:0;padding:0;list-style:none}
+  .chips li{padding:3px 10px;border:1px solid var(--line-strong);border-radius:999px;background:var(--card);font-size:var(--fs-small)}
+  .table{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:var(--fs-small)}
+  th,td{text-align:left;vertical-align:top;padding:var(--s2) var(--s3);border-bottom:1px solid var(--line)}
+  .tag{display:inline-block;padding:0 8px;border-radius:999px;font-size:var(--fs-xs);font-weight:600;white-space:nowrap}
+  .tag.now{color:var(--good);background:var(--good-soft)}
+  .tag.next{color:var(--warn);background:var(--warn-soft)}
+  @media (max-width:720px){
+    .flow{flex-direction:column;gap:26px}
+    .flow > li{flex:none}
+    .flow > li + li::before{left:50%;top:-25px;width:2px;height:20px;background:repeating-linear-gradient(180deg,var(--accent) 0 5px,transparent 5px 9px);animation:none}
+    .flow > li + li::after{left:calc(50% - 3px);top:-8px;border:4px solid transparent;border-top-color:var(--accent);border-bottom:0}
+    .layers > li{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body data-page="engineering">
+<a class="skip" href="#eng-main">Skip to the content</a>
+<div class="wrap">
+  <div class="topbar">
+    <nav class="tabs" aria-label="Pages">
+      <a class="tab" href="index.html">Jobs</a>
+      <a class="tab" href="index.html#applications">Applications</a>
+      <a class="tab" href="index.html#files">Files</a>
+      <a class="tab" href="answers.html">Answers</a>
+      <a class="tab" href="preferences.html">Profiles</a>
+    </nav>
+    <span class="spacer"></span>
+    <span data-theme-switch></span>
+  </div>
+  <header>
+    <h1>How it is built</h1>
+    <p class="sub">A monorepo of small Python packages, plain files for data, and static pages with no framework.</p>
+    <ul class="toc">
+      <li><a class="btn sm" href="#eng-overview">Architecture</a></li>
+      <li><a class="btn sm" href="#eng-workflows">Workflows</a></li>
+      <li><a class="btn sm" href="#eng-stack">Tech and safeguards</a></li>
+      <li><a class="btn sm" href="#eng-roadmap">Coming next</a></li>
+    </ul>
+  </header>
+  <main id="eng-main">
+    <section aria-labelledby="eng-overview">
+      <h2 id="eng-overview">Architecture</h2>
+      <figure aria-label="Layers of the toolkit">
+        <ul class="layers">
+          <li><strong>Pages</strong><ul class="chips"><li>Results</li><li>Applications</li><li>Files</li><li>Profiles</li></ul></li>
+          <li><strong>Engines</strong><ul class="chips"><li><code>jobwatch</code>: find and rank jobs</li><li><code>resume-render</code>: build documents</li></ul></li>
+          <li><strong>Plugins</strong><ul class="chips"><li>sources</li><li>checks</li><li>scorers</li><li>outputs</li><li>formats</li><li>renderers</li><li>linters</li></ul></li>
+          <li><strong>Core</strong><ul class="chips"><li>plugin API</li><li>registry</li><li>config and profiles</li><li>migrations</li></ul></li>
+          <li><strong>Your home folder</strong><ul class="chips"><li><code>toolkit.toml</code></li><li>base resume</li><li>facts and answers</li><li>application log</li><li>results</li></ul></li>
+        </ul>
+        <figcaption>Code and your data never mix: everything about you is in one folder that git ignores.</figcaption>
+      </figure>
+      <h3>Plugins</h3>
+      <p>A plugin is a class registered under one Python entry point group. A profile picks which ones a run uses, and each has its own settings.</p>
+      <figure class="table">
+        <table>
+          <thead><tr><th scope="col">Kind</th><th scope="col">What it does</th><th scope="col">Shipped with the toolkit</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Source</th><td>Reads postings</td><td>Greenhouse, Ashby and Lever boards; Remotive, Remote OK, Himalayas, Jobicy</td></tr>
+            <tr><th scope="row">Check</th><td>Keeps or drops a job</td><td>title, US location, required stack, state eligibility</td></tr>
+            <tr><th scope="row">Scorer</th><td>Adds or takes points, with a reason</td><td>salary, skills, level, remote, freshness, warnings, past applications, company ratings and layoffs</td></tr>
+            <tr><th scope="row">Output</th><td>Shows the results</td><td>live results page, Markdown report</td></tr>
+            <tr><th scope="row">Format, renderer, linter</th><td>Builds and checks documents</td><td>classic one-page layout; HTML, PDF, PNG, Word, Markdown; length, wording and structure checks</td></tr>
+          </tbody>
+        </table>
+      </figure>
+    </section>
+
+    <section aria-labelledby="eng-workflows">
+      <h2 id="eng-workflows">Workflows</h2>
+      <h3>A job watcher run</h3>
+      <figure>
+        <ol class="flow">
+          <li><b>Sources</b>Listing pages, paced and capped</li>
+          <li><b>Dedupe</b>By job ID; seen jobs never return</li>
+          <li><b>Checks</b>Before and after opening a posting</li>
+          <li><b>Scorers</b>0 to 100, every point explained</li>
+          <li><b>Outputs</b>The page fills in live; a report at the end</li>
+        </ol>
+        <figcaption>State is saved after every job, so stopping a run keeps what was checked. Pages that fail to load are retried on the next run.</figcaption>
+      </figure>
+      <h3>Tailoring an application</h3>
+      <figure>
+        <ol class="flow">
+          <li><b>Posting</b>Saved with the job</li>
+          <li><b>Your agent</b>Rewrites the base resume from confirmed facts only</li>
+          <li><b>Render</b>HTML, PDF and PNG</li>
+          <li><b>Check</b>One page, length budgets, wording</li>
+          <li class="you"><b>You</b>Read it and submit it yourself</li>
+        </ol>
+        <figcaption>Nothing is ever submitted for you, and demographic questions are never filled in.</figcaption>
+      </figure>
+      <h3>Working with your AI agent</h3>
+      <figure>
+        <ol class="flow">
+          <li><b>Your goal</b>The kind of job you want next</li>
+          <li><b>Project rules</b>What the agent may claim and change</li>
+          <li><b>Agent edits</b>A profile, scoring settings, tailored documents</li>
+          <li><b>Toolkit checks</b>Config validation, one-page and wording checks</li>
+          <li class="you"><b>You approve</b>Read the difference first</li>
+        </ol>
+        <figcaption>The agent is yours to choose. What it reads is sent wherever it runs; a fully local setup has not been tested yet.</figcaption>
+      </figure>
+      <h3>Application questions</h3>
+      <figure>
+        <ol class="flow">
+          <li><b>A link you name</b><code>ats fetch</code>, never in bulk</li>
+          <li><b>Public form feed</b>The real questions</li>
+          <li><b>Answer bank</b>Questions matched to your answers</li>
+          <li class="you"><b>You</b>Answer the new ones once</li>
+        </ol>
+      </figure>
+      <h3>How the pages get their data</h3>
+      <figure>
+        <ol class="flow">
+          <li><b>Python writes</b>One data file per day</li>
+          <li><b>Static page reads</b>Works from <code>file://</code>, polls during a run</li>
+          <li><b>Browser writes back</b>File System Access API, with a backup first</li>
+        </ol>
+        <figcaption>No server is needed. Browsers without that API copy and paste instead.</figcaption>
+      </figure>
+      <h3>This demo</h3>
+      <figure>
+        <ol class="flow">
+          <li><b>Weekly build</b>A made-up user, a few public boards</li>
+          <li><b>Real engine</b>Three profiles score the results</li>
+          <li><b>Safety checks</b>No private data, short excerpts</li>
+          <li><b>GitHub Pages</b>Static files only</li>
+        </ol>
+      </figure>
+    </section>
+
+    <section aria-labelledby="eng-stack">
+      <h2 id="eng-stack">Tech and safeguards</h2>
+      <figure class="table">
+        <table>
+          <tbody>
+            <tr><th scope="row">Language</th><td>Python 3.11 or newer, mostly the standard library; a uv workspace of packages</td></tr>
+            <tr><th scope="row">Pages</th><td>Hand-written HTML, CSS and JavaScript, no build step</td></tr>
+            <tr><th scope="row">Documents</th><td>Headless Chrome for PDF, python-docx for Word</td></tr>
+            <tr><th scope="row">Quality</th><td>pytest (including browser and accessibility tests), ruff, mypy, a pre-commit hook and CI</td></tr>
+            <tr><th scope="row">Privacy</th><td>A test fails if anything about the user appears in a file git would track</td></tr>
+            <tr><th scope="row">Good manners</th><td>Honest user agent, random pauses, request caps, backoff; site terms and robots.txt come first</td></tr>
+          </tbody>
+        </table>
+      </figure>
+    </section>
+
+    <section aria-labelledby="eng-roadmap">
+      <h2 id="eng-roadmap">Coming next</h2>
+      <p>Planned, in no promised order. The numbers are issues in the project's repository.</p>
+      <figure class="table">
+        <table>
+          <thead><tr><th scope="col">Idea</th><th scope="col">What changes</th><th scope="col">Status</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Local server <span data-issue="15">#15</span></th><td>The same pages served from your machine: files connected in any browser, and buttons to run the watcher and render documents</td><td><span class="tag next">Next</span></td></tr>
+            <tr><th scope="row">Docker <span data-issue="14">#14</span></th><td>Run it in a container, without installing Python</td><td><span class="tag next">Planned</span></td></tr>
+            <tr><th scope="row">Answers page <span data-issue="105">#105</span></th><td>The prototype in this demo becomes part of the toolkit</td><td><span class="tag next">Planned</span></td></tr>
+            <tr><th scope="row">Your own plugins <span data-issue="106">#106</span></th><td>A scaffold and tests for new sources and other fields than software</td><td><span class="tag next">Planned</span></td></tr>
+            <tr><th scope="row">Guided agent setup <span data-issue="116">#116</span></th><td>Connect your agent step by step, build profiles from a goal, try a fully local model</td><td><span class="tag next">Planned</span></td></tr>
+            <tr><th scope="row">Interview prep <span data-issue="114">#114</span></th><td>Likely questions matched to your stories</td><td><span class="tag next">Planned</span></td></tr>
+            <tr><th scope="row">Insights <span data-issue="31">#31</span></th><td>What your application history says about your search</td><td><span class="tag next">Planned</span></td></tr>
+            <tr><th scope="row">Statuses from email <span data-issue="115">#115</span></th><td>Proposed changes you approve</td><td><span class="tag next">Planned</span></td></tr>
+            <tr><th scope="row">Next steps and alerts <span data-issue="110">#110</span></th><td>Reminders and strong new matches</td><td><span class="tag next">Planned</span></td></tr>
+            <tr><th scope="row">A worker per source <span data-issue="43">#43</span></th><td>Read different sites side by side, never one site in parallel</td><td><span class="tag next">Planned</span></td></tr>
+          </tbody>
+        </table>
+      </figure>
+    </section>
+  </main>
+</div>
+<script src="shared.js"></script>
+<script>
+  /* on the published site, issue numbers link to the repository the site belongs to */
+  (function () {
+    var host = /^([^.]+)\.github\.io$/.exec(location.hostname), repo = location.pathname.split("/")[1];
+    if (!host || !repo) return;
+    document.querySelectorAll("[data-issue]").forEach(function (n) {
+      var a = document.createElement("a");
+      a.href = "https://github.com/" + host[1] + "/" + repo + "/issues/" + n.getAttribute("data-issue");
+      a.textContent = n.textContent;
+      n.replaceChildren(a);
+    });
+  })();
+</script>
+</body>
+</html>
