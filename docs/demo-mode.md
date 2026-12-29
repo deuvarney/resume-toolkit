@@ -161,6 +161,7 @@ and a step whose area isn't on the page is skipped.
 | Storybook (footer link) | **Real**: the controls and layouts from the shipped files (`storybook/`), published when the build is given `--storybook`; no link otherwise |
 | Prepare application | **Simulated**: a labeled sample for a made-up user (questions answered from the answer bank, tailored resume, cover letter), downloadable as text or PDF |
 | Answers page | **Prototype**: a working view of the answer bank on the pretend disk; the resume import only shows what the agent skill would propose |
+| Click the page preview to open its setting | **Real**: the server's own script (`preview-click.js`), on the demo's preview |
 | Documents page (the local server's editor) | **Simulated**: the server's own page on sample documents; saves stay in this browser, the page is drawn with the classic format's own stylesheet; what content rules change in the text (trimming, rewording, placeholders) is a marked estimate (`demo-preview.js`, also used by Prepare). Resume profiles: the default plugin's, exported at build time (`data/rules.js`); your changes stay in this browser. The Layout tab's layouts are the real ones, exported with the profiles |
 | Editor: Compare, Posting, Mark as sent, Word copy | Compare is **real** on the sample documents. Posting is **simulated** with one made-up posting. Marks stay in this browser. The Word copy is **simulated**: nothing is rendered |
 | Running commands from the pages (the local server's Run, Toolkit tab, form reading) | Not in the demo |

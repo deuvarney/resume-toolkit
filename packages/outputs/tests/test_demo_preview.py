@@ -51,19 +51,23 @@ DESIGN = {
 }
 
 
-def editor(run_page, script, **kw):
+def run_page_editor(run_page, script, extra, **kw):
     return run_page(
         {D: []},
         "await T.wait(() => T.$('#preview').contentDocument.querySelector('.page'));" + script,
         html=EDITOR_HTML,
         page="editor.html",
         before=BEFORE + DATA,
-        files={**SITE, **SCRIPTS},
+        files={**SITE, **SCRIPTS, **extra},
         ready="#lengths tr",
         hash=D,
         timeout=120,
         **kw,
     )
+
+
+def editor(run_page, script, **kw):
+    return run_page_editor(run_page, script, {}, **kw)
 
 
 def test_the_demo_styles_a_page_the_way_the_toolkit_does(run_page):

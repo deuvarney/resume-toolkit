@@ -1,0 +1,1 @@
+- **Editor** (#139): click a part of the page preview (or Tab to it and press Enter) to open the setting that controls it, or its line in the text.
