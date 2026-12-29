@@ -39,6 +39,7 @@ STATIC = {
     "terms.js": PAGES / "terms.js",
     "toolkit.html": WEB / "toolkit.html",
     "server.js": WEB / "server.js",
+    "preview-click.js": WEB / "preview-click.js",
 }
 DATA_FOLDERS = ("data", "postings", "applications")  # served from <home>/jobs
 DOCUMENT_TYPES = (".txt", ".md", ".html", ".pdf", ".png", ".docx")

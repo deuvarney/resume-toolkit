@@ -150,6 +150,7 @@ def test_publish_writes_the_pages_the_days_and_each_run(tmp_path):
         "demo-welcome.js",
         "demo-editor.js",
         "demo-preview.js",
+        "preview-click.js",
         "editor.html",
         "controls.js",
         "engineering.html",

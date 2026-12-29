@@ -440,6 +440,7 @@ REQUIRED = (
     "data/vfs.js",
     "data/rules.js",
     "controls.js",
+    "preview-click.js",
     "data/index.js",
     "data/settings.js",
     "data/applications.js",
@@ -594,6 +595,7 @@ def publish(homes, out, min_cards=1, storybook=None):
             "demo.css",
         ):
             shutil.copy(DEMO / name, staging / name)
+        shutil.copy(EDITOR.parent / "preview-click.js", staging / "preview-click.js")
         (staging / "answers.html").write_text(inject((DEMO / "answers.html").read_text()))
         (staging / "settings.html").write_text(inject((DEMO / "settings.html").read_text()))
         (staging / "engineering.html").write_text(inject((DEMO / "engineering.html").read_text()))
