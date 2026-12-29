@@ -1,0 +1,1 @@
+- **Dropdowns**: the list opens over the page, so one near the bottom of a table or dialog is no longer cut off or scrolled inside it.

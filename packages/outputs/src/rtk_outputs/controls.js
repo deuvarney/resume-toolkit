@@ -10,11 +10,11 @@
     "input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}",
     "input[type=checkbox]:checked::after{content:'';width:5px;height:9px;border:solid var(--accent-ink);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}",
     ".rk-sel{position:relative;display:block}.rk-sel>select{display:none}",
-    ".rk-sel.rk-inline{display:inline-block;vertical-align:middle;max-width:100%}.rk-inline .rk-btn{white-space:nowrap;font:inherit;font-size:var(--fs-small)}.rk-inline .rk-pop{right:auto;min-width:100%;width:max-content;max-width:22rem}",
+    ".rk-sel.rk-inline{display:inline-block;vertical-align:middle;max-width:100%}.rk-inline .rk-btn{white-space:nowrap;font:inherit;font-size:var(--fs-small)}.rk-inline .rk-pop{width:max-content;max-width:22rem}",
     ".rk-btn:disabled{opacity:.55;cursor:default}.rk-pop{font-weight:400}",
     ".rk-btn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:var(--ctl-h);padding:4px 12px;text-align:left;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--card);color:var(--ink);cursor:pointer}",
     ".rk-btn:hover,.rk-btn[aria-expanded=true]{border-color:var(--accent)}.rk-btn::after{content:'';width:7px;height:7px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);flex:none}",
-    ".rk-pop{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;max-height:300px;overflow:auto;margin:0;padding:4px;list-style:none;background:var(--card);border:1px solid var(--line-strong);border-radius:var(--r);box-shadow:var(--shadow);min-width:200px;text-align:left}",
+    ".rk-pop{position:fixed;inset:auto;z-index:60;max-height:300px;overflow:auto;margin:0;padding:4px;list-style:none;background:var(--card);border:1px solid var(--line-strong);border-radius:var(--r);box-shadow:var(--shadow);min-width:200px;text-align:left}",
     ".rk-opt small{display:block;font-weight:400;font-size:var(--fs-xs);line-height:1.35;color:var(--muted);margin-top:1px}",
     ".rk-panel{border:1.5px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:16px;background:color-mix(in srgb,var(--accent-soft) 55%,var(--card));padding:var(--s4);display:flex;flex-direction:column;gap:var(--s3)}",
     ".rk-panel h3{margin:0;font-size:var(--fs-h3)}.rk-field{display:flex;flex-direction:column;gap:4px;min-width:0}",
@@ -68,6 +68,8 @@
   function popup(host, owner, pick) {
     var list = el("ul", {"class": "rk-pop", role: "listbox", id: nid(), "aria-label": "Choices"}), active = -1, shown = [];
     list.hidden = true;
+    // as a popover it is drawn over the page, outside anything that would clip or scroll it
+    if (list.showPopover) list.setAttribute("popover", "manual");
     host.append(list);
     owner.setAttribute("aria-controls", list.id);
     owner.setAttribute("aria-expanded", "false");
@@ -77,7 +79,24 @@
       opts.forEach(function (o, n) { o.classList.toggle("active", n === active); });
       if (active >= 0) { owner.setAttribute("aria-activedescendant", opts[active].id); opts[active].scrollIntoView({block: "nearest"}); }
     }
-    function close() { list.hidden = true; owner.setAttribute("aria-expanded", "false"); owner.removeAttribute("aria-activedescendant"); }
+    var inline = function () { return host.classList.contains("rk-inline"); };
+    // under the control, or above it when there is more room there
+    function place() {
+      var r = host.getBoundingClientRect(), gap = 4, edge = 8;
+      var below = window.innerHeight - r.bottom - gap - edge, above = r.top - gap - edge;
+      list.style.minWidth = Math.max(r.width, inline() ? 0 : 200) + "px";
+      list.style.width = inline() ? "" : list.style.minWidth;
+      list.style.maxHeight = "300px";
+      var up = list.offsetHeight > below && above > below;
+      list.style.maxHeight = Math.max(80, Math.min(300, up ? above : below)) + "px";
+      list.style.top = (up ? r.top - gap - list.offsetHeight : r.bottom + gap) + "px";
+      list.style.left = Math.max(edge, Math.min(r.left, document.documentElement.clientWidth - list.offsetWidth - edge)) + "px";
+    }
+    // the list stays put on the screen, so it closes when what it belongs to moves
+    function moved(e) { if (e.target !== list) close(); }
+    function close() { window.removeEventListener("scroll", moved, true); window.removeEventListener("resize", moved);
+      if (list.matches("[popover]") && list.matches(":popover-open")) list.hidePopover();
+      list.hidden = true; owner.setAttribute("aria-expanded", "false"); owner.removeAttribute("aria-activedescendant"); }
     function open(items) {
       shown = items;
       list.replaceChildren();
@@ -93,6 +112,12 @@
       });
       list.hidden = !items.length;
       owner.setAttribute("aria-expanded", String(!!items.length));
+      if (items.length) {
+        if (list.matches("[popover]") && !list.matches(":popover-open")) list.showPopover();
+        place();
+        window.addEventListener("scroll", moved, true);
+        window.addEventListener("resize", moved);
+      }
       mark(Math.max(0, items.findIndex(function (i) { return i.selected; })));
     }
     function key(e) {
