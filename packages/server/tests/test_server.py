@@ -546,3 +546,46 @@ def test_the_editors_own_controls_change_rules_and_mark_what_changed(server, tmp
     )
     assert got["dropdowns"] >= 2 and got["native"] == 0 and got["options"] and got["chips"]
     assert got["changed"] == ["banned"] and got["after"] == 0 and got["axe"] == [], got["axe"]
+
+
+@pytest.mark.slow
+def test_a_run_shows_on_the_button_and_the_results_page_fills_in(server, tmp_path, monkeypatch):
+    # stands in for the job watcher: writes today's live data as a run does, then stays running
+    fake = (
+        "import json, os, time, datetime as d; day = d.date.today().isoformat(); "
+        "p = os.path.join(os.environ['RESUME_TOOLKIT_HOME'], 'jobs', 'data'); os.makedirs(p, exist_ok=True); "
+        "now = int(time.time() * 1000); live = dict(running=True, phase='checking', done=2, total=5, started='09:00', "
+        "updated=now, next_update_by=now + 90000); "
+        "open(os.path.join(p, 'index.js'), 'w').write('window.JOBWATCH = window.JOBWATCH || {};JOBWATCH.days = [%s];' "
+        "% json.dumps(day)); "
+        "open(os.path.join(p, day + '.js'), 'w').write('window.JOBWATCH = window.JOBWATCH || {};JOBWATCH[%s] = %s;' "
+        "% (json.dumps(day), json.dumps(dict(day=day, jobs=[], runs=[], live=live)))); "
+        "print('checking', flush=True); time.sleep(40)"
+    )
+    monkeypatch.setattr(commands, "LAUNCH", commands.SETUP + fake)
+    try:
+        got = in_chrome(
+            server,
+            tmp_path,
+            monkeypatch,
+            "index.html",
+            """
+            await T.wait('#rtk-runbtn', 15000);
+            T.click('#rtk-runbtn');
+            await T.wait(() => T.$$('#rtk-profile option').length, 8000);
+            T.$('#run button[type=submit]').click();
+            await T.wait(() => !T.$('#liveprog').classList.contains('hidden'), 12000);
+            const button = T.$('#rtk-runbtn');
+            await T.wait(() => button.classList.contains('rtk-busy'), 8000);
+            const out = {closed: !T.$('#rtk-run').open, label: button.textContent, progress: [T.$('#liveprog').value, T.$('#liveprog').max]};
+            T.click('#livelog');
+            await T.wait(() => T.$('#run').hidden, 8000);
+            out.log = T.$('#rtk-run .rtk-out').textContent;
+            return out;
+            """,
+            "#main p, #main .card, #main .empty",
+        )
+    finally:
+        server.runner.stop()
+        server.runner.wait(20)
+    assert got == {"closed": True, "label": "Running…", "progress": [2, 5], "log": "checking"}
