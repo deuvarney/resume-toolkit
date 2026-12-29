@@ -151,8 +151,18 @@ def test_the_settings_page_has_a_short_tour(run_page):
 
 
 def test_the_document_editor_works_on_sample_files_without_a_server(run_page):
-    vfs = "window.DEMO_VFS = " + json.dumps(build.vfs_files()) + ";"
-    html = build.inject(build.editor_page()).replace('<script src="data/vfs.js"></script>', "")
+    vfs = (
+        "window.DEMO_VFS = "
+        + json.dumps(build.vfs_files())
+        + ";window.DEMO_RULES = "
+        + json.dumps(build.demo_rules())
+        + ";"
+    )
+    html = (
+        build.inject(build.editor_page())
+        .replace('<script src="data/vfs.js"></script>', "")
+        .replace('<script src="data/rules.js"></script>', "")
+    )
     got = run_page(
         {D: []},
         """
@@ -163,15 +173,43 @@ def test_the_document_editor_works_on_sample_files_without_a_server(run_page):
         await T.wait(() => /robust/.test(T.text('#issues')));
         T.click('#save');
         await T.wait(() => T.text('#status') === 'Saved.');
+        const rules = T.$('#rules');
+        out.rules = rules.options.length > 10;
+        rules.value = 'default/ats-plain';
+        rules.dispatchEvent(new Event('change'));
+        await T.wait(() => /Default plugin/.test(T.text('#origin')));
+        T.click('#t-design');
+        T.click('[data-key=accent] .rk-swatch[aria-label=Rust]');
+        await T.wait(() => !T.$('#changes').hidden);
+        out.marked = T.$$('.field.changed').map(f => f.dataset.key);
+        T.click('#rules-new');
+        await T.wait('#rtk-ask-input');
+        T.$('#rtk-ask-input').value = 'Mine';
+        T.click('#rtk-ask-ok');
+        await T.wait(() => T.$('#rules').value === 'mine/mine');
+        out.from = T.text('#origin .badge-src');
+        out.axe2 = await T.axe(document);
         return out;
         """,
         html=html,
         page="editor.html",
         before=BEFORE + vfs,
-        files={**FILES, "demo-editor.js": (DEMO_DIR / "demo-editor.js").read_text()},
+        files={
+            **FILES,
+            "demo-editor.js": (DEMO_DIR / "demo-editor.js").read_text(),
+            "demo-preview.js": (DEMO_DIR / "demo-preview.js").read_text(),
+            "controls.js": build.EDITOR.with_name("controls.js").read_text(),
+        },
         ready="#lengths tr",
         hash=D,
         timeout=120,
         axe=True,
     )
-    assert got == {"docs": 3, "axe": []}
+    assert got == {
+        "docs": 3,
+        "axe": [],
+        "rules": True,
+        "from": "Yours (this browser)",
+        "marked": ["accent"],
+        "axe2": [],
+    }

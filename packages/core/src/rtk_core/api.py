@@ -265,6 +265,21 @@ class Issue:
     message: str
 
 
+class RuleSet(Plugin):
+    """A collection of resume and cover letter profiles (their rules and design). A plugin of this kind
+    only supplies data: the checker and renderer apply it."""
+
+    kind = "rules"
+
+    def profiles(self) -> list[dict[str, Any]]:
+        """[{"slug", "name", "doc_type": "resume"|"letter", "description", "extends", "rules", "design"}]."""
+        return []
+
+    def layouts(self) -> list[dict[str, Any]]:
+        """Page layouts: [{"slug", "name", "doc_type": "resume" (default)|"letter", "description", "design"}]."""
+        return []
+
+
 class Format(Plugin):
     kind = "format"
     doc_type = "resume"  # "resume" or "letter"

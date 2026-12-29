@@ -149,13 +149,15 @@ def test_publish_writes_the_pages_the_days_and_each_run(tmp_path):
         "demo-settings-page.js",
         "demo-welcome.js",
         "demo-editor.js",
+        "demo-preview.js",
         "editor.html",
+        "controls.js",
         "engineering.html",
         "settings.html",
         "answers.html",
         "terms.js",
         "demo.css", ".nojekyll", "data/runs.js", "data/persona.js",
-        "data/vfs.js", "data/index.js", "data/dates.json", "data/settings.js", "data/applications.js",
+        "data/vfs.js", "data/rules.js", "data/index.js", "data/dates.json", "data/settings.js", "data/applications.js",
     }  # fmt: skip
     page = (out / "index.html").read_text()
     assert page.index("demo-boot.js") < page.index("demo-files.js") < page.index("shared.js")  # before any page script

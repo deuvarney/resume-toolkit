@@ -291,6 +291,8 @@
       });
       tick();
     });
+    window.RTKUI.select(profile);
+    window.RTKUI.select(days);
     return {form: form, dry: dry};
   }
 
@@ -314,6 +316,58 @@
     return (n || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\b(the|inc|llc|ltd|corp|corporation|co|company)\b/g, " ").replace(/ /g, "");
   };
   // Prepare, for the one job picked: the saved posting, its application form, and the request for your agent.
+  // A document as a page, with any rules profile: the toolkit's own renderer. Choosing here only previews.
+  function pagePreview(box, documents) {
+    var UI = window.RTKUI;
+    if (!UI || !documents.length) return;
+    var pick = el("select", {"aria-label": "Document to preview"});
+    documents.forEach(function (x) { pick.append(el("option", {value: x.path}, x.company + " \u00b7 " + x.type + (x.variant ? " \u00b7 " + x.variant : ""))); });
+    var rules = el("select", {"aria-label": "Rules to preview with"});
+    var layout = el("select", {"aria-label": "Layout to preview"});
+    var layouts = [];
+    var fit = el("p", {"class": "rk-hint", role: "status"});
+    var about = el("p", {"class": "rk-hint"});
+    var described = {};
+    var frame = el("iframe", {title: "Page preview", sandbox: "allow-same-origin", style: "width:100%;height:60vh;border:0;border-radius:8px;background:#e9ebef"});
+    var text = "", asked = 0;
+    var fail = function (e) { fit.textContent = e.message; };
+    function draw() {
+      var n = ++asked;
+      about.textContent = described[rules.value] || "";
+      api("POST", "/api/preview", JSON.stringify({path: pick.value, text: text, rules: rules.value,
+        changes: {rules: {}, design: (layouts.filter(function (x) { return x.id === layout.value; })[0] || {}).design || {}}})).then(json).then(function (p) {
+        if (n === asked) UI.pagePreview(frame, p.html, function (got) { fit.textContent = UI.fitText(got); });
+      }).catch(fail);
+    }
+    function open() {
+      var path = encodeURIComponent(pick.value);
+      Promise.all([get("/api/document?path=" + path), get("/api/rules?path=" + path)]).then(function (got) {
+        text = got[0].text;
+        rules.replaceChildren(el("option", {value: ""}, "No rules chosen"));
+        described = {};
+        got[1].profiles.forEach(function (r) {
+          described[r.id] = r.description || "";
+          rules.append(el("option", {value: r.id, title: r.description || ""}, r.name));
+        });
+        rules.value = got[1].assigned;
+        layouts = got[1].layouts || [];
+        layout.replaceChildren(el("option", {value: ""}, "The rules' own layout"));
+        layouts.forEach(function (x) { layout.append(el("option", {value: x.id, title: x.description || ""}, x.name)); });
+        draw();
+      }).catch(fail);
+    }
+    pick.addEventListener("change", open);
+    rules.addEventListener("change", draw);
+    layout.addEventListener("change", draw);
+    var field = function (name, node) { return el("div", {"class": "rk-field", style: "flex:1 1 180px"}, [el("span", {}, name), node]); };
+    box.append(el("section", {"class": "rk-panel"}, [el("h3", {}, "Preview with rules"),
+      el("div", {"class": "rtk-row"}, [field("Document", pick), field("Rules", rules), field("Layout", layout)]), about, fit, frame]));
+    UI.select(pick);
+    UI.select(rules);
+    UI.select(layout);
+    open();
+  }
+
   cfg.prepare = function (job) {
     var d = dialog("rtk-prepare", "Prepare: " + job.title + " at " + job.company);
     var run = runner();
@@ -327,15 +381,18 @@
     var row = el("div", {"class": "rtk-row"}, [read]);
     if (job.posting) row.append(el("a", {"class": "btn", href: job.posting, target: "_blank"}, "Open the saved posting"));
     row.append(careers);
+    var preview = el("div", {});
     d.body.append(el("p", {"class": "t-muted"}, "Reading the form asks the company's public job board (Greenhouse, Ashby or Lever) about this one job. " +
       "If the link doesn't lead there, it looks for the same title on the company's board."), row, run.box,
-      el("p", {"class": "rtk-label"}, "Your documents for " + job.company), docs,
+      el("p", {"class": "rtk-label"}, "Your documents for " + job.company), docs, preview,
       el("div", {"class": "rtk-foot"}, [button("Copy tailoring request", function () {
         navigator.clipboard.writeText(job.request).then(function () { copied.textContent = "Copied."; },
           function () { copied.textContent = "Couldn't reach the clipboard."; });
       }), copied]));
     get("/api/documents").then(function (list) {
       var mine = list.filter(function (x) { return x.key && x.key === companyKey(job.company); });
+      // nothing made for this company yet: preview what you'd start from
+      pagePreview(preview, mine.length ? mine : list.filter(function (x) { return x.path.indexOf("base/") === 0; }));
       docs.replaceChildren();
       mine.forEach(function (x) {
         docs.append(el("a", {"class": "btn", href: "editor.html?path=" + encodeURIComponent(x.path)},

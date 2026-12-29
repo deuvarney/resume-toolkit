@@ -129,24 +129,89 @@
     ".dp-sect{margin:.7em 0 .2em;color:#1d4ed8;font-variant:small-caps;font-size:12pt;border-bottom:1px solid #d6dcf0}.dp-rhead{font-weight:600}.dp-dates{color:#555;font-size:10pt}" +
     ".dp-paper ul{list-style:none;padding:0;margin:2px 0 0}.dp-paper li{position:relative;padding-left:1.1em;margin-bottom:2px}.dp-paper li:before{content:'\\27A2';position:absolute;left:0;color:#1d4ed8}" +
     ".dp-letter li:before{content:'\\25CF';font-size:7pt;top:3px}.dp-up{display:none}mark{background:none;color:inherit}@page{margin:0}";
-  function savePdf(paper, name, note) {
+  function savePdf(paper, name, note, html) {
     var w = window.open("", "_blank");
     if (!w) { note.textContent = "Your browser blocked the new window. Allow pop-ups for this page to save a PDF."; return; }
     var doc = w.document;
     doc.open();
-    doc.write("<!doctype html><meta charset='utf-8'><title></title><style>" + PRINT_CSS + "</style>" + paper.outerHTML);
+    doc.write(html || "<!doctype html><meta charset='utf-8'><title></title><style>" + PRINT_CSS + "</style>" + paper.outerHTML);
     doc.close();
     doc.title = name;
     w.focus();
     setTimeout(function () { w.print(); }, 250);
   }
 
+  // ---- the live page: the same preview as the document editor, with any rules profile. If its scripts
+  // can't load, the plain page stays.
+  var live = null;
+  function needLive() {
+    if (!live) {
+      live = (window.DEMO_RULES ? Promise.resolve() : loadScript("data/rules.js"))
+        .then(function () { return window.RTKUI ? null : loadScript("controls.js"); })
+        .then(function () { return window.DEMO_PREVIEW ? null : loadScript("demo-preview.js"); });
+    }
+    return live;
+  }
+  function liveView(kind, path, text, paper, opts) {
+    var view = el("div", {class: "dp-view"}, paper);
+    var tools = el("div", {class: "dp-rules"});
+    var shown = {html: ""};
+    needLive().then(function () {
+      var P = window.DEMO_PREVIEW, UI = window.RTKUI;
+      if (!P || !UI) return;
+      var pick = el("select", {"aria-label": "Rules to preview with"}, el("option", {value: "", title: "The toolkit's own limits and look"}, "No rules chosen"));
+      P.profiles().filter(function (x) { return x.doc_type === kind; }).forEach(function (x) { pick.append(el("option", {value: x.id, title: x.description || ""}, x.name)); });
+      pick.value = P.store().use[path] || "";
+      var layouts = (P.book.layouts || {})[kind] || [];
+      var layout = el("select", {"aria-label": "Layout to preview"}, el("option", {value: "", title: "Whatever the chosen rules say"}, "The rules' own layout"));
+      layouts.forEach(function (x) { layout.append(el("option", {value: x.id, title: x.description}, x.name)); });
+      var fit = el("p", {class: "dp-fitline", role: "status"}), did = el("ul", {class: "dp-did"});
+      var about = el("p", {class: "rk-hint"}), aboutLayout = el("p", {class: "rk-hint"});
+      var changed = el("div", {class: "dp-didbox"}, el("strong", {}, "What the rules changed"), did);
+      var frame = el("iframe", {class: "dp-frame", title: kind === "letter" ? "Cover letter as a page" : "Resume as a page", sandbox: "allow-same-origin"});
+      var edit = el("a", {class: "btn sm", href: "editor.html?path=" + encodeURIComponent(path)}, "Edit in the document editor");
+      edit.addEventListener("click", function () {
+        var saved = {};
+        try { saved = JSON.parse(localStorage.getItem("jobwatch.demo.docs")) || {}; } catch (e) { /* none */ }
+        if (saved[path] === undefined) P.keepDocument(path, text);
+        P.use(path, pick.value);
+      });
+      function draw() {
+        var profile = P.byId(pick.value) || {rules: {}, design: {}};
+        var tried = layouts.filter(function (x) { return x.id === layout.value; })[0];
+        var made = P.render(path, text, profile.rules, Object.assign({}, profile.design, tried && tried.design), opts);
+        shown.html = made.html;
+        about.textContent = profile.description || "Pick rules to see how this document would follow them.";
+        aboutLayout.textContent = tried ? tried.description : "";
+        aboutLayout.hidden = !tried;
+        did.replaceChildren.apply(did, made.effects.map(function (t) { return el("li", {}, t); }));
+        changed.hidden = !made.effects.length;
+        UI.pagePreview(frame, made.html, function (got) {
+          fit.textContent = UI.fitText(got);
+          fit.classList.toggle("over", !!got && got.spare < 0);
+        });
+      }
+      pick.addEventListener("change", draw);
+      layout.addEventListener("change", draw);
+      paper.hidden = true;
+      view.append(fit, frame);
+      tools.classList.add("rk-panel");
+      tools.append(el("h3", {}, "Preview with rules"), el("div", {class: "rk-field"}, el("span", {}, "Rules"), pick), about);
+      if (layouts.length) tools.append(el("div", {class: "rk-field"}, el("span", {}, "Layout"), layout), aboutLayout);
+      tools.append(changed, edit);
+      UI.select(pick);
+      if (layouts.length) UI.select(layout);
+      draw();
+    }).catch(function () { /* the plain page is already there */ });
+    return {view: view, tools: tools, shown: shown};
+  }
+
   // ---- the tabs
-  function actions(paper, name, text, note) {
+  function actions(paper, name, text, note, shown) {
     var txt = el("button", {type: "button", class: "btn sm"}, "Download .txt");
     var pdf = el("button", {type: "button", class: "btn sm"}, "Save as PDF");
     txt.addEventListener("click", function () { download(name, text); note.textContent = "Downloaded " + name + ", in the toolkit's own plain-text format."; });
-    pdf.addEventListener("click", function () { savePdf(paper(), name.replace(/\.txt$/, ""), note); });
+    pdf.addEventListener("click", function () { savePdf(paper(), name.replace(/\.txt$/, ""), note, shown && shown.html); });
     return el("div", {class: "dp-actions"}, txt, pdf);
   }
 
@@ -178,6 +243,10 @@
     t.matched.forEach(function (s) { set[lc(s)] = true; });
     var over = t.chars > BUDGET, note = el("p", {class: "dp-small", role: "status", "aria-live": "polite"}, "The toolkit renders this as a one-page PDF and a Word copy.");
     var paper = paperNode(t, p, set);
+    var moved = [];
+    t.roles.forEach(function (r) { r.bullets.forEach(function (b) { if (b.moved) moved.push(b.text); }); });
+    var at = "tailored/" + slug(j.company) + "/Resume_" + slug(j.company) + ".txt";
+    var page = liveView("resume", at, t.text, paper, {moved: moved, skills: t.matched});
     var changes = [
       "Summary rewritten around this posting" + (t.matched.length ? ": " + oxford(t.matched.slice(0, 5)) + " lead." : "."),
       t.moved ? t.moved + " bullet" + (t.moved === 1 ? "" : "s") + " moved up (marked ↑) because they cover more of the posting's stack." : "Bullet order kept: no bullet covers more of the posting than another.",
@@ -188,18 +257,16 @@
       ? el("p", {class: "dp-gap"}, el("strong", {}, "Not added: "), oxford(t.lacking) + ". The base resume doesn't have " + (t.lacking.length === 1 ? "it" : "them") + ", so they are left out rather than stretched.")
       : el("p", {class: "dp-gap none"}, el("strong", {}, "Not added: "), "nothing. Every skill in the posting that you have is already on the resume.");
     return el("div", {class: "dp-cols"},
-      paper,
+      page.view,
       el("aside", {class: "dp-side"},
-        actions(function () { return paper; }, "Resume_" + slug(j.company) + ".txt", t.text, note),
-        note,
-        el("h3", {}, "What changed from the base resume"), el("ul", {}, changes.map(function (c) { return el("li", {}, c); })),
-        notAdded,
-        el("h3", {}, "Checks"),
-        el("ul", {class: "dp-checks"},
+        page.tools,
+        card(null, actions(function () { return paper; }, "Resume_" + slug(j.company) + ".txt", t.text, note, page.shown), note),
+        card("What changed from the base resume", el("ul", {}, changes.map(function (c) { return el("li", {}, c); })), notAdded),
+        card("Checks", el("ul", {class: "dp-checks"},
           el("li", {class: over ? "bad" : "ok"}, "One page: " + t.chars.toLocaleString() + " of " + BUDGET.toLocaleString() + " characters"),
           el("li", {class: "ok"}, "Structure: 5 / 4 / 2 bullets, 6 skills lines"),
           el("li", {class: "ok"}, "Wording: no filler words, no shared-credit phrases"),
-          el("li", {class: "ok"}, "Opening verbs vary within each role"))));
+          el("li", {class: "ok"}, "Opening verbs vary within each role")))));
   }
 
   function coverTab(j, p) {
@@ -212,23 +279,22 @@
       el("ul", {}, l.stories.map(function (s) { return el("li", {}, s.text); })),
       el("p", {}, l.closing[0]), el("p", {}, l.closing[1]),
       el("p", {}, "Sincerely,", el("br"), p.name));
+    var page = liveView("letter", "tailored/" + slug(j.company) + "/CoverLetter_" + slug(j.company) + ".txt", l.text, paper, {});
     return el("div", {class: "dp-cols"},
-      paper,
+      page.view,
       el("aside", {class: "dp-side"},
-        actions(function () { return paper; }, "CoverLetter_" + slug(j.company) + ".txt", l.text, note),
-        note,
-        el("h3", {}, "How it was written"),
-        el("ul", {}, [
+        page.tools,
+        card(null, actions(function () { return paper; }, "CoverLetter_" + slug(j.company) + ".txt", l.text, note, page.shown), note),
+        card("How it was written", el("ul", {}, [
           "Follows the cover letter template: introduce first, connect the team's need to your work, then three stories with results.",
           "The stories come from your story bank: the three that cover the most of this posting's stack were picked, results unchanged.",
           "No gaps mentioned, no claim about using " + j.company + "'s products, and no location.",
           "A sentence about the company itself is left for you to add from something public you've read."
-        ].map(function (c) { return el("li", {}, c); })),
-        el("h3", {}, "Checks"),
-        el("ul", {class: "dp-checks"},
+        ].map(function (c) { return el("li", {}, c); }))),
+        card("Checks", el("ul", {class: "dp-checks"},
           el("li", {class: l.count >= 280 && l.count <= 340 ? "ok" : "bad"}, "Length: " + l.count + " words (target 280 to 340)"),
           el("li", {class: "ok"}, "Opens with “I am excited to apply for…”"),
-          el("li", {class: "ok"}, "3 story bullets, each with a result"))));
+          el("li", {class: "ok"}, "3 story bullets, each with a result")))));
   }
 
   // "<Company>" is filled in; any other <part> stays visible so it can be filled in for the job
@@ -281,16 +347,24 @@
         el("p", {}, "Left blank on purpose."), el("span", {class: "dp-tag skip"}, "Never filled")));
   }
 
+  function card(title) {
+    var kids = Array.prototype.slice.call(arguments, 1);
+    return el("section", {class: "dp-card"}, title ? el("h3", {}, title) : null, kids);
+  }
   function fitTab(j) {
     var why = (j.score_why || []).slice(0, 8), mine = j.my_skills || [], lacking = j.lacking_skills || [];
     var chips = function (a, cls) { return a.length ? el("p", {class: "dp-chips"}, a.map(function (s) { return el("span", {class: "dp-chip " + cls}, s); })) : el("p", {}, "None."); };
+    var facts = [["Workplace", j.workplace], ["Location", j.location], ["Pay", j.salary || "Not listed"]].filter(function (f) { return f[1]; });
+    var named = mine.length + lacking.length;
     return el("div", {class: "dp-fit"},
-      el("h3", {}, "Why it was recommended" + (j.score != null ? " (score " + j.score + ")" : "")),
-      why.length ? el("ul", {}, why.map(function (t) { return el("li", {}, t); })) : el("p", {}, "No scoring notes on this card."),
-      el("h3", {}, "Your stack in this posting"), chips(mine, "have"),
-      el("h3", {}, "In the posting, not on your resume"), chips(lacking, "lack"),
-      el("h3", {}, "Check before applying"),
-      el("ul", {}, [(j.workplace ? "Workplace: " + j.workplace : ""), (j.location ? "Location: " + j.location : ""), (j.salary ? "Pay: " + j.salary : "Pay: not listed")].filter(Boolean).map(function (t) { return el("li", {}, t); })));
+      el("div", {class: "dp-score"},
+        j.score != null ? el("span", {class: "dp-num", "aria-hidden": "true"}, String(j.score)) : null,
+        el("div", {}, el("h3", {}, "Why it was recommended" + (j.score != null ? " (score " + j.score + ")" : "")),
+          el("p", {}, named ? "You have " + mine.length + " of the " + named + " skills this posting names." : "The posting names no skills the scorer tracks."))),
+      card("Reasons", why.length ? el("ul", {class: "dp-reasons"}, why.map(function (t) { return el("li", {}, t); })) : el("p", {}, "No scoring notes on this card.")),
+      card("Check before applying", el("dl", {class: "dp-facts"}, facts.map(function (f) { return [el("dt", {}, f[0]), el("dd", {}, f[1])]; }))),
+      card("Your stack in this posting", chips(mine, "have")),
+      card("In the posting, not on your resume", chips(lacking, "lack")));
   }
 
   // The user's resume as it is on the disk now (the Answers page can change it); the story bank comes with the persona file.
@@ -322,10 +396,10 @@
       {sel: ".dp-tabs", title: "Four documents", text: "Prepare produces four things for one job: how well it fits, the application's questions answered, a tailored resume, and a cover letter."},
       {sel: "#dp-panel", title: "Fit", text: "Why this job was recommended, which of your skills it names, and which it names that you don't have. Check the workplace and pay before you invest time.", before: pick(0)},
       {sel: "#dp-panel .dp-q .dp-tag", title: "Questions", text: "Every answer says where it came from: your answer bank, a draft for you to review, or you. Demographic questions are never filled, and nothing is ever submitted for you.", before: pick(1)},
-      {sel: "#dp-panel .dp-paper", title: "The resume", text: "A one-page resume tailored to this posting, from your base resume. Bullets that cover more of the posting move up (↑) and the skills it names come first (highlighted).", before: pick(2)},
+      {sel: "#dp-panel .dp-view", title: "The resume", text: "A one-page resume tailored to this posting, from your base resume. Bullets that cover more of the posting move up (↑) and the skills it names come first (highlighted).", before: pick(2)},
       {sel: "#dp-panel .dp-gap", title: "Never untrue", text: "Skills the posting asks for that your base resume doesn't have are left out and listed here, rather than stretched. Only facts already on your resume are ever used.", before: pick(2)},
       {sel: "#dp-panel .dp-checks", title: "Checks", text: "The toolkit checks the length (one page), the structure, the wording and the verbs before you see it. Anything over budget is cut first.", before: pick(2)},
-      {sel: "#dp-panel .dp-letter", title: "The cover letter", text: "Written from a template: introduce, connect the team's need to your work, three stories with results from your story bank, a short close.", before: pick(3)},
+      {sel: "#dp-panel .dp-view", title: "The cover letter", text: "Written from a template: introduce, connect the team's need to your work, three stories with results from your story bank, a short close.", before: pick(3)},
       {sel: "#dp-panel .dp-actions", title: "Download", text: "Download either document as plain text in the toolkit's own format, or save it as a PDF. In the real toolkit they are also rendered to a one-page PDF and a Word copy.", before: pick(3)}
     ];
   }

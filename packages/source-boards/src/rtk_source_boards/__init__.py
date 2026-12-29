@@ -39,6 +39,13 @@ def is_us(location):
 
 
 class Boards(Source):
+    settings_help = {
+        "boards": "The company job boards to read, as platform:name (greenhouse, ashby or lever). Add a company to watch it; remove it to stop.",
+        "max_requests": "The most requests one run sends this source. When it is reached the source stops and unchecked jobs are tried next run. Lower it to be gentler; raise it only within the site's terms.",
+        "delay_seconds": "Each run waits a random time between these two numbers before the next request. Raising them makes runs slower and gentler on the site; the source's own minimum applies whatever you set. Example: [3.0, 6.0].",
+        "cache_days": "Pages already fetched are reused for this many days instead of being requested again. Raise it to send fewer requests; lower it to see new postings sooner.",
+        "names": 'Display names for boards whose address does not spell the company well, as "platform:name" = "Company".',
+    }
     name = "boards"
     description = "Company job boards on Greenhouse, Ashby and Lever (public feeds)"
     terms = (

@@ -19,6 +19,19 @@ from .core import due_for_lookup, load, load_checks, load_layoffs, load_ratings,
 
 
 class CompanySignals(Scorer):
+    settings_help = {
+        "ratings_file": "Path to your company ratings CSV. Ratings on job cards and their points come from it; nothing is fetched.",
+        "layoffs_dir": "Folder of layoff and WARN files you downloaded. A company listed in them gets a chip on its cards.",
+        "stale_after_days": "A rating checked longer ago than this is shown as expired and listed to look up again.",
+        "low_rating": "A rating below this is highlighted on the card as low.",
+        "min_reviews": "A rating with fewer reviews than this is shown but earns no points, since a few reviews say little.",
+        "neutral_rating": "The rating worth zero points. Companies above it gain points and those below lose them.",
+        "points_per_star": "Points added or removed for each star above or below the neutral rating.",
+        "points_max": "The most points a rating can add or remove.",
+        "layoff_window_days": "Only layoffs this recent are shown on a card.",
+        "layoff_penalty": "Points taken off a company with a recent layoff. 0 shows the chip without changing the score.",
+        "research_links": "[label, URL] pairs shown on each card to look a company up yourself; {company} in the URL becomes its name.",
+    }
     name = "company_signals"
     description = "Employee rating and recent layoffs on each match (from your files), plus research links"
     defaults = {

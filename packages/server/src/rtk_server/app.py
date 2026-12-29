@@ -17,6 +17,7 @@ from rtk_core import plugins
 from rtk_core.api import Context
 from rtk_core.config import Config
 from rtk_core.paths import Paths
+from rtk_documents import rules as profiles
 from rtk_outputs.settings_data import settings_data
 from rtk_outputs.viewer import application_forms, application_log
 
@@ -32,6 +33,7 @@ STATIC = {
     "index.html": PAGES / "viewer.html",
     "preferences.html": PAGES / "preferences.html",
     "editor.html": Path(__file__).parent / "web" / "editor.html",
+    "controls.js": Path(__file__).parent / "web" / "controls.js",
     "shared.js": PAGES / "shared.js",
     "shared.css": PAGES / "shared.css",
     "terms.js": PAGES / "terms.js",
@@ -68,7 +70,7 @@ class Server(ThreadingHTTPServer):
         text = json.dumps(boot).replace("<", "\\u003c")
         html = html.replace(
             SHARED_TAG,
-            f'{SHARED_TAG}\n<script>window.RTK_SERVER = {text};</script>\n<script src="server.js"></script>',
+            f'{SHARED_TAG}\n<script>window.RTK_SERVER = {text};</script>\n<script src="controls.js"></script>\n<script src="server.js"></script>',
             1,
         )
         return html.encode()
@@ -322,6 +324,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(server.problems())
         if path == "/api/document":
             return self.send_json(documents.read(server.paths, query.get("path", "")))
+        if path == "/api/rules":
+            return self.send_json(documents.rules_for(server.context(), query.get("path", "")))
         if path == "/api/list":
             folder = query.get("dir", "")
             if folder and not server.files.is_dir(folder):
@@ -368,6 +372,31 @@ class Handler(BaseHTTPRequestHandler):
                 sent_ok=query.get("sent") == "ok",
             )
             return self.send_json({"ok": True})
+        if self.command == "PUT" and path == "/api/rules/use":
+            name = query.get("path", "")
+            document(server.paths, name)
+            try:
+                profiles.assign(server.context(), name, query.get("id", ""))
+            except profiles.RulesError as e:
+                raise BadRequest(str(e)) from None
+            return self.send_json({"ok": True})
+        if self.command == "POST" and path == "/api/rules/save":
+            try:
+                asked = json.loads(body or b"{}")
+                pid = profiles.save(
+                    server.context(),
+                    str(asked["name"]),
+                    str(asked.get("base", "")),
+                    asked.get("rules", {}),
+                    asked.get("design", {}),
+                    overwrite=bool(asked.get("overwrite")),
+                    doc_type="letter" if asked.get("kind") == "letter" else "resume",
+                )
+            except (ValueError, KeyError, TypeError, AttributeError):
+                raise BadRequest("expected a name, rules and design") from None
+            except profiles.RulesError as e:
+                raise BadRequest(str(e)) from None
+            return self.send_json({"id": pid})
         if self.command == "POST" and path == "/api/preview":
             try:
                 asked = json.loads(body or b"{}")
@@ -375,7 +404,8 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, KeyError, TypeError):
                 raise BadRequest("expected a path and text") from None
             try:
-                return self.send_json(documents.preview(server.context(), name, text))
+                chosen = asked.get("rules")
+                return self.send_json(documents.preview(server.context(), name, text, chosen, asked.get("changes")))
             except Exception as e:  # half-typed text the parser can't read yet
                 raise BadRequest(f"can't preview this yet: {e}") from None
         if self.command == "POST" and path == "/api/folder":

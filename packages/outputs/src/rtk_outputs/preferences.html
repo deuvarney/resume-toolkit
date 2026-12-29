@@ -1148,8 +1148,11 @@ function infoTip(p, k, spec, eff) {
       onkeydown: e => { if (e.key === "Escape") e.target.blur(); }}, "i"),
     h("span", {class: "tip", role: "tooltip", id},
       spec.help ? h("p", {}, spec.help) : null,
-      h("p", {}, originText(p, k, eff)),
-      h("p", {}, h("code", {}, `${k}`), spec.default !== undefined && typeof spec.default !== "object" ? ` · default ${JSON.stringify(spec.default)}` : "")));
+      h("p", {class: "tip-from"}, originText(p, k, eff)),
+      h("dl", {class: "tip-toml"},
+        h("dt", {}, "Key"), h("dd", {}, h("code", {}, `${k}`)),
+        h("dt", {}, "Section"), h("dd", {}, h("code", {}, !eff.from || eff.from === "base" ? `[plugins.${p}]` : `[profiles.${eff.from}.plugins.${p}]`)),
+        spec.default !== undefined && typeof spec.default !== "object" ? [h("dt", {}, "Default"), h("dd", {}, h("code", {}, JSON.stringify(spec.default)))] : null)));
 }
 function fieldProblem(spec, eff) {
   const v = eff.value;

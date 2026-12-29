@@ -12,6 +12,7 @@ from typing import Any
 from rtk_core.api import Context, Resume
 from rtk_core.paths import Paths
 from rtk_core.plugins import create
+from rtk_documents import rules as profiles
 from rtk_documents.cli import DEFAULTS, lint
 from rtk_documents.linters import lengths
 from rtk_documents.parse import is_cover_letter, parse_letter, parse_resume
@@ -76,19 +77,55 @@ def read(paths: Paths, name: str) -> dict[str, Any]:
     return {"path": name, "text": path.read_text(), "pdf": path.with_suffix(".pdf").is_file()}
 
 
-def preview(ctx: Context, name: str, text: str) -> dict[str, Any]:
-    """The page, section lengths and checker findings for `text`. Nothing is written."""
+def preview(
+    ctx: Context, name: str, text: str, chosen: str | None = None, changes: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """The page, section lengths and checker findings for `text`, under the chosen rules and any unsaved
+    changes to them. Nothing is written."""
     docs = {**DEFAULTS, **(ctx.config.section("documents") if ctx.config else {})}
-    kind = "letter" if is_cover_letter(ctx.paths.home / name, text) else "resume"
+    path = ctx.paths.home / name
+    kind = "letter" if is_cover_letter(path, text) else "resume"
     doc = parse_letter(text) if kind == "letter" else parse_resume(text)
     fmt = create("format", docs[f"{kind}_format"], ctx)
-    rows = lengths(doc, fmt) if isinstance(doc, Resume) else []
-    issues = lint(ctx, docs, doc, fmt)
+    profile = profiles.resolve(ctx, path, kind, chosen)
+    if changes and (changes.get("rules") or changes.get("design")):
+        base = profile or {"rules": {}, "design": {}}
+        rules = {**base["rules"], **changes.get("rules", {})}
+        design = {**base["design"], **changes.get("design", {})}
+        profiles.validate(kind, rules, design)
+        profile = {**base, "rules": rules, "design": design}
+    issues = lint(ctx, docs, doc, fmt, profile=profile)  # sets fmt's limits from the rules
+    if isinstance(doc, Resume):
+        rows = [list(r) for r in lengths(doc, fmt)]
+    else:
+        limit = profile["rules"].get("max_words", 0) if profile else 0
+        rows = [["words", profiles.letter_counts(doc)["words"], limit]]
     return {
         "kind": kind,
-        "html": fmt.build_html(doc),
-        "lengths": [list(r) for r in rows],
+        "html": profiles.styled(fmt.build_html(doc), profile),
+        "lengths": rows,
         "issues": [{"level": i.level, "where": i.where, "message": i.message} for i in issues],
+    }
+
+
+def rules_for(ctx: Context, name: str) -> dict[str, Any]:
+    """What the editor needs to offer rules for a document: the profiles of its kind and the fields."""
+    path = document(ctx.paths, name)
+    kind = "letter" if is_cover_letter(path, path.read_text()) else "resume"
+    found, problems = profiles.catalog(ctx)
+    fields = [
+        {"table": table, "key": key, "type": list(t) if isinstance(t, tuple) else t, "label": label}
+        for table, specs in (("rules", profiles.specs(kind)), ("design", profiles.design_specs(kind)))
+        for key, (t, label) in specs.items()
+    ]
+    chosen = profiles.assigned(ctx).get(name, "")
+    return {
+        "kind": kind,
+        "profiles": [p for p in found.values() if p["doc_type"] == kind],
+        "assigned": chosen if chosen in found else "",
+        "fields": fields,
+        "layouts": profiles.layouts(ctx, kind),
+        "problems": problems,
     }
 
 

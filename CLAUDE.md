@@ -111,6 +111,13 @@ first lever (the exact trim is in `CLAUDE.local.md`).
    before applying: travel, on-call rotations, security clearance, relocation or
    in-office days, work authorization.
 
+## Resume profiles (rules)
+
+A document may have a profile chosen for it (`uv run resume-rules list`, `show <id>`; the choice is in
+`<home>/rules/assigned.json`). When it does, its page count, counts, lengths, wording and tone replace the
+defaults in hard rules 2, 5 and 6; hard rules 1, 3, 4 and 7 always apply. `resume-render` and `resume-lint`
+follow it. Shipped profiles come from rules plugins (`default/...`); the user's are `mine/...`.
+
 ## Cover letters
 
 Start from `user/base/<P>CoverLetter_Base.txt` (never from another company's letter) and

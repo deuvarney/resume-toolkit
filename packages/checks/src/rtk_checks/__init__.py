@@ -25,6 +25,12 @@ def _need(settings, plugin, *keys):
 
 
 class Title(Check):
+    settings_help = {
+        "area_words": "A job title must contain one of these (for example Software) to be considered at all. Add words to widen the search, remove them to narrow it.",
+        "role_words": "The title must also contain one of these (for example Engineer). Both lists have to match before the job page is opened.",
+        "exclude_words": "A title containing any of these words is skipped before its page is opened. Example: Manager, Intern.",
+        "exclude_patterns": "Like the excluded words, but as patterns, for cases a single word cannot express. A matching title is skipped.",
+    }
     name = "title"
     description = "Keeps jobs whose title has an area word and a role word and no excluded word"
     # no defaults (each user sets them); listed so `toolkit check` knows them
@@ -56,6 +62,10 @@ class Title(Check):
 
 
 class USLocation(Check):
+    settings_help = {
+        "us_patterns": "Patterns that mean a listed location is in the United States. The check reads each job's location with them; unmatched jobs go to the outside-the-US list.",
+        "require": "'any': one US location is enough. 'all': every listed location must be in the US.",
+    }
     name = "us_location"
     description = "Sends jobs outside the US to their own section (listed, not checked)"
     defaults = {
@@ -94,6 +104,16 @@ class USLocation(Check):
 
 
 class Stack(Check):
+    settings_help = {
+        "dealbreakers": "Technologies you lack, as name = pattern. A job whose required section needs one is rejected. Remove a row once you have the skill; add one for a stack you will not be hired for.",
+        "less_preferred": "Stacks you can do but would rather not, as name = pattern. Jobs built around them move to the 'Less preferred' list below the main matches.",
+        "flags": "Words worth knowing about, as name = pattern. A match adds a chip to the card and changes neither the score nor the list.",
+        "my_languages": "A pattern naming the languages you know. 'Java or Python' is not held against you when one of the choices matches it.",
+        "optional_markers": "A pattern for wording that makes a requirement optional ('nice to have', 'a plus'). Matches near a dealbreaker keep it from rejecting the job.",
+        "required_markers": "A pattern for wording that makes a requirement firm ('required', 'must have'). It outweighs the optional wording around a dealbreaker.",
+        "reject_on_title": "Dealbreaker names that reject a job when they appear in its title, before the posting is read. Use it for stacks that define the whole role.",
+        "headings": "Patterns that recognize a posting's section headings: 'required' marks the requirements section, 'other' marks sections that are not requirements.",
+    }
     name = "stack"
     description = "Rejects jobs whose required section needs a stack you lack; warns, flags, marks less preferred"
     extra_settings = (
@@ -232,6 +252,12 @@ class LaborCert(Check):
     employer publishes while sponsoring a specific person for a green card. They're
     real openings, but often written around the person already in the role, so the
     odds for anyone else are lower. Never rejects a job: it labels the card."""
+
+    settings_help = {
+        "signals": "[name, weight, pattern] rows. Each pattern that matches a posting adds its weight; the total decides whether it looks like a labor-certification notice. Add a row for a phrase you keep seeing in them.",
+        "possible_at": "A posting whose matched weights reach this total is marked as a possible labor-certification notice. Lower it to flag more postings.",
+        "likely_at": "A total at or above this marks the posting as a likely labor-certification notice. Keep it above the 'possible' number.",
+    }
 
     name = "labor_cert"
     description = "Labels postings that read like a green-card labor-certification (PERM) ad"

@@ -1,6 +1,7 @@
 <!doctype html>
-<!-- toolkit-server's document editor: the .txt on the left; its page, lengths and checks on the right. Served only
-     by the server; file text is only ever put in with value/textContent, and the preview frame runs no scripts. -->
+<!-- toolkit-server's document editor: the text, rules, design and checks in tabs on the left, the page preview
+     beside them. Served by the server (and, with a stand-in, by the demo); text from files is only ever put in
+     with value/textContent, and the preview frame runs no scripts. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -10,20 +11,80 @@
 <script>/* the theme before the first paint (shared.js draws the switch) */try{var t=localStorage.getItem("rtk.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
   [hidden]{display:none !important}
-  .wrap{max-width:1500px;margin:0 auto;padding:var(--s4)}
+  .wrap{max-width:1560px;margin:0 auto;padding:var(--s4)}
+  #status:empty{display:none}
   h1{font-size:var(--fs-title);margin:var(--s3) 0}
-  h2{font-size:var(--fs-h3);margin:var(--s3) 0 var(--s2)}
-  .bar{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s3);align-items:end;margin-bottom:var(--s3)}
-  .bar .ff{margin:0;flex:1 1 280px}
-  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s4)}
-  @media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
-  textarea{width:100%;min-height:70vh;padding:var(--s3);background:var(--card);color:var(--ink);border:1px solid var(--line-strong);
-    border-radius:var(--r);font:13px/1.5 var(--mono);resize:vertical;box-sizing:border-box}
-  iframe{width:100%;height:70vh;border:1px solid var(--line);border-radius:var(--r);background:#fff}
+  .card-s{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-sm)}
+  .head{display:grid;grid-template-columns:minmax(220px,1fr) minmax(220px,1fr) auto;gap:var(--s3);align-items:end;padding:var(--s3) var(--s4);margin-bottom:var(--s3)}
+  .head .ff{margin:0}.acts{display:flex;flex-wrap:wrap;gap:var(--s2)}
+  #origin{grid-column:1/-1;margin:0;font-size:var(--fs-small);color:var(--muted)}
+  .badge-src{display:inline-block;border-radius:999px;padding:1px 9px;background:var(--accent-soft);color:var(--ink);font-weight:600;margin-right:6px}
+  #status{margin:0 0 var(--s2)}
+  #changes{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;padding:var(--s2) var(--s4);margin-bottom:var(--s3);
+    border:1px solid var(--warn);background:var(--warn-soft);border-radius:var(--r-lg)}
+  #changes strong{margin-right:auto}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s3);align-items:start}
+  @media (max-width:1000px){.cols,.head{grid-template-columns:minmax(0,1fr)}}
+  .panel{overflow:hidden}
+  .tabbar{display:flex;gap:2px;padding:var(--s2) var(--s2) 0;border-bottom:1px solid var(--line)}
+  .tabbar button{border:0;border-bottom:3px solid transparent;background:transparent;color:var(--muted);padding:var(--s2) var(--s4);cursor:pointer;font-weight:600}
+  .tabbar button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+  .count{display:inline-block;min-width:1.6em;margin-left:6px;border-radius:999px;background:var(--bad-soft);color:var(--bad);font-size:var(--fs-xs)}
+  .count.dirty{background:var(--warn-soft);color:var(--warn)}
+  .pane{padding:var(--s3);height:74vh;overflow:auto;box-sizing:border-box}
+  textarea{width:100%;height:100%;padding:var(--s3);background:var(--card);color:var(--ink);border:1px solid var(--line-strong);
+    border-radius:var(--r);font:13px/1.55 var(--mono);resize:none;box-sizing:border-box}
+  .preview{position:sticky;top:var(--s3);padding:var(--s2)}
+  iframe{width:100%;height:calc(74vh + 36px);border:0;border-radius:var(--r);background:#e9ebef}
+  .group{margin:0 0 var(--s5)}.group:last-child{margin-bottom:0}
+  .group h2{font-size:var(--fs-h3);color:var(--ink);margin:0 0 var(--s2);padding-bottom:var(--s2);border-bottom:1px solid var(--line-strong)}
+  .field{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:var(--s2) var(--s4);align-items:center;padding:var(--s2) var(--s2);
+    border-left:3px solid transparent;border-bottom:1px solid var(--line)}
+  .field:last-child{border-bottom:0}
+  .field>:nth-child(2){min-width:0;justify-self:start;max-width:100%}
+  .field>.rk-chips,.field>.rk-wrap,.field>.rk-slide{justify-self:stretch}
+  .field.changed{border-left-color:var(--warn);background:var(--warn-soft)}
+  .flabel{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s2);align-items:center;font-size:var(--fs-small);line-height:1.35}
+  .pill{font-size:var(--fs-xs);font-weight:700;color:var(--warn);border:1px solid var(--warn);border-radius:999px;padding:0 7px}
+  @media (max-width:640px){.field{grid-template-columns:minmax(0,1fr)}}
+  .layouts{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:var(--s3)}
+  .layout{display:flex;flex-direction:column;gap:var(--s2);align-items:stretch;padding:var(--s2);border:1px solid var(--line-strong);border-radius:var(--r);
+    background:var(--card);color:var(--ink);cursor:pointer;font-size:var(--fs-small);line-height:1.3;text-align:center}
+  .layout:hover{border-color:var(--accent)}.layout[aria-pressed=true]{outline:2px solid var(--accent);font-weight:600}
+  .thumb{display:flex;flex-direction:column;aspect-ratio:8.5/11;background:#fff;border-radius:3px;overflow:hidden;box-shadow:0 0 0 1px #d4d8de}
+  .thumb i{display:block;height:2px;background:#c3c8d0;flex:none;margin-bottom:2px}
+  .thumb b{display:block;width:55%;height:3px;background:#4a7fe0;margin-bottom:3px}
+  .t-rule{height:3px;background:#4a7fe0;flex:none}
+  .t-head{display:block;height:6px;width:60%;background:#2b2f36;flex:none}
+  .t-head.t-center{align-self:center}.t-head.t-right{align-self:flex-end}.t-head.t-band{width:100%;height:13px;background:#4a7fe0}
+  .t-body{display:flex;flex-direction:column}.t-body>span{display:block;min-width:0}
+  .t-body.t-skills-right,.t-body.t-skills-left{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:auto 1fr;column-gap:4px}
+  .t-skills-right .t-experience,.t-skills-left .t-experience{grid-column:1;grid-row:1/span 2}
+  .t-skills-right .t-skills,.t-skills-left .t-skills{grid-column:2;grid-row:1}.t-skills-right .t-education,.t-skills-left .t-education{grid-column:2;grid-row:2}
+  .t-body.t-skills-left{grid-template-columns:1fr 2fr}.t-skills-left .t-experience{grid-column:2}
+  .t-skills-left .t-skills,.t-skills-left .t-education{grid-column:1}
+  .t-mark-rule b{width:100%;height:4px;background:linear-gradient(#4a7fe0 3px,#9dbbf2 3px)}
+  .t-mark-bar b{border-left:3px solid #4a7fe0;height:5px;background:#9dbbf2;width:45%}
+  .thumb.t-line .t-experience{border-left:2px solid #4a7fe0;padding-left:3px}
+  .thumb.t-shade .t-skills,.thumb.t-shade .t-education{background:#dfe9fb;padding:2px}
+  .thumb.t-tint-right{background:linear-gradient(to left,#dfe9fb 36%,#fff 36%)}.thumb.t-tint-left{background:linear-gradient(to right,#dfe9fb 36%,#fff 36%)}
+  .thumb.t-dates .t-experience{background:linear-gradient(#9aa3b0,#9aa3b0) right top/22% 2px no-repeat}
+  .t-stack,.t-letterbody,.t-letterhead{display:flex;flex-direction:column}.t-stack{gap:8px;margin-top:4px}
+  .t-beside{display:grid;grid-template-columns:1fr 2.4fr;gap:5px;margin-top:4px}
+  .t-letterhead{gap:2px}.t-letterhead.t-center{align-items:center}.t-letterhead.t-right{align-items:flex-end}
+  .t-letterhead i{width:45%}.t-letterhead.t-band{background:#4a7fe0;padding:3px}.t-letterhead.t-band i{background:#cfdcf7}.t-letterhead.t-band .t-head{background:#fff;height:5px}
+  .t-letterhead.t-side .t-head{width:100%}.t-letterhead.t-side i{width:90%}
+  .t-letterhead.t-mark-rule{border-bottom:2px solid #4a7fe0;padding-bottom:3px}.t-letterhead.t-mark-bar{border-left:3px solid #4a7fe0;padding-left:3px}
+  #fit{margin:0 0 var(--s2);padding:2px var(--s2);font-size:var(--fs-small);font-weight:600;color:var(--good)}
+  #fit.over{color:var(--bad)}
+  #effects{margin:var(--s2) 0 0;font-size:var(--fs-small)}#effects ul{margin:var(--s1) 0 0;padding-left:var(--s5);max-height:14vh;overflow:auto}
   table{width:100%;border-collapse:collapse;font-size:var(--fs-small)}
-  td{padding:3px var(--s2);border-bottom:1px solid var(--line)}
-  tr.over td{font-weight:700}
-  li{font-size:var(--fs-small)}
+  td{padding:4px var(--s2);border-bottom:1px solid var(--line)}
+  tr.over td{font-weight:700;color:var(--bad)}
+  meter{width:110px}
+  #issues{list-style:none;margin:0 0 var(--s4);padding:0}
+  #issues li{padding:6px var(--s3);border-left:3px solid var(--good);margin-bottom:4px;font-size:var(--fs-small)}
+  #issues li.error{border-left-color:var(--bad);background:var(--bad-soft)}#issues li.warn{border-left-color:var(--warn);background:var(--warn-soft)}
 </style>
 </head>
 <body data-page="editor">
@@ -40,21 +101,47 @@
   </div>
   <header><h1>Documents</h1></header>
   <main>
-    <div class="bar">
+    <section class="head card-s" aria-label="Document">
       <label class="ff"><span>Resume or cover letter</span><select id="doc"></select></label>
-      <button type="button" class="btn primary" id="save" disabled>Save</button>
-      <button type="button" class="btn" id="copy">Save as a copy…</button>
-      <button type="button" class="btn" id="render">Render PDF</button>
-      <a class="btn" id="pdf" target="_blank" hidden>Open the PDF</a>
-    </div>
-    <p id="status" role="status"></p>
-    <div class="cols">
-      <div><textarea id="text" aria-label="Document text" spellcheck="true"></textarea></div>
-      <div>
-        <iframe id="preview" title="Page preview" sandbox=""></iframe>
-        <h2>Checks</h2><ul id="issues"></ul>
-        <h2>Lengths (characters / budget)</h2><table><tbody id="lengths"></tbody></table>
+      <label class="ff" id="rulespick" hidden><span>Rules for this document</span><select id="rules"></select></label>
+      <div class="acts">
+        <button type="button" class="btn primary" id="save" disabled>Save</button>
+        <button type="button" class="btn" id="copy">Save as a copy…</button>
+        <button type="button" class="btn" id="render">Render PDF</button>
+        <a class="btn" id="pdf" target="_blank" hidden>Open the PDF</a>
       </div>
+      <p id="origin" hidden></p>
+    </section>
+    <p id="status" role="status"></p>
+    <div id="changes" role="region" aria-label="Unsaved rule changes" hidden>
+      <strong id="changed-n"></strong>
+      <button type="button" class="btn sm primary" id="rules-new">Save as new rules…</button>
+      <button type="button" class="btn sm" id="rules-save" hidden>Save to these rules</button>
+      <button type="button" class="btn sm quiet" id="rules-reset">Discard changes</button>
+    </div>
+    <div class="cols">
+      <section class="panel card-s" aria-label="Edit">
+        <div class="tabbar" role="tablist">
+          <button type="button" role="tab" id="t-text" aria-controls="p-text" aria-selected="true">Text</button>
+          <button type="button" role="tab" id="t-rules" aria-controls="p-rules" aria-selected="false" hidden>Rules</button>
+          <button type="button" role="tab" id="t-layout" aria-controls="p-layout" aria-selected="false" hidden>Layout</button>
+          <button type="button" role="tab" id="t-design" aria-controls="p-design" aria-selected="false" hidden>Design</button>
+          <button type="button" role="tab" id="t-checks" aria-controls="p-checks" aria-selected="false">Checks<span class="count" id="n-checks" hidden></span></button>
+        </div>
+        <div class="pane" id="p-text" role="tabpanel" aria-labelledby="t-text"><textarea id="text" aria-label="Document text" spellcheck="true"></textarea></div>
+        <div class="pane" id="p-rules" role="tabpanel" aria-labelledby="t-rules" tabindex="0" hidden></div>
+        <div class="pane" id="p-layout" role="tabpanel" aria-labelledby="t-layout" tabindex="0" hidden></div>
+        <div class="pane" id="p-design" role="tabpanel" aria-labelledby="t-design" tabindex="0" hidden></div>
+        <div class="pane" id="p-checks" role="tabpanel" aria-labelledby="t-checks" tabindex="0" hidden>
+          <ul id="issues"></ul>
+          <table><tbody id="lengths"></tbody></table>
+        </div>
+      </section>
+      <section class="preview card-s" aria-label="Preview">
+        <p id="fit" role="status" hidden></p>
+        <iframe id="preview" title="Page preview" sandbox="allow-same-origin"></iframe>
+        <details id="effects" open hidden><summary>What the rules changed in this preview</summary><ul></ul></details>
+      </section>
     </div>
   </main>
 </div>
@@ -63,33 +150,56 @@
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
+  var UI = window.RTKUI, el = UI.el;
   var api = window.RTK_SERVER.api, saved = "", current = "", hasPdf = false, timer = null, asked = 0;
   var json = function (res) {
     return res.json().then(function (j) { if (!res.ok) { var e = new Error(j.error || res.status); e.status = res.status; throw e; } return j; });
   };
   var get = function (url) { return api("GET", url).then(json); };
-  var el = function (tag, text) { var n = document.createElement(tag); n.textContent = text; return n; };
   var say = function (text) { $("status").textContent = text; };
   var q = encodeURIComponent;
   var dirty = function () { return $("text").value !== saved; };
+  var ask = function (title, text, ok) { return UI.dialog({title: title, text: text, ok: ok, danger: true}); };
 
+  // ---- tabs
+  var tabs = ["text", "rules", "layout", "design", "checks"];
+  function show(name) {
+    tabs.forEach(function (t) {
+      $("t-" + t).setAttribute("aria-selected", String(t === name));
+      $("p-" + t).hidden = t !== name;
+    });
+  }
+  tabs.forEach(function (t) { $("t-" + t).addEventListener("click", function () { show(t); }); });
+
+  // ---- preview and checks
+  var later = function () { clearTimeout(timer); timer = setTimeout(preview, 300); };
   function preview() {
     var n = ++asked;
     if (!current) return;
-    api("POST", "/api/preview", JSON.stringify({path: current, text: $("text").value})).then(json).then(function (p) {
+    api("POST", "/api/preview", JSON.stringify({path: current, text: $("text").value, changes: changes})).then(json).then(function (p) {
       if (n !== asked) return;  // an older answer
-      $("preview").srcdoc = p.html;
+      UI.pagePreview($("preview"), p.html, function (fit) {
+        var limit = (Object.assign({}, chosen() && chosen().rules, changes.rules).pages) || 1;
+        $("fit").hidden = !fit;
+        $("fit").textContent = UI.fitText(fit);
+        $("fit").classList.toggle("over", !!fit && fit.pages > limit);
+      });
+      var effects = p.effects || [];
+      $("effects").hidden = !effects.length;
+      $("effects").querySelector("ul").replaceChildren.apply($("effects").querySelector("ul"), effects.map(function (t) { return el("li", {}, t); }));
       $("issues").replaceChildren.apply($("issues"), p.issues.length ? p.issues.map(function (i) {
-        return el("li", i.level.toUpperCase() + " · " + i.where + ": " + i.message);
-      }) : [el("li", p.kind === "resume" ? "No issues." : "Cover letters have no automatic checks.")]);
+        return el("li", {"class": i.level}, i.level.toUpperCase() + " · " + i.where + ": " + i.message);
+      }) : [el("li", {}, p.kind === "resume" ? "No issues." : "No issues found.")]);
+      $("n-checks").hidden = !p.issues.length;
+      $("n-checks").textContent = p.issues.length;
       $("lengths").replaceChildren.apply($("lengths"), p.lengths.map(function (r) {
-        var tr = el("tr", ""), over = r[1] > r[2];
-        if (over) tr.className = "over";
-        tr.append(el("td", (over ? "OVER: " : "") + r[0]), el("td", r[1] + " / " + r[2]));
-        return tr;
+        var over = r[2] > 0 && r[1] > r[2], meter = el("meter", {min: 0, max: r[2] || r[1] || 1, value: Math.min(r[1], r[2] || r[1]), "aria-label": r[0]});
+        return el("tr", over ? {"class": "over"} : {}, [el("td", {}, (over ? "OVER: " : "") + r[0]), el("td", {}, r[2] ? meter : ""), el("td", {}, r[1] + " / " + (r[2] || "–"))]);
       }));
+      say("");
     }).catch(function (e) { say(e.message); });
   }
+
   function open(path) {
     return get("/api/document?path=" + q(path)).then(function (d) {
       current = d.path; saved = d.text; hasPdf = d.pdf;
@@ -98,9 +208,237 @@
       $("pdf").href = d.path.replace(/\.txt$/, ".pdf").split("/").map(q).join("/");
       say("");
       history.replaceState(null, "", "editor.html?path=" + q(d.path));
-      preview();
+      return loadRules().then(preview);
     }).catch(function (e) { say(e.message); });
   }
+
+  // ---- rules: choose a profile, change it here, keep the change as your own
+  var changes = {rules: {}, design: {}}, rulebook = null;
+  var SECTIONS = ["SUMMARY", "EXPERIENCE", "SKILLS", "EDUCATION"];
+  var FILLER = ["significantly", "sophisticated", "seamlessly", "elegant", "comprehensive", "cutting-edge", "robust", "diverse", "numerous", "essential",
+    "passionate", "synergy", "rockstar", "leveraged", "utilized", "dynamic"];
+  var SUGGEST = {
+    banned: FILLER,
+    shared_credit: ["co-designed", "co-wrote", "helped with", "contributed to", "assisted with", "participated in", "was part of"],
+    tone: ["Plain and specific: say what was built and what changed.", "Scope, outcomes and money; leave out implementation detail.",
+      "What you owned end to end.", "Lead with what carries over to the new field.", "Warm and direct, no slogans."],
+    font: ["Proxima Nova", "Avenir Next", "Helvetica Neue", "Arial", "Georgia", "Garamond", "Times New Roman", "Verdana", "Calibri"]
+  };
+  var RANGE = {pages: [1, 6], positions_max: [0, 20], skills_lines: [0, 20], skills_per_line_max: [0, 40], one_line_chars: [60, 160],
+    min_words: [0, 1000, 10], max_words: [0, 1500, 10], paragraphs_max: [0, 12], bullets_min: [0, 12], bullets_max: [0, 12]};
+  var SLIDER = {body_size: [7, 14, 0.25, " pt"], line_height: [1, 2, 0.05, ""], name_size: [14, 44, 1, " pt"], margin_side: [0.3, 1.5, 0.05, " in"], margin_top: [0.2, 1.5, 0.05, " in"],
+    section_space: [2, 30, 0.5, " pt"]};
+  // the classic format's own values, shown while a setting is unset
+  var DEFAULTS = {resume: {body_size: 10, line_height: 1.17, name_size: 31, margin_side: 0.95, margin_top: 0.62, section_space: 10.5,
+      columns: "one", order: "standard", header: "left", heading_mark: "none", top_rule: true,
+      dates_side: "below", role_line: "none", section_shade: false},
+    letter: {body_size: 10.5, line_height: 1.55, name_size: 14, margin_side: 1, margin_top: 0.95, section_space: 8.25,
+      header: "left", heading_mark: "none", section_shade: false, top_rule: true}};
+  var SWATCHES = [["#4a7fe0", "Blue"], ["#1f2a44", "Navy"], ["#0f6b5c", "Teal"], ["#7c3aed", "Purple"], ["#c2410c", "Rust"], ["#9f1239", "Crimson"], ["#222222", "Black"]];
+  var GROUPS = [["Length", ["pages", "positions_max", "total_chars", "summary_chars", "min_words", "max_words", "paragraphs_max"]],
+    ["Experience and bullets", ["bullets_per_role", "exact_bullets", "bullet_chars", "one_line_chars", "three_line_chars", "bullets_min", "bullets_max"]],
+    ["Skills and sections", ["skills_lines", "exact_skills_lines", "skills_per_line_max", "skill_line_chars", "sections", "require_dates_caps"]],
+    ["Language", ["vary_opening_verbs", "no_first_person", "banned", "shared_credit", "tone", "guidance"]],
+    ["Arrangement", ["columns", "order", "header", "heading_mark", "dates_side", "role_line", "section_shade", "top_rule"], "layout"],
+    ["Page and spacing", ["paper", "margin_side", "margin_top", "line_height", "section_space"], "layout"],
+    ["Type and color", ["accent", "font", "body_size", "name_size", "heading_style", "bullet"]]];
+
+  function chosen() { return rulebook && rulebook.profiles.filter(function (p) { return p.id === $("rules").value; })[0]; }
+  function loadRules(pick) {
+    return get("/api/rules?path=" + q(current)).then(function (r) {
+      rulebook = r;
+      var groups = {};
+      var none = el("option", {value: ""}, "Your settings (no rules chosen)");
+      $("rules").replaceChildren(none);
+      r.profiles.forEach(function (p) {
+        var g = groups[p.source_label];
+        if (!g) { g = groups[p.source_label] = el("optgroup", {label: p.source_label}); $("rules").append(g); }
+        g.append(el("option", {value: p.id, title: p.description || ""}, p.name));
+      });
+      $("rules").value = pick !== undefined ? pick : r.assigned;
+      $("rulespick").hidden = $("t-rules").hidden = $("t-layout").hidden = $("t-design").hidden = false;
+      drawRules();
+    }).catch(function () { $("rulespick").hidden = $("t-rules").hidden = $("t-layout").hidden = $("t-design").hidden = true; });
+  }
+  function count() {
+    var n = Object.keys(changes.rules).length + Object.keys(changes.design).length;
+    $("changes").hidden = !n;
+    $("changed-n").textContent = n + (n === 1 ? " setting changed" : " settings changed") + ", not saved";
+  }
+  var same = function (a, b) { return JSON.stringify(a === undefined ? "" : a) === JSON.stringify(b === undefined ? "" : b); };
+
+  function control(f, value, change) {
+    var key = f.key, type = f.type, label = f.label;
+    if (Array.isArray(type)) {
+      return UI.segmented({label: label, value: value || "", choices: [["", "Default"]].concat(type.map(function (c) { return [c, c === "a4" ? "A4" : (c.charAt(0).toUpperCase() + c.slice(1)).replace("-", " ")]; })),
+        onChange: function (v) { change(v || undefined); }});
+    }
+    // unset means the format's own, so those that are on by default show as on
+    var onByDefault = ["top_rule", "exact_bullets", "exact_skills_lines", "require_dates_caps", "vary_opening_verbs"].indexOf(key) >= 0;
+    if (type === "bool") return UI.toggle({label: label, value: value === undefined ? onByDefault : value, onChange: change});
+    if (type === "int") {
+      var r = RANGE[key] || [0, 20000, 5];
+      return UI.stepper({label: label, value: value, min: r[0], max: r[1], step: r[2] || 1, onChange: change});
+    }
+    if (type === "ints") {
+      var chars = key === "bullet_chars";
+      return UI.positions({label: label, values: value || [], min: 0, max: chars ? 1000 : 20, step: chars ? 5 : 1, start: chars ? 200 : 3,
+        onChange: function (v) { change(v.length ? v : undefined); }});
+    }
+    if (key === "sections") return UI.segmented({label: label, multi: true, value: value || [], choices: SECTIONS.map(function (s) { return [s, s.charAt(0) + s.slice(1).toLowerCase()]; }), onChange: change});
+    if (type === "strs") return UI.chips({label: label, values: value || [], suggestions: SUGGEST[key], placeholder: "Pick or type, then Enter", onChange: change});
+    if (type === "float") {
+      var s = SLIDER[key];
+      var own = (DEFAULTS[rulebook.kind] || {})[key];
+      return UI.slider({label: label, value: value, fallback: own, min: s[0], max: s[1], step: s[2], unit: s[3], onChange: change});
+    }
+    if (type === "color") return UI.color({label: label, value: value, swatches: SWATCHES, onChange: change});
+    if (type === "bullet") return UI.segmented({label: label, value: value || "", choices: [["", "Default"], ["➢", "➢"], ["•", "•"], ["▸", "▸"], ["◆", "◆"], ["–", "–"]], onChange: function (v) { change(v || undefined); }});
+    return UI.combo({label: label, value: value, suggestions: SUGGEST[key], placeholder: "Not set", onChange: function (v) { change(v || undefined); }});
+  }
+
+  function field(f, p) {
+    var base = p ? p[f.table][f.key] : undefined;
+    var box = el("div", {"class": "field", "data-key": f.key});
+    function draw(value) {
+      var changed = f.key in changes[f.table];
+      box.classList.toggle("changed", changed);
+      var head = box.querySelector(".flabel");
+      head.querySelectorAll(".pill,.undo").forEach(function (n) { n.remove(); });
+      if (!changed) return;
+      var undo = el("button", {type: "button", "class": "btn sm quiet undo", "aria-label": "Undo the change to " + f.label}, "↺ Undo");
+      undo.addEventListener("click", function () { delete changes[f.table][f.key]; build(base); count(); later(); markLayouts(); });
+      head.append(el("span", {"class": "pill"}, "Changed"), undo);
+    }
+    function change(v) {
+      if (v === undefined || same(v, base)) delete changes[f.table][f.key]; else changes[f.table][f.key] = v;
+      draw(v); count(); later(); markLayouts();
+    }
+    function build(value) {
+      box.replaceChildren(el("div", {"class": "flabel"}, f.type === "bool" ? "" : f.label), control(f, value, change));
+      draw(value);
+    }
+    build(f.key in changes[f.table] ? changes[f.table][f.key] : base);
+    return box;
+  }
+
+  // ---- layouts: a layout is a set of design settings, so picking one fills them in and each stays adjustable
+  function effective(key) {
+    var p = chosen(), own = (DEFAULTS[rulebook.kind] || {})[key];
+    if (key in changes.design) return changes.design[key];
+    return p && p.design[key] !== undefined ? p.design[key] : own;
+  }
+  function thumb(d) {
+    var box = el("span", {"class": "thumb", "aria-hidden": "true"});
+    if (rulebook.kind === "letter") return letterThumb(box, d);
+    var bar = function (cls, n) { for (var i = 0; i < n; i++) box.lastChild.append(el("i", {"class": cls})); };
+    var part = function (cls, lines) { var x = el("span", {"class": cls}, el("b", {})); box.append(x); bar("", lines); };
+    if (d.role_line === "line") box.classList.add("t-line");
+    if (d.section_shade) box.classList.add("t-shade");
+    if (d.section_shade && d.columns !== "one") box.classList.add(d.columns === "skills-left" ? "t-tint-left" : "t-tint-right");
+    if (d.dates_side === "right") box.classList.add("t-dates");
+    if (d.top_rule) box.append(el("span", {"class": "t-rule"}));
+    box.append(el("span", {"class": "t-head t-" + d.header}));
+    bar("", 2);
+    var body = el("span", {"class": "t-body t-" + d.columns + " t-mark-" + d.heading_mark});
+    box.append(body);
+    var sections = d.order === "skills-first" ? ["skills", "experience", "education"] : d.order === "education-first" ? ["education", "experience", "skills"] : ["experience", "skills", "education"];
+    sections.forEach(function (name) {
+      var s = el("span", {"class": "t-" + name}, el("b", {}));
+      for (var i = 0; i < (name === "experience" ? 5 : name === "skills" ? 3 : 1); i++) s.append(el("i", {}));
+      body.append(s);
+    });
+    box.style.padding = "6px " + Math.round(d.margin_side * 10) + "px";
+    box.style.gap = Math.max(1, Math.round(d.section_space / 5)) + "px";
+    body.style.rowGap = box.style.gap;
+    return box;
+  }
+  function letterThumb(box, d) {
+    if (d.top_rule) box.append(el("span", {"class": "t-rule"}));
+    var head = el("span", {"class": "t-letterhead t-" + d.header + " t-mark-" + d.heading_mark + ""},
+      [el("span", {"class": "t-head t-" + d.header}), el("i", {})]);
+    var body = el("span", {"class": "t-letterbody"});
+    for (var p = 0; p < 3; p++) body.append(el("span", {}, [el("i", {}), el("i", {}), el("i", {})]));
+    body.style.gap = Math.max(2, Math.round(d.section_space / 2)) + "px";
+    box.append(el("span", {"class": d.header === "side" ? "t-beside" : "t-stack"}, [head, body]));
+    box.style.padding = "8px " + Math.round(d.margin_side * 10) + "px";
+    if (d.header === "side" && d.section_shade) box.classList.add("t-tint-left");
+    return box;
+  }
+  var cards = [];
+  function markLayouts() {
+    cards.forEach(function (c) {
+      var on = Object.keys(c.layout.design).every(function (k) { return same(effective(k), c.layout.design[k]); });
+      c.button.setAttribute("aria-pressed", String(on));
+    });
+  }
+  function useLayout(layout) {
+    var p = chosen();
+    Object.keys(layout.design).forEach(function (k) {
+      var base = p && p.design[k] !== undefined ? p.design[k] : DEFAULTS[rulebook.kind][k];
+      if (same(layout.design[k], base)) delete changes.design[k]; else changes.design[k] = layout.design[k];
+    });
+    fillPanes(); count(); later();
+  }
+  function gallery() {
+    cards = (rulebook.layouts || []).map(function (layout) {
+      var button = el("button", {type: "button", "class": "layout", "data-layout": layout.id, title: layout.description}, [thumb(layout.design), el("span", {}, layout.name)]);
+      button.addEventListener("click", function () {
+        useLayout(layout);
+        var again = document.querySelector('[data-layout="' + layout.id + '"]');
+        if (again) again.focus();
+      });
+      return {layout: layout, button: button};
+    });
+    return el("div", {"class": "group"}, [el("h2", {}, "Layouts"), el("div", {"class": "layouts"}, cards.map(function (c) { return c.button; }))]);
+  }
+
+  function fillPanes() {
+    var p = chosen(), panes = {rules: $("p-rules"), layout: $("p-layout"), design: $("p-design")}, byKey = {};
+    Object.keys(panes).forEach(function (k) { panes[k].replaceChildren(); });
+    if ((rulebook.layouts || []).length) panes.layout.append(gallery());
+    rulebook.fields.forEach(function (f) { byKey[f.key] = f; });
+    GROUPS.forEach(function (g) {
+      var mine = g[1].filter(function (k) { return byKey[k]; }).map(function (k) { return byKey[k]; });
+      if (!mine.length) return;
+      panes[g[2] || mine[0].table].append(el("div", {"class": "group"}, [el("h2", {}, g[0])].concat(mine.map(function (f) { return field(f, p); }))));
+    });
+    markLayouts();
+  }
+
+  function drawRules() {
+    var p = chosen();
+    changes = {rules: {}, design: {}};
+    count();
+    var origin = $("origin");
+    origin.hidden = false;
+    origin.replaceChildren();
+    if (p) origin.append(el("span", {"class": "badge-src"}, p.source_label), p.description + " (" + p.id + (p.extends ? ", based on " + p.extends : "") + ")");
+    else origin.textContent = "The limits in your settings apply. Choose rules to follow a profile, or change anything under Rules and Design and save it.";
+    $("rules-save").hidden = !(p && p.editable);
+    fillPanes();
+  }
+  function useRules(id) { return api("PUT", "/api/rules/use?path=" + q(current) + "&id=" + q(id)).then(json); }
+  function saveRules(name, overwrite) {
+    var p = chosen(), rules = changes.rules, design = changes.design;
+    if (p && !overwrite) { rules = Object.assign({}, p.rules, rules); design = Object.assign({}, p.design, design); }
+    api("POST", "/api/rules/save", JSON.stringify({name: name, base: p ? p.id : "", kind: rulebook.kind, rules: rules, design: design, overwrite: overwrite}))
+      .then(json).then(function (made) {
+        return useRules(made.id).then(function () { return loadRules(made.id); }).then(function () { preview(); setTimeout(function () { say("Saved the rules " + name + "."); }, 400); });
+      }).catch(function (e) { say(e.message); });
+  }
+  $("rules").addEventListener("change", function () {
+    useRules($("rules").value).then(function () { drawRules(); preview(); }).catch(function (e) { say(e.message); });
+  });
+  $("rules-new").addEventListener("click", function () {
+    var p = chosen();
+    UI.dialog({title: "Save as new rules", text: "Name for the rules", input: p ? p.name + " (mine)" : "My rules", ok: "Save rules"})
+      .then(function (name) { if (name) saveRules(name, false); });
+  });
+  $("rules-save").addEventListener("click", function () { saveRules(chosen().name, true); });
+  $("rules-reset").addEventListener("click", function () { drawRules(); preview(); });
+
+  // ---- the document
   function put(path, extra) { return api("PUT", "/api/document?path=" + q(path) + extra, $("text").value).then(json); }
   function save() {
     var go = function (extra) {
@@ -109,8 +447,8 @@
     if (!dirty()) return Promise.resolve(true);
     return go("").catch(function (e) {
       if (e.status !== 409) { say(e.message); return false; }
-      return window.RTK_SERVER.ui.ask("This document was probably sent", "Your application log has this company. To keep what you sent, " +
-        "cancel and use Save as a copy.", "Change it anyway").then(function (yes) { return yes ? go("&sent=ok") : false; });
+      return ask("This document was probably sent", "Your application log has this company. To keep what you sent, cancel and use Save as a copy.", "Change it anyway")
+        .then(function (yes) { return yes ? go("&sent=ok") : false; });
     });
   }
   function load() {
@@ -119,29 +457,26 @@
       $("doc").replaceChildren();
       docs.forEach(function (d) {
         var g = groups[d.company];
-        if (!g) { g = groups[d.company] = document.createElement("optgroup"); g.label = d.company; $("doc").append(g); }
-        var o = el("option", d.company + " · " + d.type + (d.variant ? " · " + d.variant : ""));
-        o.value = d.path;
-        g.append(o);
+        if (!g) { g = groups[d.company] = el("optgroup", {label: d.company}); $("doc").append(g); }
+        g.append(el("option", {value: d.path}, d.company + " · " + d.type + (d.variant ? " · " + d.variant : "")));
       });
       return docs;
     });
   }
-  $("text").addEventListener("input", function () {
-    $("save").disabled = !dirty();
-    clearTimeout(timer);
-    timer = setTimeout(preview, 400);
-  });
+  $("text").addEventListener("input", function () { $("save").disabled = !dirty(); later(); });
   $("doc").addEventListener("change", function () {
-    if (dirty() && !confirm("Leave without saving your changes?")) { $("doc").value = current; return; }
-    open($("doc").value);
+    var want = $("doc").value;
+    if (!dirty()) return open(want);
+    $("doc").value = current;
+    ask("Leave without saving?", "Your changes to this document are not saved.", "Leave").then(function (yes) { if (yes) open(want); });
   });
   $("save").addEventListener("click", save);
   $("copy").addEventListener("click", function () {
-    var name = prompt("Save the copy as (under tailored/ or base/):", current.replace(/\.txt$/, "_copy.txt"));
-    if (!name) return;
-    put(name, "&new=1").then(function () { saved = $("text").value; return load().then(function () { return open(name); }); })
-      .catch(function (e) { say(e.message); });
+    UI.dialog({title: "Save as a copy", text: "File name, under tailored/ or base/", input: current.replace(/\.txt$/, "_copy.txt"), ok: "Save copy"}).then(function (name) {
+      if (!name) return;
+      put(name, "&new=1").then(function () { saved = $("text").value; return load().then(function () { return open(name); }); })
+        .catch(function (e) { say(e.message); });
+    });
   });
   var rendering = window.RTK_SERVER.ui.runner(function (s) {
     hasPdf = hasPdf || s.code === 0 || s.code === 1 || s.code === 2;
@@ -152,6 +487,10 @@
     save().then(function (ok) { if (ok) rendering.start({name: "render", path: current}); });
   });
   window.addEventListener("beforeunload", function (e) { if (dirty()) { e.preventDefault(); e.returnValue = ""; } });
+  UI.select($("doc"));
+  UI.select($("rules"));
+  var opened = location.hash.slice(1);  // editor.html#design opens that tab
+  if (tabs.indexOf(opened) >= 0) show(opened);
   load().then(function (docs) {
     var want = new URLSearchParams(location.search).get("path");
     var first = docs.filter(function (d) { return d.path === want; })[0] ||

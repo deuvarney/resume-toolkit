@@ -16,6 +16,11 @@ __all__ = ["Eligibility", "check_lines", "classify", "load_profile", "posting_fi
 
 
 class Eligibility(Check):
+    settings_help = {
+        "profile": "Path to your applicant profile (home states, work authorization, commute area). The check reads it on every run to judge where a posting says you must live or work.",
+        "reject_excluded": "On: a job whose text rules out where you live is rejected. Off: it stays in the list with a warning, so you can judge it yourself.",
+        "enabled": "Turns the location eligibility check on or off without removing it from your profiles.",
+    }
     name = "eligibility"
     description = "Rejects jobs that can't hire in any of your home states; warns on partial lists and office rules"
     defaults = {"profile": "reference/applicant-profile.toml", "reject_excluded": True, "enabled": True}

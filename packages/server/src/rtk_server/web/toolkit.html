@@ -123,6 +123,7 @@
   var start = run.start;
   $("shut").addEventListener("click", function () { $("panel").hidden = true; });
   $("runbox").append(ui.runForm(run).form);
+  window.RTKUI.select($("day"));
 
   var docs = [];
   function docRow(d) {
