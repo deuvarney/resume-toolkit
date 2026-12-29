@@ -1,0 +1,19 @@
+{
+  "name": "rtk-storybook",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "data": "uv run --project .. python data.py",
+    "storybook": "npm run data && storybook dev -p 6006",
+    "build": "npm run data && storybook build"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "^9.1.22",
+    "@storybook/html-vite": "^9.1.22",
+    "storybook": "^9.1.22",
+    "vite": "^6.4.6"
+  }
+}

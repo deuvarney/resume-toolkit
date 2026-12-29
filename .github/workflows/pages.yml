@@ -13,6 +13,7 @@ on:
     branches: [main]
     paths:  # what the demo is made of: its own files, the sample user, and the code that scores and draws it
       - "demo/**"
+      - "storybook/**"
       - "examples/**"
       - "scripts/build_demo.py"
       - "packages/**"
@@ -36,10 +37,20 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: storybook/package-lock.json
+      - name: Build Storybook
+        working-directory: storybook
+        run: |
+          npm ci --no-fund --no-audit
+          npm run build
       # Fetches the boards, scores them, writes demo-site/, and checks it (exit 2: nothing to show; 3: the checks
       # failed). Either way nothing is uploaded, so the last site stays up.
       - name: Build the demo site
-        run: uv run python scripts/build_demo.py demo-site
+        run: uv run python scripts/build_demo.py demo-site --storybook storybook/storybook-static
       - name: Check the built site again
         run: uv run python scripts/build_demo.py --verify demo-site
       - name: What was built

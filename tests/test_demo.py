@@ -402,3 +402,18 @@ def test_the_demo_config_sets_only_what_differs_from_a_plugins_default():
         "fully_remote_points": 15
     }  # a scoring preference of its own, so both labels show
     assert "React" in cfg["plugins"]["skills"]["my_skills"]  # and the sample user's own skills
+
+
+def test_a_storybook_is_published_and_announced_only_when_given(tmp_path):
+    site, built = tmp_path / "site", tmp_path / "built"
+    site.mkdir()
+    built.mkdir()
+    (site / "index.html").write_text("<head>\n<title>x</title></head><body></body>")
+    with pytest.raises(demo.SiteProblem):
+        demo.add_storybook(site, built)
+    assert "demo-storybook" not in (site / "index.html").read_text()
+    (built / "index.html").write_text("<head></head>")
+    demo.add_storybook(site, built)
+    page = (site / "index.html").read_text()
+    assert 'name="demo-storybook" content="storybook/index.html">\n</head>' in page
+    assert (site / "storybook" / "index.html").read_text() == "<head></head>"
