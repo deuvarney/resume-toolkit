@@ -124,6 +124,12 @@
   style.textContent += [
     "[data-rtk] [hidden]{display:none !important}",
     ".rtk-body{padding:var(--s4) var(--s5);overflow:auto}",
+    ".rtk-after{margin:var(--s4) 0 var(--s2)}",
+    "#rtk-runbtn .rtk-spin{display:inline-block;width:.85em;height:.85em;margin-right:6px;vertical-align:-.1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:rtk-spin .8s linear infinite}",
+    "#rtk-runbtn.rtk-busy{animation:rtk-pulse 1.6s ease-out infinite}",
+    "@keyframes rtk-spin{to{transform:rotate(360deg)}}",
+    "@keyframes rtk-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 60%,transparent)}100%{box-shadow:0 0 0 10px transparent}}",
+    "@media (prefers-reduced-motion:reduce){#rtk-runbtn.rtk-busy,#rtk-runbtn .rtk-spin{animation:none}}",
     ".rtk-row{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s3);align-items:center}",
     ".rtk-form{display:grid;gap:var(--s4)}.rtk-form fieldset{border:0;margin:0;padding:0;min-width:0}",
     ".rtk-form legend,.rtk-label{font-weight:600;font-size:var(--fs-small);color:var(--muted);margin-bottom:var(--s2);padding:0}",
@@ -181,8 +187,30 @@
     });
   }
 
+  // The header's Run button follows the job watcher: spinning while it runs, saying so if it failed.
+  var monitorTimer = null, wasRunning = false;
+  function paint(s) {
+    var b = document.getElementById("rtk-runbtn");
+    if (!b) return false;
+    var watcher = s.name === "run" || s.name === "rebuild", on = !!s.running && watcher;
+    var failed = !on && wasRunning && watcher && s.code !== 0;
+    if (on) wasRunning = true;
+    b.classList.toggle("rtk-busy", on);
+    if (on) b.replaceChildren(el("span", {"class": "rtk-spin", "aria-hidden": "true"}), "Running…");
+    else b.textContent = failed ? "✕ Run failed" : "▶ Run…";
+    if (on) { b.setAttribute("aria-label", "Job watcher running: show the log"); b.title = "Show the log"; }
+    else { b.removeAttribute("aria-label"); b.removeAttribute("title"); }
+    if (!on && !failed) wasRunning = false;
+    return on;
+  }
+  function monitor() {
+    clearTimeout(monitorTimer);
+    get("/api/command").then(function (s) { if (paint(s)) monitorTimer = setTimeout(monitor, 1500); })
+      .catch(function () { if (wasRunning) monitorTimer = setTimeout(monitor, 5000); });
+  }
+
   // One command's state, output and Stop, drawn into the parts given (or its own).
-  function runner(done, parts) {
+  function runner(done, parts, seen) {
     var p = parts || {
       status: el("span", {role: "status", "class": "rtk-state"}),
       out: el("div", {"class": "rtk-out", tabindex: "0", role: "region", "aria-label": "Command output"}),
@@ -193,13 +221,14 @@
     p.stop.addEventListener("click", function () { api("POST", "/api/stop").then(json); });
     var say = function (text, state) { p.status.textContent = text; p.status.dataset.state = state || ""; if (p.open) p.open(); };
     function show(s) {
-      say(s.running ? "⏳ Running " + s.name + "…" : s.code === 0 ? "✓ " + s.name + " finished." :
+      say(s.running ? "⏳ Running " + (s.name === "run" ? "the job watcher" : s.name) + "…" : s.code === 0 ? "✓ " + s.name + " finished." :
         "✕ " + s.name + " ended with code " + s.code + ".", s.running ? "" : s.code === 0 ? "ok" : "bad");
       p.stop.hidden = !s.running;
       p.out.hidden = !s.output.length;
       var bottom = p.out.scrollTop + p.out.clientHeight >= p.out.scrollHeight - 8;
       write(p.out, s.output);
       if (bottom) p.out.scrollTop = s.running ? p.out.scrollHeight : 0;
+      if (seen) seen(s);
     }
     function watch() {
       get("/api/command").then(function (s) {
@@ -210,7 +239,7 @@
     }
     function start(body) {
       say("Starting…");
-      return api("POST", "/api/command", JSON.stringify(body)).then(json).then(function (s) { show(s); watch(); })
+      return api("POST", "/api/command", JSON.stringify(body)).then(json).then(function (s) { show(s); watch(); monitor(); return true; })
         .catch(function (e) {
           if (e.status === 409 && body.name === "render") {
             return ask("This PDF was probably sent", "Your application log has this company. A sent document should stay as it was. " +
@@ -301,10 +330,18 @@
     var reload = button("Show the new results", function () { location.href = "index.html"; }, "primary");
     reload.hidden = true;
     var made;
-    var run = runner(function (s) { reload.hidden = s.name !== "run" || made.dry.checked; });
-    made = runForm(run, preset);
+    // while something runs there is only its log and Stop, so a second run can't be asked for
+    var run = runner(function (s) { reload.hidden = s.name !== "run" || made.dry.checked; }, null, function (s) {
+      made.form.hidden = s.running;
+      if (s.running) reload.hidden = true;
+    });
+    made = runForm({start: function (body) {
+      return run.start(body).then(function (started) {
+        if (started && !body.dry_run && window.rtkWatchRun) { d.el.close(); window.rtkWatchRun(); }
+      });
+    }}, preset);
     var problems = el("p", {"class": "t-muted"});
-    d.body.append(made.form, run.box, reload, problems);
+    d.body.append(made.form, run.box, el("div", {"class": "rtk-after"}, reload), problems);
     get("/api/problems").then(function (p) {
       if (!p.retry.length && !p.errors.length) return;
       problems.append(p.retry.length + " job page(s) waiting to be retried. ", el("a", {href: "toolkit.html#problems"}, "See run problems"));
@@ -426,6 +463,7 @@
     return sent;
   };
   cfg.api = api;
+  cfg.showRun = function () { runDialog(); };
   cfg.ui = {el: el, button: button, ask: ask, write: write, runner: runner, runForm: runForm, get: get};
 
   function addNav() {
@@ -442,6 +480,7 @@
       var b = button("▶ Run…", function () { runDialog(); }, "sm primary");
       b.id = "rtk-runbtn";
       nav.after(b);
+      monitor();
     }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addNav); else addNav();

@@ -158,6 +158,7 @@ and a step whose area isn't on the page is skipped.
 | Profiles page | Real page on the fictional config; changes cannot be saved to a file |
 | Files tab (connect a folder or file, backups, Restore, saving preferences) | **Simulated disk**: the pages' own file code runs against a pretend home folder kept in this browser (`demo-files.js`), so it works in every browser and touches nothing real |
 | Run job watcher | **Simulated**: saved results of the chosen run type, replayed as a live run |
+| Watching a run (progress bar, cards sliding in) | **Simulated**: the replayed run uses the results page's own live view. The spinning Run button and the reopenable log belong to `toolkit-server` |
 | Storybook (footer link) | **Real**: the controls and layouts from the shipped files (`storybook/`), published when the build is given `--storybook`; no link otherwise |
 | Prepare application | **Simulated**: a labeled sample for a made-up user (questions answered from the answer bank, tailored resume, cover letter), downloadable as text or PDF |
 | Answers page | **Prototype**: a working view of the answer bank on the pretend disk; the resume import only shows what the agent skill would propose |

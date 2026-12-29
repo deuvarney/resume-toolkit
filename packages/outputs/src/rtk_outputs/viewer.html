@@ -257,6 +257,10 @@ td q{color:var(--muted)}
 .live.running{border-color:var(--accent);background:var(--accent-soft)}
 .live.stopped{border-color:transparent;background:var(--warn-soft);color:var(--warn)}
 .live.done{border-color:transparent;background:var(--good-soft);color:var(--good)}
+.live{flex-wrap:wrap}.live progress{flex-basis:100%;width:100%;height:6px;accent-color:var(--accent)}
+.live #livetext{flex:1;min-width:0}.live #livelast{order:1;flex:1;min-width:12em;color:var(--muted)}.live #livelog{order:2}.live progress{order:3}
+.card.fresh{animation:slidein .45s ease-out backwards,added 2.4s ease-out}
+@keyframes slidein{from{opacity:0;transform:translateY(14px)}}
 .live .dot{flex:none;width:9px;height:9px;border-radius:50%;background:currentColor}
 .live.running .dot{background:var(--accent);animation:pulse 1.4s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.25}}
@@ -270,7 +274,7 @@ tr.arrived td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 #toast{position:fixed;left:50%;bottom:20px;z-index:40;transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:var(--r);padding:8px 14px;font-size:14px;display:flex;gap:12px;align-items:center;max-width:calc(100% - 100px);transition:opacity .15s,transform .15s}
 #toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #toast button{background:none;border:0;color:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0}
-@media (prefers-reduced-motion:reduce){.live.running .dot{animation:none}#totop,#toast{transition:none}}
+@media (prefers-reduced-motion:reduce){.live.running .dot,.card.fresh{animation:none}#totop,#toast{transition:none}}
 
 /* our tooltip: one element, filled per target (text, or a small layout) */
 #tip{position:fixed;z-index:50;max-width:min(380px,calc(100vw - 16px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:8px 12px;font-size:13px;line-height:1.45;pointer-events:none;opacity:0;transform:translateY(2px);transition:opacity .1s,transform .1s}
@@ -455,7 +459,7 @@ details.fuedit .fupop{position:absolute;z-index:8;top:calc(100% + 4px);left:0;ba
     <button class="btn icon" id="openkeys" type="button" aria-haspopup="dialog" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
   </div>
   <div class="titlebar"><h1 id="title">Job matches</h1><p class="sub" id="window"></p></div>
-  <div class="live hidden" id="live"><span class="dot" aria-hidden="true"></span><span id="livetext"></span></div>
+  <div class="live hidden" id="live"><span class="dot" aria-hidden="true"></span><span id="livetext"></span><span id="livelast"></span><button type="button" class="btn sm hidden" id="livelog">Show log</button><progress id="liveprog" class="hidden" aria-label="Run progress"></progress></div>
   <div class="sr-only" id="livesay" role="status" aria-live="polite"></div>
 
   <div class="toolbar">
@@ -1208,6 +1212,8 @@ let DATA = null, DAY = null, JOBS = new Map();
 // seconds (local file only). KNOWN = job IDs on the page when it was opened;
 // ARRIVED = IDs that showed up since, highlighted on their cards.
 let POLL = null, KNOWN = new Set(), ARRIVED = new Set(), WATCHED = false;
+// FRESH = the last poll's arrivals, which slide in once.
+let FRESH = new Set(), LATEST = null;
 // UI state that survives live re-renders.
 const OPEN_DESC = new Set(), OPEN_SKILLS = new Set(), EXPANDED = new Set();
 let CURSOR = null;
@@ -1382,7 +1388,7 @@ function card(j) {
   const salary = j.salary ? h("span", {class: "salary"}, j.salary, avgLine(j)) : h("span", {class: "salary none"}, "Salary not listed");
   const arrived = ARRIVED.has(j.id), m = markOf(j.id);
   const applied = j.applied && !j.applied.current;
-  const el = h("article", {class: "card job" + (arrived ? " arrived" : "") + (m === "skip" ? " mark-skip" : "") + (m === "interested" ? " mark-interested" : ""),
+  const el = h("article", {class: "card job" + (arrived ? " arrived" : "") + (FRESH.has(j.id) ? " fresh" : "") + (m === "skip" ? " mark-skip" : "") + (m === "interested" ? " mark-interested" : ""),
       "data-id": j.id, "data-mark": m || "",
       "data-text": [j.title, j.company, j.location, j.workplace, j.level, (j.skills || []).join(" "), noteOf(j.id)].join(" ").toLowerCase(),
       "data-low": j.salary_low || 0, "data-high": j.salary_high || 0, "data-has-salary": j.salary ? 1 : 0,
@@ -3088,6 +3094,12 @@ function liveBanner() {
   }
   box.className = "live " + (cls || "hidden");
   $("livetext").textContent = msg;
+  const running = cls === "running", bar = $("liveprog"), last = running && LATEST && DATA.jobs.find(j => j.id === LATEST);
+  bar.classList.toggle("hidden", !running);
+  // waiting, or nothing counted yet: a bar that only says "working"
+  if (running && L.total && L.phase !== "waiting") { bar.max = L.total; bar.value = L.done; } else bar.removeAttribute("value");
+  $("livelast").textContent = last ? `Latest: ${last.title} · ${last.company}` : "";
+  $("livelog").classList.toggle("hidden", !(running && window.RTK_SERVER && window.RTK_SERVER.showRun));
   // announce a summary when the phase changes (or a run ends), not every count update
   const phase = !L ? "" : silent(L) ? "silent" : L.running ? (L.phase || "running") : L.phase === "stopped" ? "stopped" : WATCHED ? "done" : "";
   if (phase !== LIVE_SAID) {
@@ -3107,7 +3119,7 @@ function schedulePoll() {
   if (!L || !L.running) return;
   WATCHED = true;
   // Keep checking slowly after the run goes quiet, in case it was just slow.
-  POLL = setTimeout(poll, silent(L) ? 30000 : 6000);
+  POLL = setTimeout(poll, silent(L) ? 30000 : window.RTK_SERVER ? 2500 : 6000);  // the server's files are local
 }
 
 async function poll() {
@@ -3123,13 +3135,40 @@ async function poll() {
     const fresh = next.jobs.filter(j => !KNOWN.has(j.id) && !ARRIVED.has(j.id));
     for (const j of next.jobs) if (!KNOWN.has(j.id)) ARRIVED.add(j.id);
     DATA = next;
+    FRESH = new Set(fresh.map(j => j.id));
+    if (fresh.length) LATEST = fresh.at(-1).id;
     render(true);
+    // one after another, not all at once
+    [...document.querySelectorAll("#main .card.fresh")].forEach((el, i) => { el.style.animationDelay = `${Math.min(i, 8) * 90}ms`; });
+    FRESH = new Set();
     liveAlerts(fresh);
   } else {
     liveBanner();  // re-check "stopped responding"
   }
   schedulePoll();
 }
+
+$("livelog").addEventListener("click", () => window.RTK_SERVER.showRun());
+// toolkit-server started a run from this page: move to today and fill in as it goes. Grouped by the day found,
+// since a run also finds jobs posted on earlier days.
+async function watchRun(tries = 40) {
+  const today = localDay(new Date());
+  for (let i = 0; i < tries; i++) {
+    try { await loadScript(`data/index.js?t=${Date.now()}`); await loadScript(`data/${today}.js?t=${Date.now()}`); } catch (e) { /* not written yet */ }
+    const d = JOBWATCH[today];
+    if (d && d.live && d.live.running) {
+      F.by = "found";
+      LATEST = null;
+      buildDayOptions([today]);
+      await show(today);
+      window.scrollTo(0, 0);
+      return true;
+    }
+    await new Promise(r => setTimeout(r, 500));
+  }
+  return false;
+}
+window.rtkWatchRun = watchRun;
 
 // ---- dates and ranges (#47, #16)
 // Every job carries posted_at / found_at (local "YYYY-MM-DDTHH:MM:SS"). Older data
