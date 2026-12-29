@@ -198,7 +198,7 @@ def test_the_document_editor_works_on_sample_files_without_a_server(run_page):
             **FILES,
             "demo-editor.js": (DEMO_DIR / "demo-editor.js").read_text(),
             "demo-preview.js": (DEMO_DIR / "demo-preview.js").read_text(),
-            "controls.js": build.EDITOR.with_name("controls.js").read_text(),
+            "controls.js": (build.OUTPUTS / "controls.js").read_text(),
         },
         ready="#lengths tr",
         hash=D,

@@ -528,7 +528,7 @@ details.fuedit .fupop{position:absolute;z-index:8;top:calc(100% + 4px);left:0;ba
         <div class="fgrid">
           <label><input type="checkbox" id="f-remote"> Fully remote only</label>
           <label><select id="f-withinby" aria-label="Which date">
-            <option value="posted">Posted</option><option value="found">Found</option></select> within <select id="f-within">
+            <option value="posted">Posted</option><option value="found">Found</option></select> within <select id="f-within" aria-label="Within how long">
             <option value="99999999">Any time</option><option value="1440">24 hours</option>
             <option value="4320">3 days</option><option value="10080">7 days</option></select></label>
           <label id="f-newwrap"><input type="checkbox" id="f-new"> New this run only</label>
@@ -643,6 +643,7 @@ details.fuedit .fupop{position:absolute;z-index:8;top:calc(100% + 4px);left:0;ba
 <div id="toast" role="status" aria-live="polite"><span id="toastmsg"></span><button id="toastact" type="button" class="hidden"></button><button id="toastundo" type="button" class="hidden">Undo</button></div>
 
 <script src="shared.js"></script>
+<script src="controls.js"></script>
 <script>
 "use strict";
 // fsSupported, idb*, permitted, readText, writeText, datedCopy: shared.js
@@ -4254,5 +4255,6 @@ Promise.all([loadScript("data/index.js").catch(() => {}), loadScript("data/appli
   if (want) show(want); else $("main").replaceChildren(h("p", {class: "empty"}, "No results yet. Run scripts/jobwatch.sh."));
 });
 </script>
+<script>if (window.RTKUI) window.RTKUI.auto();</script>
 </body>
 </html>

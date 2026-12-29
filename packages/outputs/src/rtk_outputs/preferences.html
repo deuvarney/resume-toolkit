@@ -365,6 +365,7 @@ details.plug.tune .hint{flex:1 1 14rem;min-width:0;color:var(--muted);font-size:
 <div id="toast" role="status" aria-live="polite"><span id="toastmsg"></span><button id="toastundo" type="button" class="hidden">Undo</button></div>
 
 <script src="shared.js"></script>
+<script src="controls.js"></script>
 <script src="terms.js"></script>
 <script>
 "use strict";
@@ -1923,5 +1924,6 @@ loadScript("data/settings.js").then(async () => {
   $("main").replaceChildren(h("p", {class: "empty"}, "No settings yet: run ", h("code", {}, "uv run jobwatch --rebuild"), " to write data/settings.js."));
 }).finally(() => { $("prefs").dataset.ready = "1"; });
 </script>
+<script>if (window.RTKUI) window.RTKUI.auto();</script>
 </body>
 </html>
