@@ -151,8 +151,7 @@ def test_settings_shows_the_welcome_again(run_page):
         """
         const out = {first: !!T.$('#demo-welcome')};
         if (out.first) T.click('#wm-go');
-        await T.sleep(50);
-        T.click('#set-welcome');
+        T.click('#set-welcome');  // at once: before the dialog's close event has arrived
         out.again = T.$('#demo-welcome').open;
         out.eng = T.$('[data-set=welcome] a').getAttribute('href');
         return out;

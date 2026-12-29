@@ -174,7 +174,8 @@
   var dlg = null;
 
   function open() {
-    if (dlg) return;
+    if (dlg && dlg.open) return;
+    if (dlg) dlg.remove();  // closed a moment ago, its close event not here yet
     try { localStorage.setItem(SEEN, "true"); } catch (e) { /* storage blocked: it shows again next time */ }
     var sceneMs = demo.welcomeMs || 6500;
     var i = 0, playing = !reduced(), timer = null, left = sceneMs, since = 0;
@@ -258,7 +259,7 @@
     box.addEventListener("close", function () {
       clearTimeout(timer);
       box.remove();
-      dlg = null;
+      if (dlg === box) dlg = null;
       if (wantTour && demo.tourThisPage) demo.tourThisPage();
     });
     document.body.append(box);
