@@ -330,7 +330,7 @@ def test_the_answers_tab_joins_the_other_pages(run_page, job):
         """,
         hash=D,
     )
-    assert got == ["Jobs", "Applications", "Files", "Answers", "Profiles"]
+    assert got == ["Jobs", "Applications", "Files", "Answers", "Documents", "Profiles"]
 
 
 def prepare_job(job, **kw):

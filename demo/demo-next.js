@@ -99,7 +99,7 @@
     if (follow) add("followups", follow + " application" + (follow === 1 ? " needs" : "s need") + " a follow-up", "They have gone quiet for more than a month. A short nudge often gets a reply.", {label: "See them", href: "index.html#applications"}, {count: follow});
     if (A && base.length > 3650) add("resume", "Your base resume is over one page", base.length.toLocaleString() + " characters; one page holds about 3,650.", {label: "Edit it", href: "answers.html#documents"});
     if (!connected) add("files", "Connect a folder so changes are saved to files", "Marks, answers and settings can be written to your own files, with a backup first. Here it is a pretend folder.", {label: "Connect files", href: "index.html#files"});
-    if (!visited.prefs) add("prefs", "Check the profiles behind the run types", "Each profile is a set of boards and scoring rules. Profiles shows what differs, and lets you change it.", {label: "Open Profiles", href: "preferences.html"});
+    if (!visited.prefs) add("prefs", "Check your profiles", "Each profile is a set of boards and scoring rules. Profiles shows what differs, and lets you change it.", {label: "Open Profiles", href: "preferences.html"});
     return out;
   }
 
@@ -236,7 +236,7 @@
     document.addEventListener("visibilitychange", function () { if (!document.hidden) refreshBadge(); });
     if (!inner) return;
     badge = el("span", {class: "demo-next-n", hidden: ""});
-    btn = el("button", {type: "button", class: "demo-next", id: "demo-next-go", "aria-haspopup": "dialog"}, "Next steps", badge);
+    btn = el("button", {type: "button", class: "demo-next", id: "demo-next-go", "aria-haspopup": "dialog"}, "Next steps ", badge);
     btn.addEventListener("click", open);
     inner.insertBefore(btn, tour || inner.lastChild);
     btn.hidden = !!get(LS.hidden, false);

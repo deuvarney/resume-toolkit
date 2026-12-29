@@ -96,7 +96,7 @@
       $("text").value = d.text; $("doc").value = d.path; $("save").disabled = true;
       $("pdf").hidden = !d.pdf;
       $("pdf").href = d.path.replace(/\.txt$/, ".pdf").split("/").map(q).join("/");
-      say(d.pdf ? "This document has a PDF. If you sent it, save a copy and change that instead." : "");
+      say("");
       history.replaceState(null, "", "editor.html?path=" + q(d.path));
       preview();
     }).catch(function (e) { say(e.message); });
@@ -108,13 +108,22 @@
     };
     if (!dirty()) return Promise.resolve(true);
     return go("").catch(function (e) {
-      if (e.status === 409 && confirm(current + " already has a PDF.\n\nIf you sent it, press Cancel and use Save as a copy. Change the original?")) return go("&sent=ok");
-      say(e.message); return false;
+      if (e.status !== 409) { say(e.message); return false; }
+      return window.RTK_SERVER.ui.ask("This document was probably sent", "Your application log has this company. To keep what you sent, " +
+        "cancel and use Save as a copy.", "Change it anyway").then(function (yes) { return yes ? go("&sent=ok") : false; });
     });
   }
   function load() {
     return get("/api/documents").then(function (docs) {
-      $("doc").replaceChildren.apply($("doc"), docs.map(function (d) { var o = el("option", d.path); o.value = d.path; return o; }));
+      var groups = {};
+      $("doc").replaceChildren();
+      docs.forEach(function (d) {
+        var g = groups[d.company];
+        if (!g) { g = groups[d.company] = document.createElement("optgroup"); g.label = d.company; $("doc").append(g); }
+        var o = el("option", d.company + " · " + d.type + (d.variant ? " · " + d.variant : ""));
+        o.value = d.path;
+        g.append(o);
+      });
       return docs;
     });
   }
@@ -134,25 +143,13 @@
     put(name, "&new=1").then(function () { saved = $("text").value; return load().then(function () { return open(name); }); })
       .catch(function (e) { say(e.message); });
   });
+  var rendering = window.RTK_SERVER.ui.runner(function (s) {
+    hasPdf = hasPdf || s.code === 0 || s.code === 1 || s.code === 2;
+    $("pdf").hidden = !hasPdf;
+  });
+  $("status").after(rendering.box);
   $("render").addEventListener("click", function () {
-    save().then(function (ok) {
-      if (!ok) return;
-      var overwrite = false;
-      if (hasPdf) {
-        if (!confirm("A PDF already exists. If you already sent it, keep it as it is. Replace it?")) return;
-        overwrite = true;
-      }
-      say("Rendering…");
-      api("POST", "/api/command", JSON.stringify({name: "render", path: current, overwrite: overwrite})).then(json).then(function wait() {
-        get("/api/command").then(function (s) {
-          if (s.running) return setTimeout(wait, 800);
-          hasPdf = hasPdf || s.code === 0 || s.code === 1 || s.code === 2;
-          $("pdf").hidden = !hasPdf;
-          say(s.code === 0 ? "Rendered: one page, no errors." : s.code === 2 ? "Rendered, but it is not one page." :
-            s.code === 1 ? "Rendered, with check errors (see Checks)." : "Rendering failed: " + s.output.slice(-3).join(" "));
-        });
-      }).catch(function (e) { say(e.message); });
-    });
+    save().then(function (ok) { if (ok) rendering.start({name: "render", path: current}); });
   });
   window.addEventListener("beforeunload", function (e) { if (dirty()) { e.preventDefault(); e.returnValue = ""; } });
   load().then(function (docs) {

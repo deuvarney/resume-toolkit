@@ -10,22 +10,27 @@
 <script>/* the theme before the first paint (shared.js draws the switch) */try{var t=localStorage.getItem("rtk.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
   [hidden]{display:none !important}
-  .wrap{max-width:1000px;margin:0 auto;padding:var(--s4)}
+  .wrap{max-width:1000px;margin:0 auto;padding:var(--s4) var(--s4) 420px}
   h1{font-size:var(--fs-title);margin:var(--s3) 0 var(--s1)}
-  h2{font-size:var(--fs-h3);margin:0 0 var(--s2)}
+  h2{font-size:var(--fs-h3);margin:0 0 var(--s3)}
   .sub{margin:0 0 var(--s4);color:var(--muted)}
-  section{margin:0 0 var(--s4);padding:var(--s4);background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-sm)}
+  section.card-s{margin:0 0 var(--s4);padding:var(--s4) var(--s5);background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-sm)}
   .row{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s3);align-items:end}
   .row .ff{margin:0}
-  .ff.check{flex-direction:row;align-items:center;gap:6px;height:var(--ctl-h)}
-  .grow{flex:1 1 260px}
-  .table{overflow-x:auto}
-  table{width:100%;border-collapse:collapse;font-size:var(--fs-small)}
-  th,td{text-align:left;padding:var(--s2);border-bottom:1px solid var(--line);vertical-align:middle}
-  td code{word-break:break-all}
+  .company{border-top:1px solid var(--line);padding:var(--s3) 0}
+  .company h3{margin:0 0 var(--s2);font-size:var(--fs-body);display:flex;gap:var(--s2);align-items:center}
+  .tag{font-size:12px;font-weight:600;border-radius:999px;padding:1px 9px;background:var(--accent-soft)}
+  .doc{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s3);align-items:center;justify-content:space-between;padding:var(--s2) var(--s3);border-radius:var(--r)}
+  .doc:hover{background:var(--raise)}
+  .doc .name{font-weight:600}.doc .name small{font-weight:400;color:var(--muted);margin-left:var(--s2)}
   .acts{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}
-  pre{margin:var(--s2) 0 0;max-height:360px;overflow:auto;padding:var(--s3);background:var(--raise);border:1px solid var(--line);border-radius:var(--r);
-    font:12.5px/1.5 var(--mono);white-space:pre-wrap;word-break:break-word}
+  .checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:var(--s2)}
+  #panel{position:fixed;left:50%;transform:translateX(-50%);bottom:var(--s3);width:min(1000px,calc(100% - 2*var(--s3)));z-index:40;
+    background:var(--card);border:1px solid var(--line-strong);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:var(--s3) var(--s4)}
+  #panel .acts{justify-content:space-between}
+  .problem{display:flex;gap:var(--s2);padding:var(--s2);border-bottom:1px solid var(--line);font-size:var(--fs-small);word-break:break-word}
+  .problem b{flex:none;color:var(--bad)}.problem b.warn{color:var(--warn)}.problem time{flex:none;color:var(--muted)}
+  #errors{max-height:260px;overflow:auto}
 </style>
 </head>
 <body data-page="toolkit">
@@ -42,180 +47,152 @@
   </div>
   <header><h1>Toolkit</h1><p class="sub" id="tk-home">The toolkit's commands, run on this machine, one at a time.</p></header>
   <main id="tk-main">
-    <section aria-labelledby="init-h" id="setup" hidden>
+    <section class="card-s" aria-labelledby="init-h" id="setup" hidden>
       <h2 id="init-h">First-time setup</h2>
       <p class="sub">There is no config yet. This copies a fictional user's sample files for you to edit; it never replaces a file.</p>
       <button type="button" class="btn primary" data-command="init">Set up with sample files</button>
     </section>
-    <section aria-labelledby="out-h">
-      <h2 id="out-h">Output</h2>
-      <div class="acts"><span id="status" role="status">Nothing has run yet.</span>
-        <button type="button" class="btn sm danger" id="stop" hidden>Stop</button>
-        <a class="btn sm" href="index.html" id="results" hidden>Open the results</a></div>
-      <pre id="output" tabindex="0" aria-label="Command output" hidden></pre>
-    </section>
-    <section aria-labelledby="run-h">
+    <section class="card-s" aria-labelledby="run-h">
       <h2 id="run-h">Find jobs</h2>
-      <form class="row" id="run">
-        <label class="ff"><span>Profile</span><select id="profile"></select></label>
-        <label class="ff"><span>Days</span><select id="days"><option value="">Profile's own</option><option>1</option><option>3</option><option>7</option></select></label>
-        <label class="ff"><span>Sources (commas)</span><input id="sources" placeholder="the profile's"></label>
-        <label class="ff"><span>Most new jobs per source</span><input type="number" id="max" min="1" placeholder="no limit"></label>
-        <label class="ff check"><input type="checkbox" id="dry"> Test run (saves nothing)</label>
-        <button class="btn primary" type="submit">Run job watcher</button>
-      </form>
-      <form class="row" id="rebuild" style="margin-top:var(--s3)">
+      <div id="runbox"></div>
+      <form class="row" id="rebuild" style="margin-top:var(--s4)">
         <label class="ff"><span>Redraw a day from its saved results (no requests)</span><select id="day"></select></label>
         <button class="btn" type="submit">Redraw</button>
       </form>
     </section>
-    <section aria-labelledby="docs-h">
+    <section class="card-s" aria-labelledby="docs-h">
       <h2 id="docs-h">Resumes and cover letters</h2>
-      <div class="table"><table><thead><tr><th scope="col">Document</th><th scope="col">Made</th><th scope="col">Actions</th></tr></thead>
-        <tbody id="docs"></tbody></table></div>
+      <label class="ff"><span>Find a company</span><input type="search" id="find" autocomplete="off"></label>
+      <div id="docs"></div>
     </section>
-    <section aria-labelledby="bak-h">
-      <h2 id="bak-h">File backups</h2>
-      <p class="sub">A dated copy is kept beside a file before its first change each day. This browser also keeps the versions it replaced.</p>
-      <a class="btn" href="index.html#files">See backups and restore</a>
-    </section>
-    <section aria-labelledby="prob-h" id="problems">
-      <h2 id="prob-h">Run problems</h2>
-      <p class="sub" id="retry">No job pages are waiting to be retried.</p>
-      <pre id="errors" tabindex="0" aria-label="End of the error log" hidden></pre>
-    </section>
-    <section aria-labelledby="form-h">
-      <h2 id="form-h">Read one application form</h2>
-      <form class="row" id="fetch">
-        <label class="ff grow"><span>Link to a job you picked (Greenhouse, Ashby or Lever)</span><input type="url" id="url" required></label>
-        <button class="btn" type="submit">Read the form</button>
-      </form>
-    </section>
-    <section aria-labelledby="chk-h">
-      <h2 id="chk-h">Checks</h2>
-      <div class="acts">
+    <section class="card-s" aria-labelledby="chk-h">
+      <h2 id="chk-h">Checks and upkeep</h2>
+      <div class="checks">
         <button type="button" class="btn" data-command="check">Validate the config</button>
         <button type="button" class="btn" data-command="applications">Check the application log</button>
         <button type="button" class="btn" data-command="signals">Check ratings and layoffs files</button>
         <button type="button" class="btn" data-command="unrated">Companies to rate today</button>
         <button type="button" class="btn" data-command="eligibility">Location rules on saved postings</button>
-        <button type="button" class="btn" data-command="catalog">Rebuild the question catalog</button>
         <button type="button" class="btn" data-command="tidy" data-confirm="Apply the safe fixes to your application log? A backup is saved first.">Tidy the application log</button>
-        <button type="button" class="btn" data-command="harvest" data-confirm="Read application forms from companies in your past matches to grow the question catalog? This asks their job boards, within the command's caps.">Grow the question catalog</button>
+        <button type="button" class="btn" data-command="catalog">Rebuild the question catalog</button>
+        <button type="button" class="btn" data-command="harvest" data-confirm="Read application forms from companies in your past matches? This asks their job boards, within the command's caps.">Grow the question catalog</button>
         <button type="button" class="btn" data-command="plugins">List plugins</button>
         <button type="button" class="btn" data-command="version">Versions</button>
       </div>
     </section>
+    <section class="card-s" aria-labelledby="prob-h" id="problems">
+      <h2 id="prob-h">Run problems</h2>
+      <p class="sub" id="retry">No job pages are waiting to be retried.</p>
+      <div id="errors" tabindex="0" role="region" aria-label="Recent errors and warnings" hidden></div>
+    </section>
+    <section class="card-s" aria-labelledby="form-h">
+      <h2 id="form-h">Read one application form</h2>
+      <form class="row" id="fetch">
+        <label class="ff" style="flex:1 1 260px"><span>Link to a job you picked (Greenhouse, Ashby or Lever)</span><input type="url" id="url" required></label>
+        <button class="btn" type="submit">Read the form</button>
+      </form>
+    </section>
+    <section class="card-s" aria-labelledby="bak-h">
+      <h2 id="bak-h">File backups</h2>
+      <p class="sub">A dated copy is kept beside a file before its first change each day. This browser also keeps the versions it replaced.</p>
+      <a class="btn" href="index.html#files">See backups and restore</a>
+    </section>
   </main>
+  <section id="panel" aria-label="Command output" hidden>
+    <div class="acts">
+      <span id="status" role="status" class="rtk-state"></span>
+      <span class="acts">
+        <button type="button" class="btn sm danger" id="stop">Stop</button>
+        <a class="btn sm" href="index.html" id="results" hidden>Open the results</a>
+        <button type="button" class="btn sm" id="shut">Close</button>
+      </span>
+    </div>
+    <div class="rtk-out" id="output" tabindex="0" role="region" aria-label="Output lines"></div>
+  </section>
 </div>
 <script src="shared.js"></script>
 <script>
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
-  var el = function (tag, attrs, text) {
-    var n = document.createElement(tag);
-    Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); });
-    if (text != null) n.textContent = text;
-    return n;
-  };
-  var api = window.RTK_SERVER.api, timer = null, last = -1;
-  var json = function (res) {
-    return res.json().then(function (j) { if (!res.ok) throw new Error(j.error || res.status); return j; });
-  };
-  var get = function (url) { return api("GET", url).then(json); };
-  function say(text) { if ($("status").textContent !== text) $("status").textContent = text; }  // announced once per change
-
-  function show(s) {
-    if (!s.number) return;
-    say(s.running ? "Running " + s.name + "…" : s.code === 0 ? s.name + " finished." : s.code === 130 || s.code === -2 ? s.name + " stopped." : s.name + " ended with code " + s.code + " (see the output).");
-    $("stop").hidden = !s.running;
+  var ui = window.RTK_SERVER.ui, el = ui.el, get = ui.get, last = -1;
+  var run = ui.runner(function (s) {
     $("results").hidden = !(s.name === "run" || s.name === "rebuild");
-    var out = $("output"), bottom = out.scrollTop + out.clientHeight >= out.scrollHeight - 8;
-    out.hidden = !s.output.length;
-    out.textContent = s.output.join("\n");
-    if (bottom) out.scrollTop = out.scrollHeight;
-    document.querySelectorAll("#tk-main form button, #tk-main [data-command], #docs button").forEach(function (b) { b.disabled = s.running; });
-  }
-  function watch() {
-    clearTimeout(timer);
-    get("/api/command").then(function (s) {
-      show(s);
-      if (s.running) timer = setTimeout(watch, 800);
-      else if (s.number !== last) { last = s.number; load(); }  // new documents, new days
-    }).catch(function () { say("The server is not answering. Is it still running?"); });
-  }
-  function start(body) {
-    say("Starting…");
-    return api("POST", "/api/command", JSON.stringify(body)).then(json).then(function (s) { show(s); watch(); })
-      .catch(function (e) { say(e.message); });
-  }
+    if (s.number !== last) { last = s.number; load(); }  // new documents, new days
+  }, {status: $("status"), out: $("output"), stop: $("stop"), open: function () { $("panel").hidden = false; }});
+  var start = run.start;
+  $("shut").addEventListener("click", function () { $("panel").hidden = true; });
+  $("runbox").append(ui.runForm(run).form);
 
+  var docs = [];
   function docRow(d) {
-    var acts = el("div", {class: "acts"});
-    var check = el("button", {type: "button", class: "btn sm"}, "Check");
-    check.addEventListener("click", function () { start({name: "lint", path: d.path}); });
-    var render = el("button", {type: "button", class: "btn sm"}, "Render");
-    render.addEventListener("click", function () {
-      var overwrite = false;
-      if (d.made.indexOf(".pdf") >= 0) {
-        if (!confirm("A PDF of " + d.path + " already exists.\n\nIf you already sent it, keep it as it is. Replace it?")) return;
-        overwrite = true;
-      }
-      start({name: "render", path: d.path, overwrite: overwrite});
-    });
-    var cover = /cover/i.test(d.path.split("/").pop());
+    var label = d.type + (d.variant ? " · " + d.variant : "");
+    var acts = el("div", {"class": "acts"});
+    var href = function (suffix) { return d.path.replace(/\.txt$/, suffix).split("/").map(encodeURIComponent).join("/"); };
+    if (d.made.indexOf(".pdf") >= 0) acts.append(el("a", {"class": "btn sm primary", href: href(".pdf"), target: "_blank"}, "Open PDF"));
     acts.append(el("a", {"class": "btn sm", href: "editor.html?path=" + encodeURIComponent(d.path)}, "Edit"));
-    if (!cover) acts.append(check);
-    acts.append(render);
-    d.made.forEach(function (suffix) {
-      var href = d.path.replace(/\.txt$/, suffix).split("/").map(encodeURIComponent).join("/");
-      acts.append(el("a", {href: href, target: "_blank"}, "Open " + suffix.slice(1).toUpperCase()));
+    if (d.type === "Resume") acts.append(ui.button("Check", function () { start({name: "lint", path: d.path}); }, "sm"));
+    acts.append(ui.button("Render", function () { start({name: "render", path: d.path}); }, "sm"));
+    d.made.filter(function (s) { return s === ".docx" || s === ".png"; }).forEach(function (s) {
+      acts.append(el("a", {"class": "btn sm quiet", href: href(s), target: "_blank"}, s.slice(1).toUpperCase()));
     });
-    var tr = el("tr"), first = el("td");
-    first.append(el("code", {}, d.path));
-    var third = el("td"); third.append(acts);
-    tr.append(first, el("td", {}, d.made.map(function (s) { return s.slice(1); }).join(", ") || "–"), third);
-    return tr;
+    var name = el("span", {"class": "name", title: d.path}, [(d.type === "Resume" ? "📄 " : "✉️ ") + label]);
+    name.append(el("small", {}, d.made.length ? "" : "not rendered yet"));
+    return el("div", {"class": "doc"}, [name, acts]);
   }
-  function fill(select, values, chosen) {
+  function drawDocs() {
+    var want = $("find").value.trim().toLowerCase(), groups = new Map();
+    docs.forEach(function (d) {
+      if (want && d.company.toLowerCase().indexOf(want) < 0) return;
+      if (!groups.has(d.company)) groups.set(d.company, []);
+      groups.get(d.company).push(d);
+    });
+    $("docs").replaceChildren();
+    groups.forEach(function (list, company) {
+      var head = el("h3", {}, [company]);
+      if (list.some(function (d) { return d.sent; })) head.append(el("span", {"class": "tag", title: "In your application log"}, "Applied"));
+      $("docs").append(el("div", {"class": "company"}, [head].concat(list.map(docRow))));
+    });
+    if (!groups.size) $("docs").append(el("p", {"class": "sub"}, docs.length ? "No company matches." : "No documents under tailored/ or base/ yet."));
+  }
+  $("find").addEventListener("input", drawDocs);
+
+  function problem(line) {
+    var m = /^(\d{4}-\d\d-\d\d[ T][\d:]+)[,.\d]*\s+(ERROR|WARNING|CRITICAL)\s+(.*)$/.exec(line);
+    if (!m) return el("div", {"class": "problem"}, line);
+    return el("div", {"class": "problem"}, [el("b", {"class": m[2] === "WARNING" ? "warn" : ""}, m[2] === "WARNING" ? "⚠" : "✕"),
+      el("time", {}, m[1].slice(5, 16)), el("span", {}, m[3])]);
+  }
+  function fill(select, values) {
     var keep = select.value;
     select.replaceChildren.apply(select, values.map(function (v) { return el("option", {value: v}, v); }));
-    select.value = values.indexOf(keep) >= 0 ? keep : chosen;
+    if (values.indexOf(keep) >= 0) select.value = keep;
   }
   function load() {
     get("/api/info").then(function (info) {
       $("tk-home").textContent = "The toolkit's commands, run on this machine, one at a time. Home folder: " + info.home;
       $("setup").hidden = info.set_up;
-      fill($("profile"), info.profiles, info.default_profile);
-      var days = info.days.slice().reverse();
-      fill($("day"), days, days[0] || "");
+      fill($("day"), info.days.slice().reverse());
     });
     get("/api/problems").then(function (p) {
       $("retry").textContent = p.retry.length ? p.retry.length + " job page(s) will be retried on the next run: " +
         p.retry.map(function (r) { return r.source + " (" + r.attempts + " tries)"; }).join(", ") : "No job pages are waiting to be retried.";
       $("errors").hidden = !p.errors.length;
-      $("errors").textContent = p.errors.join("\n");
+      $("errors").replaceChildren.apply($("errors"), p.errors.slice().reverse().map(problem));
     });
-    get("/api/documents").then(function (docs) {
-      if (docs.length) $("docs").replaceChildren.apply($("docs"), docs.map(docRow));
-      else { var td = el("td", {colspan: "3"}, "No documents under tailored/ or base/ yet."), tr = el("tr"); tr.append(td); $("docs").replaceChildren(tr); }
-    });
+    get("/api/documents").then(function (list) { docs = list; drawDocs(); });
   }
 
-  $("run").addEventListener("submit", function (e) {
-    e.preventDefault();
-    start({name: "run", profile: $("profile").value, days: $("days").value ? Number($("days").value) : null,
-      sources: $("sources").value.trim(), max_jobs: $("max").value ? Number($("max").value) : null, dry_run: $("dry").checked});
-  });
-  $("rebuild").addEventListener("submit", function (e) { e.preventDefault(); start({name: "rebuild", day: $("day").value, profile: $("profile").value}); });
+  $("rebuild").addEventListener("submit", function (e) { e.preventDefault(); start({name: "rebuild", day: $("day").value}); });
   $("fetch").addEventListener("submit", function (e) { e.preventDefault(); start({name: "fetch", url: $("url").value.trim()}); });
-  document.querySelectorAll("[data-command]").forEach(function (b) { b.addEventListener("click", function () {
-    if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
-    start({name: b.dataset.command});
-  }); });
-  $("stop").addEventListener("click", function () { api("POST", "/api/stop").then(json).then(show); });
-  watch();
+  document.querySelectorAll("[data-command]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (!b.dataset.confirm) return start({name: b.dataset.command});
+      ui.ask(b.textContent, b.dataset.confirm, "Go ahead").then(function (yes) { if (yes) start({name: b.dataset.command}); });
+    });
+  });
+  load();
+  run.watch();
 })();
 </script>
 </body>

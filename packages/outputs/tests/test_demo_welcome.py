@@ -4,6 +4,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
+
 _spec = importlib.util.spec_from_file_location("demo_answers_setup", Path(__file__).with_name("test_demo_answers.py"))
 _setup = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_setup)
@@ -11,6 +13,8 @@ BEFORE, D, SITE, build = _setup.BEFORE, _setup.D, _setup.SITE, _setup.build
 
 DEMO_DIR = Path(__file__).resolve().parents[3] / "demo"
 WELCOME = json.dumps((DEMO_DIR / "demo-welcome.js").read_text())
+VIEWER = (DEMO_DIR.parent / "packages" / "outputs" / "src" / "rtk_outputs" / "viewer.html").read_text()
+VIEWER_WITH_DEMO_CSS = VIEWER.replace("</head>", '<link rel="stylesheet" href="demo.css">\n</head>', 1)
 LOAD = f"(0, eval)({json.dumps(SITE['demo.js'])}); (0, eval)({WELCOME});"
 
 
@@ -185,3 +189,22 @@ def test_the_engineering_page_reads_well_in_both_themes(run_page):
         )
         assert got["h2"] == ["Architecture", "Workflows", "Tech and safeguards", "Coming next"]
         assert got["flows"] == 7 and got["wide"] is True and got["axe"] == []
+
+
+@pytest.mark.parametrize("size", [(1280, 800), (1280, 650)])  # a tablet in landscape, with and without its bars
+def test_the_welcome_fits_a_landscape_screen(run_page, job, size):
+    got = results(
+        run_page,
+        job,
+        """
+        const dlg = T.$('#demo-welcome'), box = dlg.getBoundingClientRect(), foot = T.$('#demo-welcome .dlg-foot').getBoundingClientRect();
+        const body = T.$('#demo-welcome .dlg-body');
+        return {inside: box.top >= 0 && box.bottom <= innerHeight && foot.bottom <= innerHeight,
+                extra: body.scrollHeight - body.clientHeight};
+        """,
+        window=size,
+        files={"demo.css": (DEMO_DIR / "demo.css").read_text()},
+        html=VIEWER_WITH_DEMO_CSS,
+    )
+    assert got["inside"], got  # header and buttons always on screen
+    assert got["extra"] <= 1 or size[1] < 800, got  # nothing to scroll, unless the screen is very short

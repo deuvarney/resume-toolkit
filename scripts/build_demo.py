@@ -65,7 +65,14 @@ PROFILES = tuple(RUNS)
 HOMES = ROOT / "demo-homes"  # the saved results of the last build (git-ignored)
 OUTPUTS = ROOT / "packages" / "outputs" / "src" / "rtk_outputs"
 # published name -> the page's template in the repo, so a rebuild always has the current pages
-PAGES = {"index.html": "viewer.html", "preferences.html": "preferences.html", "shared.js": "shared.js", "shared.css": "shared.css", "terms.js": "terms.js"}
+PAGES = {
+    "index.html": "viewer.html",
+    "preferences.html": "preferences.html",
+    "shared.js": "shared.js",
+    "shared.css": "shared.css",
+    "terms.js": "terms.js",
+}
+EDITOR = ROOT / "packages" / "server" / "src" / "rtk_server" / "web" / "editor.html"
 SHARED_DATA = ("settings.js", "forms.js", "applications.js")  # the same in every home: the fictional user's
 SAMPLE_DAYS = (0.4, 0.3, 0.2, 0.1)  # share of a run's cards found on each of the last days, newest first
 EXCERPT = 320  # characters of a posting kept on a card
@@ -235,8 +242,14 @@ EXTRA_QUEUE = (  # more waiting questions, added after the sample's rows
 )
 ANSWERED = {  # question type -> (the wording it is seen as, the answer): already in the bank
     "Travel": ('"Are you able to travel up to N%?"', "Up to 25%"),
-    "On-call": ('"Are you comfortable participating in an on-call rotation?"', "Yes. I have carried the pager for my team's services and I'm comfortable with a rotation."),
-    "Security clearance": ('"Do you hold an active clearance?"', "No active clearance. Willing to start the process if a role needs one."),
+    "On-call": (
+        '"Are you comfortable participating in an on-call rotation?"',
+        "Yes. I have carried the pager for my team's services and I'm comfortable with a rotation.",
+    ),
+    "Security clearance": (
+        '"Do you hold an active clearance?"',
+        "No active clearance. Willing to start the process if a role needs one.",
+    ),
     "Start date": ('"When can you start?" / "Earliest start date"', "Two weeks after an offer, for notice."),
     "Relocation": ('"Are you willing to relocate?"', "No. Remote, or a commute from where I am now."),
 }
@@ -252,14 +265,23 @@ def queue_text(text):
 
 def with_answers(facts):
     """facts.md with the demo's already-answered questions added, in the file's own entry format."""
-    entries = "".join(f"\n## {kind}\nStatus: approved\nSeen as: {wording}\nAnswer: {answer}\n" for kind, (wording, answer) in ANSWERED.items())
+    entries = "".join(
+        f"\n## {kind}\nStatus: approved\nSeen as: {wording}\nAnswer: {answer}\n"
+        for kind, (wording, answer) in ANSWERED.items()
+    )
     return facts.rstrip("\n") + "\n" + entries
 
 
 def seeded_answer_file(path):
     """An answer file as the demo's disk holds it: the queue shortened, the facts with the answered questions in."""
     text = path.read_text()
-    return queue_text(text) if path.name == "open-questions.md" else with_answers(text) if path.name == "facts.md" else text
+    return (
+        queue_text(text)
+        if path.name == "open-questions.md"
+        else with_answers(text)
+        if path.name == "facts.md"
+        else text
+    )
 
 
 def vfs_files():
@@ -314,7 +336,15 @@ def sample_salary(job):
     if seed % 100 >= 74:
         return ""
     title = f"{job.get('level', '')} {job.get('title', '')}".lower()
-    base = 240 if re.search(r"principal|distinguished|director", title) else 205 if "staff" in title else 165 if "senior" in title else 130
+    base = (
+        240
+        if re.search(r"principal|distinguished|director", title)
+        else 205
+        if "staff" in title
+        else 165
+        if "senior" in title
+        else 130
+    )
     low = round((base + seed // 100 % 25 - 12) / 5) * 5
     return f"${low}K-${low + 25 + seed // 7 % 4 * 5}K (sample)"
 
@@ -372,9 +402,33 @@ def runs_script(per, combined):
 
 
 REQUIRED = (
-    "index.html", "preferences.html", "shared.js", "shared.css", "terms.js", "demo-boot.js", "demo-files.js", "demo.js",
-    "demo-prepare.js", "demo-answers.js", "demo-answers-page.js", "demo-next.js", "demo-settings-page.js", "demo-welcome.js", "engineering.html", "answers.html", "settings.html", "demo.css", ".nojekyll", "data/runs.js", "data/persona.js", "data/vfs.js", "data/index.js",
-    "data/settings.js", "data/applications.js",
+    "index.html",
+    "preferences.html",
+    "shared.js",
+    "shared.css",
+    "terms.js",
+    "demo-boot.js",
+    "demo-files.js",
+    "demo.js",
+    "demo-prepare.js",
+    "demo-answers.js",
+    "demo-answers-page.js",
+    "demo-next.js",
+    "demo-settings-page.js",
+    "demo-welcome.js",
+    "demo-editor.js",
+    "editor.html",
+    "engineering.html",
+    "answers.html",
+    "settings.html",
+    "demo.css",
+    ".nojekyll",
+    "data/runs.js",
+    "data/persona.js",
+    "data/vfs.js",
+    "data/index.js",
+    "data/settings.js",
+    "data/applications.js",
 )
 NOT_PUBLISHED = ("/Users/", "/home/", "/private/", "rtk-demo-homes", "demo-homes", "RESUME_TOOLKIT_HOME")
 
@@ -382,11 +436,18 @@ NOT_PUBLISHED = ("/Users/", "/home/", "/private/", "rtk-demo-homes", "demo-homes
 def verify_site(root, min_cards=10):
     """What is wrong with a built site (an empty list: fine to publish)."""
     root = Path(root)
-    problems = [f"missing {name}" for name in REQUIRED if not (root / name).is_file() or not (root / name).stat().st_size and name != ".nojekyll"]
+    problems = [
+        f"missing {name}"
+        for name in REQUIRED
+        if not (root / name).is_file() or not (root / name).stat().st_size and name != ".nojekyll"
+    ]
     if problems:
         return problems
     index = (root / "index.html").read_text()
-    if not 0 <= index.find("demo-boot.js") < index.find("demo-files.js") < index.find("<script src=\"shared.js\"") and "shared.js" in index:
+    if (
+        not 0 <= index.find("demo-boot.js") < index.find("demo-files.js") < index.find('<script src="shared.js"')
+        and "shared.js" in index
+    ):
         problems.append("the demo scripts do not come first in index.html")
     days = sorted((root / "data").glob("????-??-??.js"))
     if not days:
@@ -419,6 +480,15 @@ class SiteProblem(Exception):
     """The built site failed verify_site."""
 
 
+def editor_page():
+    """The server's document editor, with demo-editor.js standing in for the server."""
+    tag = '<script src="shared.js"></script>'
+    html = EDITOR.read_text()
+    if tag not in html:
+        raise ValueError("editor.html has no shared.js tag")
+    return html.replace(tag, tag + '\n<script src="data/vfs.js"></script>\n<script src="demo-editor.js"></script>', 1)
+
+
 def publish(homes, out, min_cards=1):
     """Write the site into `out` from {profile: home} (a profile whose run produced nothing is
     skipped); returns the number of cards, 0 when nothing ran (the old `out` stays)."""
@@ -441,7 +511,9 @@ def publish(homes, out, min_cards=1):
             (staging / "data" / f"{day}.js").write_text(render_day(day, combined[day]))
         (staging / "data" / "runs.js").write_text(runs_script(per, combined))
         (staging / "data" / "vfs.js").write_text(f"window.DEMO_VFS = {json.dumps(vfs_files(), ensure_ascii=False)};\n")
-        (staging / "data" / "persona.js").write_text(f"window.DEMO_PERSONA = {json.dumps(persona(), ensure_ascii=False)};\n")
+        (staging / "data" / "persona.js").write_text(
+            f"window.DEMO_PERSONA = {json.dumps(persona(), ensure_ascii=False)};\n"
+        )
         posted = {day: posted_counts(combined[day]) for day in days}
         (staging / "data" / "dates.json").write_text(json.dumps(posted, indent=1, sort_keys=True) + "\n")
         (staging / "data" / "index.js").write_text(
@@ -452,12 +524,22 @@ def publish(homes, out, min_cards=1):
             if (jobs_dir / "data" / name).exists():
                 (staging / "data" / name).write_text((jobs_dir / "data" / name).read_text())
         for name in (
-            "demo.js", "demo-prepare.js", "demo-answers.js", "demo-answers-page.js", "demo-next.js", "demo-settings-page.js", "demo-welcome.js", "demo-files.js", "demo.css"
+            "demo.js",
+            "demo-prepare.js",
+            "demo-answers.js",
+            "demo-answers-page.js",
+            "demo-next.js",
+            "demo-settings-page.js",
+            "demo-welcome.js",
+            "demo-editor.js",
+            "demo-files.js",
+            "demo.css",
         ):
             shutil.copy(DEMO / name, staging / name)
         (staging / "answers.html").write_text(inject((DEMO / "answers.html").read_text()))
         (staging / "settings.html").write_text(inject((DEMO / "settings.html").read_text()))
         (staging / "engineering.html").write_text(inject((DEMO / "engineering.html").read_text()))
+        (staging / "editor.html").write_text(inject(editor_page()))
         (staging / "demo-boot.js").write_text(boot_script(label))
         (staging / ".nojekyll").write_text("")
         problems = verify_site(staging, min_cards=min_cards)

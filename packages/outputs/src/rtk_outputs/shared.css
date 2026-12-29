@@ -128,13 +128,13 @@ select:hover,input:hover,textarea:hover{border-color:var(--faint)}
 /* ---- dialogs: title + close, a short intro (ⓘ for the rest), a scrolling body and a
    footer that is always visible: primary action on the right */
 dialog{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--card);color:var(--ink);box-shadow:var(--shadow);padding:0;
-  max-width:640px;width:calc(100% - 32px);max-height:calc(100vh - 48px)}
+  max-width:640px;width:calc(100% - 32px);max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px)}
 dialog.wide{max-width:900px}
 dialog::backdrop{background:rgba(10,15,25,.5)}
 /* the page behind an open modal doesn't scroll */
 html:has(dialog[open]:modal){overflow:hidden}
 dialog[open]{display:flex;flex-direction:column}
-dialog > form{display:flex;flex-direction:column;min-height:0;max-height:calc(100vh - 50px);flex:1}
+dialog > form{display:flex;flex-direction:column;min-height:0;max-height:calc(100vh - 50px);max-height:calc(100dvh - 50px);flex:1}
 .dlg-head{display:flex;align-items:center;gap:var(--s3);padding:var(--s4) var(--s5);border-bottom:1px solid var(--line);flex:none}
 .dlg-head h2{font-size:var(--fs-h2);margin:0;flex:1;line-height:1.3}
 .dlg-head .x{width:var(--ctl-h-sm);height:var(--ctl-h-sm);border-radius:var(--r-sm);border:1px solid transparent;background:transparent;color:var(--muted);
