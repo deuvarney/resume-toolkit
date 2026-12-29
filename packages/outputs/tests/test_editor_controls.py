@@ -81,3 +81,25 @@ def test_the_results_and_profiles_pages_draw_their_own_dropdowns(run_page, job):
             hash=D,
         )
         assert got == [0, []], (page, got)
+
+
+def test_a_dropdown_near_the_bottom_opens_over_the_page_not_inside_its_list(run_page, job):
+    got = run_page(
+        {D: [job(id="a")]},
+        """
+        await T.wait(() => window.RTKUI);
+        const box = document.createElement('div');
+        box.style.cssText = 'position:fixed;left:20px;bottom:10px;height:40px;width:300px;overflow:auto';
+        box.innerHTML = '<select aria-label="Status"><option>Pending</option><option>Offer</option><option>Rejected</option><option>Ghosted</option></select>';
+        document.body.append(box);
+        await T.wait(() => box.querySelector('.rk-btn'));
+        box.querySelector('.rk-btn').click();
+        const list = box.querySelector('.rk-pop'), r = list.getBoundingClientRect();
+        const seen = [...list.children].every(o => { const q = o.getBoundingClientRect(); return o.contains(document.elementFromPoint(q.left + 5, q.top + q.height / 2)); });
+        const open = [seen, r.bottom <= box.getBoundingClientRect().top + 1, box.scrollHeight <= box.clientHeight];
+        window.dispatchEvent(new Event('resize'));
+        return [...open, list.hidden];
+        """,
+        hash=D,
+    )
+    assert got == [True, True, True, True]
