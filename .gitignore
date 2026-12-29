@@ -26,3 +26,8 @@ htmlcov/
 .ruff_cache/
 /demo-site/
 /demo-homes/
+
+# --- Storybook (storybook/) ---------------------------------------------------
+node_modules/
+/storybook/generated/
+/storybook/storybook-static/

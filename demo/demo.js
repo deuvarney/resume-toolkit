@@ -52,6 +52,13 @@
   if (wrap) bar.style.setProperty("--demo-w", getComputedStyle(wrap).maxWidth);
   document.body.insertBefore(bar, document.body.firstChild);
   document.body.append(el("div", {id: "demo-pill", "aria-hidden": "true"}, "Demo"));
+  // only when the site was built with a Storybook next to it
+  var book = document.querySelector("meta[name='demo-storybook']");
+  if (book) {
+    document.body.append(el("footer", {id: "demo-foot"},
+      el("a", {href: book.content}, "Component library (Storybook)"),
+      el("span", {}, "The controls and page layouts this demo is built from.")));
+  }
   // the Answers page is part of the demo only: its tab joins the page's own tabs (the Answers page has it already)
   var tabsNav = document.querySelector("nav.tabs"), prefsTab = tabsNav && tabsNav.querySelector("a[href='preferences.html']");
   if (prefsTab && !tabsNav.querySelector("a[href='answers.html']")) prefsTab.before(el("a", {class: "tab", href: "answers.html"}, "Answers"));

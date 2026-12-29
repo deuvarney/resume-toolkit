@@ -322,6 +322,16 @@ def inject(html):
     return html[:i] + DEMO_TAGS + html[i:]
 
 
+def add_storybook(site, built):
+    """Copy a built Storybook into the site and tell the pages it is there (demo.js then links to it)."""
+    if not (built / "index.html").is_file():
+        raise SiteProblem([f"no built Storybook in {built} (npm run build in storybook/)"])
+    shutil.copytree(built, site / "storybook")
+    tag = '<meta name="demo-storybook" content="storybook/index.html">\n'
+    for page in site.glob("*.html"):
+        page.write_text(page.read_text().replace("</head>", tag + "</head>", 1))
+
+
 def make_home(home):
     """A throwaway home: the fictional user, with the demo config on top."""
     shutil.copytree(EXAMPLE_HOME, home, dirs_exist_ok=True)
@@ -532,7 +542,7 @@ def editor_page():
     )
 
 
-def publish(homes, out, min_cards=1):
+def publish(homes, out, min_cards=1, storybook=None):
     """Write the site into `out` from {profile: home} (a profile whose run produced nothing is
     skipped); returns the number of cards, 0 when nothing ran (the old `out` stays)."""
     found = {name: latest_day(home) for name, home in homes.items()}
@@ -589,6 +599,8 @@ def publish(homes, out, min_cards=1):
         shutil.copy(EDITOR.with_name("controls.js"), staging / "controls.js")
         (staging / "editor.html").write_text(inject(editor_page()))
         (staging / "demo-boot.js").write_text(boot_script(label))
+        if storybook:
+            add_storybook(staging, Path(storybook))
         (staging / ".nojekyll").write_text("")
         problems = verify_site(staging, min_cards=min_cards)
         if problems:
@@ -612,6 +624,9 @@ def main(argv=None):
     )
     ap.add_argument("--min-cards", type=int, default=10, help="fail if the site has fewer cards than this (default 10)")
     ap.add_argument("--verify", metavar="DIR", help="only check an already built site and exit (0 fine, 3 problems)")
+    ap.add_argument(
+        "--storybook", metavar="DIR", help="a built Storybook to publish with the site, linked from its footer"
+    )
     ap.add_argument("--homes", metavar="DIR", help="where the profiles' homes are kept (default: demo-homes/)")
     args = ap.parse_args(argv)
     if args.verify:
@@ -641,7 +656,7 @@ def main(argv=None):
             elif not rescore(home, name):
                 print(f"demo: could not re-score {name}", file=sys.stderr)
     try:
-        cards = publish(homes, out, min_cards=args.min_cards)
+        cards = publish(homes, out, min_cards=args.min_cards, storybook=args.storybook)
     except SiteProblem as e:
         print("demo: the built site failed its checks; the old site stays:", *e.args[0], sep="\n  ", file=sys.stderr)
         return 3

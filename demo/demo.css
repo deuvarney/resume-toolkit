@@ -609,3 +609,8 @@ label.btn { cursor: pointer; }
 #demo-prep .dp-card .dp-chips { margin: 0; gap: var(--s2); }
 #demo-prep .dp-card p { margin: 0; }
 @media (max-width: 640px) { #demo-prep .dp-fit { grid-template-columns: minmax(0, 1fr); } }
+
+/* the footer, when there is a Storybook to link to */
+#demo-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2) var(--s4); margin: var(--s6) var(--s4) 0;
+  padding: var(--s4) var(--s4) var(--s6); border-top: 1px solid var(--line); font-size: var(--fs-small); color: var(--muted); }
+#demo-foot a { font-weight: 600; }
