@@ -243,11 +243,13 @@ def test_the_results_page_is_connected_and_writes_the_log_with_a_backup(server, 
         await T.wait(() => typeof isConnected === 'function' && isConnected('applications') && document.querySelector('a[href="toolkit.html"]'), 15000);
         await changeFile('applications', appendRows('applications', ['Initech,Engineer,,2026-01-05,,Pending,']));
         await T.wait(() => PD.state.s === 'ready' || PD.state.s === 'ok', 8000);
-        return {home: CONN.home.name, state: STATE.applications.s, path: postingPath({posting: 'postings/a.md'})};
+        return {home: CONN.home.name, state: STATE.applications.s, path: postingPath({posting: 'postings/a.md'}),
+                filesTab: T.$('#tab-files').offsetParent !== null, toSave: T.$('#openlog').offsetParent !== null};
         """,
         "#main p, #main .card, #main .empty",
     )
     after = (paths.home / LOG).read_text()
+    assert got["filesTab"] is False and got["toSave"] is False
     assert got["home"] == "home" and got["state"] == "ok" and got["path"] == f"{paths.home}/jobs/postings/a.md"
     assert after.startswith(before) and after.rstrip().endswith("Initech,Engineer,,2026-01-05,,Pending,")
     backups = list((paths.home / "reference").glob("applications.csv.bak-*"))

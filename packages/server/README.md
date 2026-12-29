@@ -20,6 +20,21 @@ Both ways use the same files in your home folder, so you can switch between them
 separately for `file://` pages and for the server's address; they meet through `jobs/marks.json`, so connect your
 folder once on the file page if you want to carry over what you marked there.
 
+## Your files
+
+The server uses the files in your home folder with nothing to connect. To use a different home folder, set
+`RESUME_TOOLKIT_HOME`. To keep one file somewhere else, set it in `toolkit.toml` (a path relative to the home
+folder, or an absolute one); the pages, the server and the command line all follow it:
+
+```toml
+[plugins.applied]
+table = "~/Documents/job-search/applications.csv"
+
+[plugins.company_signals]
+ratings_file = "~/Documents/job-search/company-ratings.csv"
+layoffs_dir = "~/Documents/job-search/layoffs"
+```
+
 ## Safety
 
 - It listens on `127.0.0.1` only. There is no option to open it to the network.

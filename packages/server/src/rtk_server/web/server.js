@@ -115,9 +115,10 @@
   window.idbPut = function (store, key, v) { return store === "handles" ? Promise.resolve(null) : put(store, key, v); };
   window.idbDel = function (store, key) { return store === "handles" ? Promise.resolve(null) : del(store, key); };
 
-  // Connecting and disconnecting make no sense here: the files are the server's own. Those buttons are left out.
+  // The files are the server's own, so there is nothing to connect: no Files tab (its backups and Restore are
+  // linked from the Toolkit page) and no buttons for connecting or disconnecting.
   var style = document.createElement("style");
-  style.textContent = "#homecard .row, .ftable .acts, #conn button { display: none !important; }";
+  style.textContent = "#tab-files, .tab[href$='#files'], #openfilespage, #homecard, .ftable .acts, .ftable th:last-child, #conn button, .hint.mode .linkbtn { display: none !important; }";
   document.head.append(style);
 
   function addTab() {

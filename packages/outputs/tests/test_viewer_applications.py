@@ -212,6 +212,65 @@ def test_write_to_files_creates_a_missing_ratings_file(run_page, job):
     )
 
 
+def test_an_added_rating_is_written_at_once_and_can_be_undone(run_page, job):
+    got = run_page(
+        {DAY: [job(id="a")]},
+        """
+        await connectFolder();
+        await T.wait(() => isConnected("rating"));
+        T.click("#opencompanies");
+        const open = await T.wait(() => T.$$("#cobody button").find(b => b.textContent === "Add…"));
+        open.click();
+        const box = T.$("#cobody .addbox");
+        box.querySelector("input[type=number]").value = "4.1";
+        [...box.querySelectorAll("button")].find(b => b.textContent === "Add rating").click();
+        await T.wait(() => FAKE.writes > 0 && !$("toastundo").classList.contains("hidden"));
+        const out = {text: FAKE.files["reference/company-ratings.csv"], saved: T.ls("jobwatch.pending")[0].saved,
+                     toast: T.text("#toastmsg"), line: T.text("#cobody .queued"), waiting: T.text("#logcount")};
+        T.click("#toastundo");
+        await T.wait(() => T.ls("jobwatch.pending").length === 0);
+        out.after = FAKE.files["reference/company-ratings.csv"];
+        return out;
+        """,
+        before=fake_fs({"toolkit.toml": "", "reference/applications.csv": HEADER + "\n"}),
+    )
+    assert "Acme Corp,Glassdoor,4.1" in got["text"] and got["saved"] is True
+    assert "added to reference/company-ratings.csv" in got["toast"] and got["line"] == "✓ Glassdoor 4.1"
+    assert got["waiting"] == "0" and "Glassdoor" not in got["after"]
+
+
+def test_add_anyway_writes_the_connected_log(run_page, job):
+    log = f"{HEADER}\n{GLOBEX}\n"
+    got = run_page(
+        {DAY: [job(id="a", title="Staff Engineer", company="Globex", url="https://example.com/other")]},
+        """
+        await connectFolder();
+        await T.wait(() => isConnected("applications"));
+        T.key("j"); T.key("a");
+        await T.wait(() => /Already logged/.test(T.text("#toastmsg") || ""));
+        T.click("#toastact");
+        await T.wait(() => FAKE.writes > 0);
+        await T.wait(() => T.ls("jobwatch.marks").a.logged);
+        return {rows: FAKE.files["reference/applications.csv"].trim().split("\\n").length, count: T.text("#logcount")};
+        """,
+        before=fake_fs({"toolkit.toml": "", "reference/applications.csv": log}),
+    )
+    assert got == {"rows": 3, "count": "0"}
+
+
+@pytest.mark.parametrize("saved, shown", [(True, False), (False, True)])
+def test_with_the_server_to_save_only_shows_what_is_left_unwritten(run_page, job, saved, shown):
+    pending = [{"kind": "rating", "id": "r1", "company": "Acme Corp", "source": "Glassdoor", "rating": "4.1",
+                "checked": "2026-01-05", "saved": saved}]  # fmt: skip
+    got = run_page(
+        {DAY: [job(id="a")]},
+        "return T.$('#openlog').offsetParent !== null;",
+        before="window.RTK_SERVER = {homePath: '/x'};"
+        + f"localStorage.setItem('jobwatch.pending', {json.dumps(json.dumps(pending))});",
+    )
+    assert got is shown
+
+
 def test_applied_page_changes_a_status_in_the_connected_file(run_page, job):
     log = f'{HEADER}\nAcme Corp,"Engineer, Platform",$150K,2025-12-01,,Pending,https://example.com/1\n{GLOBEX}\n'
     got = run_page(
