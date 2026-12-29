@@ -2,6 +2,7 @@
 The documents are made long enough that some layouts fit them on one page and some don't."""
 
 import json
+import os
 import re
 from pathlib import Path
 
@@ -46,10 +47,11 @@ def test_the_fit_readout_agrees_with_the_printed_pdf(run_page, chrome_binary, tm
             css = rules.design_css(layout["design"], kind)
             made[layout["id"]] = page.replace("</head>", f"<style>{css}</style></head>")
     printed = {}
+    sandbox = ["--no-sandbox"] if os.environ.get("CI") else []  # CI's Linux has no user namespaces for it
     for i, (name, html) in enumerate(made.items()):
         source, pdf = tmp_path / f"{i}.html", tmp_path / f"{i}.pdf"
         source.write_text(html)
-        chrome(chrome_binary, ["--no-pdf-header-footer", f"--print-to-pdf={pdf}", source.as_uri()], pdf)
+        chrome(chrome_binary, [*sandbox, "--no-pdf-header-footer", f"--print-to-pdf={pdf}", source.as_uri()], pdf)
         printed[name] = len(re.findall(rb"/Type\s*/Page\b", pdf.read_bytes())) == 1
     # the frame gets the page without its scripts, as the server and the demo hand it over (they never run there)
     shown = {name: re.sub(r"(?s)<script.*?</script>", "", html) for name, html in made.items()}
