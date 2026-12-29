@@ -551,3 +551,23 @@ def test_dropping_a_file_on_the_zone_fills_the_text_box(run_page):
         "text": "Dropped text",
         "overAfter": False,
     }  # highlighted while dragging over
+
+
+def test_the_tour_curtain_still_covers_the_page_after_scrolling_far_away(run_page):
+    got = answers_page(
+        run_page,
+        """
+        T.click('#demo-tour-go');
+        const spot = await T.wait('#demo-tour-spot');
+        const tall = document.createElement('div');
+        tall.style.height = '6000px';
+        document.body.append(tall);
+        window.scrollTo(0, 5000);
+        window.dispatchEvent(new Event('resize'));
+        await T.sleep(400);  // the spot glides to its place
+        const r = spot.getBoundingClientRect(), card = T.$('#demo-tour-card').getBoundingClientRect();
+        return [r.top >= -20 && r.bottom <= innerHeight + 20, card.top >= 0 && card.bottom <= innerHeight];
+        """,
+        hash=D,
+    )
+    assert got == [True, True]
