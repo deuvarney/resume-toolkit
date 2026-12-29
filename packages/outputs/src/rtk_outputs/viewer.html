@@ -3067,9 +3067,18 @@ const clock = ms => new Date(ms).toLocaleTimeString([], {hour: "2-digit", minute
 // No word from the run past the time it promised one: it was killed or crashed.
 const silent = L => L.running && Date.now() > (L.next_update_by || L.updated + 90000) + 30000;
 
+// What arrived, in the terms the pills count: matches, and what was set aside (those are folded lower down).
+function arrivedCounts() {
+  if (!ARRIVED.size || !DATA) return "";
+  const got = DATA.jobs.filter(j => ARRIVED.has(j.id)), n = cardsOf({jobs: got}).length, rest = got.length - n;
+  const matches = n ? `${n} new ${n === 1 ? "match" : "matches"}` : "no new matches";
+  const why = got.every(j => cardsOf({jobs: [j]}).length || j.status === "rejected") ? "rejected" : "set aside";
+  return rest ? `${matches} (${rest} new ${why})` : matches;
+}
+
 function liveBanner() {
   const L = DATA && DATA.live, box = $("live");
-  const since = ARRIVED.size ? ` · ${ARRIVED.size} new since you opened this page` : "";
+  const arrived = arrivedCounts(), since = arrived ? ` · ${arrived} since you opened this page` : "";
   let cls = null, msg = "";
   if (!L) {
     // older data files have no live block
@@ -3106,7 +3115,7 @@ function liveBanner() {
     LIVE_SAID = phase;
     $("livesay").textContent = phase === "listing" ? `Run in progress: reading listing pages.` : phase === "checking"
       ? `Checking ${L.total} job pages.` : phase === "waiting" ? "The site asked for a slower pace; the run is waiting."
-      : phase === "done" ? `Run finished${since ? ", " + ARRIVED.size + " new jobs since you opened this page" : ""}.` : phase ? msg : "";
+      : phase === "done" ? `Run finished${since ? ", " + arrived + " since you opened this page" : ""}.` : phase ? msg : "";
   }
 }
 let LIVE_SAID = null;
@@ -3136,7 +3145,7 @@ async function poll() {
     for (const j of next.jobs) if (!KNOWN.has(j.id)) ARRIVED.add(j.id);
     DATA = next;
     FRESH = new Set(fresh.map(j => j.id));
-    if (fresh.length) LATEST = fresh.at(-1).id;
+    if (cardsOf({jobs: fresh}).length) LATEST = cardsOf({jobs: fresh}).at(-1).id;
     render(true);
     // one after another, not all at once
     [...document.querySelectorAll("#main .card.fresh")].forEach((el, i) => { el.style.animationDelay = `${Math.min(i, 8) * 90}ms`; });

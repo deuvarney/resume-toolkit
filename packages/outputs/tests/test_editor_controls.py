@@ -103,3 +103,20 @@ def test_a_dropdown_near_the_bottom_opens_over_the_page_not_inside_its_list(run_
         hash=D,
     )
     assert got == [True, True, True, True]
+
+
+def test_the_run_banner_counts_matches_apart_from_rejected_jobs(run_page, job):
+    got = run_page(
+        {D: [job(id="a")]},
+        """
+        await T.wait(() => typeof arrivedCounts === 'function' && DATA);
+        const count = statuses => {
+          DATA = {...DATA, jobs: statuses.map((status, i) => ({id: 'n' + i, status}))};
+          ARRIVED = new Set(DATA.jobs.map(j => j.id));
+          return arrivedCounts();
+        };
+        return [count(['rejected', 'rejected']), count(['match', 'rejected']), count(['match', 'less']), count([])];
+        """,
+        hash=D,
+    )
+    assert got == ["no new matches (2 new rejected)", "1 new match (1 new rejected)", "2 new matches", ""]
