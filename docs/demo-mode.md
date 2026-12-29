@@ -28,10 +28,10 @@ requests to any board: use it after changing `demo/` or any page template.
    "Demo" marker, the run picker, the tour and the profile note; `demo/demo-prepare.js` adds the
    simulated Prepare; `demo/demo.css` styles them.
 
-## Run types, profiles and days
+## Profiles and days
 
 A **profile** (in `demo/toolkit.toml`) is the real thing: which sources a run reads, which checks drop
-jobs and which scorers rank them. A **run type** is what a visitor picks on the results page. Three
+jobs and which scorers rank them. A visitor picks a **profile** on the results page. Three
 map one to one to the demo profiles (`backend`, `product`, `fintech`; labels and what
 differs are in `RUNS` in `scripts/build_demo.py`). **All boards** is the exception: not a profile, just
 the three runs together, each card keeping the score its own profile gave it.
@@ -160,6 +160,8 @@ and a step whose area isn't on the page is skipped.
 | Run job watcher | **Simulated**: saved results of the chosen run type, replayed as a live run |
 | Prepare application | **Simulated**: a labeled sample for a made-up user (questions answered from the answer bank, tailored resume, cover letter), downloadable as text or PDF |
 | Answers page | **Prototype**: a working view of the answer bank on the pretend disk; the resume import only shows what the agent skill would propose |
+| Documents page (the local server's editor) | **Simulated**: the server's own page on sample documents; saves stay in this browser, preview and checks are a simplified version (`demo-editor.js`) |
+| Running commands from the pages (the local server's Run, Toolkit tab, form reading) | Not in the demo |
 | Resume and cover letter rendering (PDF/Word), fetching a real application form | Not in the demo; the toolkit does them locally |
 
 The hook is `window.JOBWATCH_DEMO` (`prepare`, `tip`), read in `viewer.html`. When the real

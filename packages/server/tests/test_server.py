@@ -283,8 +283,8 @@ def test_the_toolkit_page_shows_a_command_and_starts_the_next(server, tmp_path, 
         monkeypatch,
         "toolkit.html",
         """
-        await T.wait(() => T.$$('#docs tr code').length && /plugins finished/.test(T.text('#status')), 15000);
-        const out = {docs: T.texts('#docs code'), out: T.text('#output'), tab: T.text('nav.tabs [aria-current=page]'),
+        await T.wait(() => T.$$('#docs .doc').length && /plugins finished/.test(T.text('#status')), 15000);
+        const out = {docs: T.texts('#docs h3'), out: T.text('#output'), tab: T.text('nav.tabs [aria-current=page]'),
                      stop: T.$('#stop').offsetParent !== null, axe: await T.axe(document)};
         T.click('[data-command="version"]');
         await T.wait(() => /version/.test(T.text('#status')), 8000);
@@ -294,7 +294,7 @@ def test_the_toolkit_page_shows_a_command_and_starts_the_next(server, tmp_path, 
         axe=True,
     )
     assert got["stop"] is False and got["axe"] == []
-    assert "base/Resume_Base.txt" in got["docs"] and "viewer" in got["out"] and got["tab"] == "Toolkit"
+    assert "Base documents" in got["docs"] and "viewer" in got["out"] and got["tab"] == "Toolkit"
     server.runner.wait(60)
     assert server.runner.status()["name"] == "version" and server.runner.status()["code"] == 0
 
@@ -309,11 +309,20 @@ def test_the_editor_previews_and_saves_without_touching_a_sent_document(server, 
     status, _, body = call(server, "POST", "/api/preview", json.dumps({"path": DOC, "text": text}))
     got = json.loads(body)
     assert status == 200 and got["kind"] == "resume" and got["lengths"] and "<html" in got["html"].lower()
-    (paths.home / DOC).with_suffix(".pdf").write_bytes(b"sent")
+    sent = "tailored/Initech/Resume_Initech.txt"
+    (paths.home / sent).parent.mkdir(parents=True)
+    (paths.home / sent).write_text(text)
+    (paths.home / sent).with_suffix(".pdf").write_bytes(b"sent")
+    (paths.home / LOG).write_text(
+        "company,role,salary,applied,updated,status,url\nInitech Inc,Engineer,,2026-01-05,,Pending,\n"
+    )
+    assert call(server, "PUT", f"/api/document?path={sent}", (text + "x").encode())[0] == 409
+    assert call(server, "POST", "/api/command", json.dumps({"name": "render", "path": sent}))[0] == 409
+    listed = json.loads(call(server, "GET", "/api/documents")[2])
+    mine = next(d for d in listed if d["path"] == sent)
+    assert (mine["company"], mine["type"], mine["variant"], mine["sent"]) == ("Initech Inc", "Resume", "", True)
     changed = (text + "\n").encode()
-    assert call(server, "PUT", f"/api/document?path={DOC}", changed)[0] == 409
-    assert (paths.home / DOC).read_text() == text
-    assert call(server, "PUT", f"/api/document?path={DOC}&sent=ok", changed)[0] == 200
+    assert call(server, "PUT", f"/api/document?path={DOC}", changed)[0] == 200
     assert (paths.home / DOC).read_bytes() == changed
     assert [b.read_text() for b in (paths.home / "base").glob("*.bak-*")] == [text]
     assert call(server, "PUT", "/api/document?path=tailored/Acme/New.txt&new=1", changed)[0] == 200
@@ -333,6 +342,8 @@ def test_the_new_commands_take_checked_values_and_problems_are_listed(server, pa
     (paths.jobs / "retry.json").write_text(json.dumps({"j1": {"source": "boards", "attempts": 2}}))
     got = json.loads(call(server, "GET", "/api/problems")[2])
     assert got["errors"] == ["boom"] and got["retry"][0]["source"] == "boards"
+    info = json.loads(call(server, "GET", "/api/info")[2])
+    assert info["profile_sources"]["default"] == ["boards"] and "remotive" in info["sources"]
 
 
 @pytest.mark.slow

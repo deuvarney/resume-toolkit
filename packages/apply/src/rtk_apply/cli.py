@@ -257,15 +257,52 @@ def describe(job, profile):
     return "\n".join(L) + "\n", elig
 
 
+def title_key(title):
+    return " ".join(re.findall(r"[a-z0-9+#]+", re.sub(r"\(.*?\)", " ", title.lower())))
+
+
+def find_posting(http, company, title):
+    """(platform, board, job or None, close titles) from the company's public board."""
+    platform, board, jobs = find_board(http, company)
+    if not platform:
+        return None, None, None, []
+    want = title_key(title)
+    same = [j for j in jobs if title_key(j["title"]) == want]
+    near = [j for j in jobs if want and (want in title_key(j["title"]) or title_key(j["title"]) in want)]
+    picks = same or (near if len(near) == 1 else [])
+    return platform, board, picks[0] if picks else None, [j["title"] for j in near[:5]]
+
+
 def cmd_fetch(args):
-    try:
-        platform, board, jid = parse_url(args.url, args.board)
-    except AtsError as e:
-        sys.exit(str(e))
     http = Http(args.max_requests, CACHE)
-    job = get_job(http, platform, board, jid)
+    job, why, jid = None, "no link to a job was given", ""
+    if args.url:
+        try:
+            platform, board, jid = parse_url(args.url, args.board)
+            job = get_job(http, platform, board, jid)
+            why = f"{platform}: job {jid} on board '{board}' not found (closed, or wrong --board)."
+        except AtsError as e:
+            why = str(e)
+    if not job and args.company and args.title:
+        print(f"Looking for this role on {args.company}'s public job board...")
+        try:
+            platform, board, found, near = find_posting(http, args.company, args.title)
+        except Budget as e:
+            sys.exit(f"stopped: {e}")
+        if not platform:
+            sys.exit(f"{why}\nNo public Greenhouse, Ashby or Lever board found for {args.company}.")
+        if not found:
+            close = "".join(f"\n  {t}" for t in near) or "\n  none"
+            sys.exit(f"{why}\n{platform}/{board} has no single posting titled '{args.title}'. Close titles:{close}")
+        jid = found["id"]
+        job = (
+            lever_job(http, board, jid, found.get("_desc"))
+            if platform == "lever"
+            else get_job(http, platform, board, jid)
+        )
+        print(f"Found on {platform}/{board}. Check that it is the same company and role before using it.")
     if not job:
-        sys.exit(f"{platform}: job {jid} on board '{board}' not found (closed, or wrong --board).")
+        sys.exit(why)
     out = APPS / f"{board}_{jid[:8]}"
     out.mkdir(parents=True, exist_ok=True)
     md, elig = describe(job, profile())
@@ -400,7 +437,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="ats", description=__doc__, formatter_class=help_formatter())
     sub = ap.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fetch", help="one job you picked")
-    f.add_argument("url")
+    f.add_argument("url", nargs="?")
+    f.add_argument("--company", help="with --title: look on the company's public board if the link doesn't work")
+    f.add_argument("--title")
     f.add_argument("--board", help="Greenhouse board name, for company-site links with ?gh_jid=")
     f.add_argument("--max-requests", type=int, default=10)
     h = sub.add_parser("harvest", help="build the question catalog")

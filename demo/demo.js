@@ -55,6 +55,11 @@
   // the Answers page is part of the demo only: its tab joins the page's own tabs (the Answers page has it already)
   var tabsNav = document.querySelector("nav.tabs"), prefsTab = tabsNav && tabsNav.querySelector("a[href='preferences.html']");
   if (prefsTab && !tabsNav.querySelector("a[href='answers.html']")) prefsTab.before(el("a", {class: "tab", href: "answers.html"}, "Answers"));
+  // the document editor (the local server's page, simulated here)
+  if (prefsTab && !tabsNav.querySelector("a[href='editor.html']")) prefsTab.before(el("a", {class: "tab", href: "editor.html"}, "Documents"));
+  if (page === "editor" && !tabsNav.querySelector("a[href='index.html#files']")) {
+    tabsNav.querySelector("a[href='answers.html']").before(el("a", {class: "tab", href: "index.html#files"}, "Files"));
+  }
   // The theme switch lives on the Settings page in the demo: the other pages get a gear button that opens it.
   if (page !== "settings") document.querySelectorAll("[data-theme-switch]").forEach(function (n) {
     n.replaceWith(el("a", {class: "btn icon demo-gear", href: "settings.html", "aria-label": "Settings", title: "Settings"}, "⚙"));
@@ -93,9 +98,9 @@
     var seg = el("div", {class: "demo-seg", role: "radiogroup", "aria-label": "Kind of run"});
     var go = el("button", {type: "button", class: "btn primary", id: "demo-run-go"}, "Run job watcher");
     var learn = el("a", {class: "demo-run-link", href: "preferences.html"}, "See the profiles");
-    runBar = el("section", {id: "demo-runbar", "aria-label": "Run types"},
-      el("div", {class: "demo-run-row"}, el("span", {class: "demo-run-label"}, "Run type"), seg, go),
-      runBlurb, el("p", {class: "demo-run-help"}, "A run type is a profile: the boards it reads and the rules that score them. Switch to compare, or run it to watch the results arrive. ", learn),
+    runBar = el("section", {id: "demo-runbar", "aria-label": "Profiles"},
+      el("div", {class: "demo-run-row"}, el("span", {class: "demo-run-label"}, "Profile"), seg, go),
+      runBlurb, el("p", {class: "demo-run-help"}, "A profile is a set of boards and the rules that score them; All boards shows them together. Switch to compare, or run it to watch the results arrive. ", learn),
       runStatus);
     titlebar.before(runBar);
     loadScript("data/runs.js").then(function () {
@@ -107,7 +112,7 @@
         seg.append(el("label", {}, input, el("span", {}, RUNS.runs[key].label)));
       });
       runBlurb.replaceChildren.apply(runBlurb, describe("all"));
-      runStatus.textContent = "Showing: " + RUNS.runs.all.label + " (saved results). Pick another run type to compare.";
+      runStatus.textContent = "Showing: " + RUNS.runs.all.label + " (saved results). Pick another profile to compare.";
       go.addEventListener("click", function () {
         var picked = seg.querySelector("input:checked");
         if (picked) startRun(picked.value);
@@ -227,10 +232,10 @@
           el("td", {}, run.blurb), el("td", {}, btn)));
       });
       layout.before(el("section", {id: "demo-profilenote", "aria-labelledby": "demo-pn-h"},
-        el("h2", {id: "demo-pn-h"}, "Profiles and run types"),
-        el("p", {}, "A profile is a saved combination: which sources a run reads, which checks drop jobs, and which scorers rank them (with any setting it overrides). On the results page, each run type is one of the profiles in the Profile list above. ",
-          "“All boards” is not a profile: it shows the three runs together, each card with the score its own profile gave it. The profile named default is the base all three build on: they extend it and change only what differs. It is not a run type."),
-        el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "Run type"), el("th", {}, "Profile"), el("th", {}, "What is different"), el("th", {}, ""))), el("tbody", {}, rows))));
+        el("h2", {id: "demo-pn-h"}, "The demo's profiles"),
+        el("p", {}, "A profile is a saved combination: which sources a run reads, which checks drop jobs, and which scorers rank them (with any setting it overrides). On the results page, each choice is one of the profiles in the Profile list above. ",
+          "“All boards” is not a profile: it shows the three runs together, each card with the score its own profile gave it. The profile named default is the base all three build on: they extend it and change only what differs. It is not a choice on the results page."),
+        el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "On the results page"), el("th", {}, "Profile"), el("th", {}, "What is different"), el("th", {}, ""))), el("tbody", {}, rows))));
     }).catch(function () { /* no run data: no note */ });
   }
 
@@ -241,7 +246,7 @@
   var click = function (sel) { var n = document.querySelector(sel); if (n) n.click(); };
   var TOURS = {
     jobs: [
-      {sel: "#demo-runbar", title: "Run types", text: "Each run type is a profile: the boards it reads and the rules that score them. Pick one to see its results on every day, or press Run job watcher to watch a run arrive."},
+      {sel: "#demo-runbar", title: "Profile picker", text: "Each profile is a set of boards and the rules that score them. Pick one to see its results on every day, or press Run job watcher to watch a run arrive."},
       {sel: "nav.tabs", title: "Pages", text: "Jobs is this page. Applications tracks where you applied. Files lists the files the pages read and write. Answers holds what Prepare answers with, and your base documents. Profiles edits profiles and scoring. The gear button opens Settings."},
       {sel: "#datebtn", title: "Days", text: "Choose a day, a range or several days. Jobs are grouped by the day they were posted (or found). The days here are samples that always end today."},
       {sel: "#tiles", title: "Quick filters", text: "Click a pill to narrow the list: new this run, scored 70+, fully remote, not applied yet."},
@@ -249,7 +254,7 @@
       {sel: "#main .card.job .scorebadge", title: "The score", text: "A 0 to 100 fit score for this profile. It rewards the stack you have and the level you want, and docks roles you wouldn't take."},
       {sel: "#main .card.job .why", title: "Why this score", text: "Every point is explained. “why this score” lists each reason, so you can see what moved a job up or down."},
       {sel: "#main .card.job .acts", title: "Actions", text: "Open the posting, read its Description, Prepare an application (questions, resume, cover letter), or add a Note. Mark it Interested or Applied on the right."},
-      {sel: "nav.tabs a[href='preferences.html']", title: "Profiles", text: "Open Profiles to see the profiles behind the run types and how their scoring differs."}
+      {sel: "nav.tabs a[href='preferences.html']", title: "Profiles", text: "Open Profiles to see what each profile reads and how their scoring differs."}
     ],
     apps: [
       {sel: "#apps-summary", title: "Your applications", text: "A log of where you applied, with counts by status. In the real toolkit it reads your own applications file; here it is a made-up one."},
@@ -287,7 +292,7 @@
     ],
     prefs: [
       {sel: "nav.tabs", title: "Pages", text: "The same tabs as the results page. Jobs takes you back to the results."},
-      {sel: "#demo-profilenote", title: "Profiles and run types", text: "Each run type on the results page is one of these profiles. This table says which, and what is different about each."},
+      {sel: "#demo-profilenote", title: "The demo's profiles", text: "Each choice on the results page is one of these profiles. This table says which, and what is different about each."},
       {sel: "#profile", title: "Profile", text: "Pick the profile to look at. Everything below shows that profile's settings."},
       {sel: ".toolbar .seg", title: "Where changes go", text: "A change can apply to every profile (the shared base) or to this profile only."},
       {sel: "#q", title: "Search settings", text: "Type to find a setting in any section. “Changed only” hides everything you haven't touched."},
@@ -296,8 +301,8 @@
       {sel: "#h-skills", title: "Skills", text: "What counts as your stack. A job is scored on how many of these it names.", before: function () { click("[data-nav=skills]"); }},
       {sel: "[data-browse=\"skills.my_skills\"]", title: "Browse terms", text: "No need to type every skill. Browse terms opens a catalog of 800+ technologies and practices with search and a letter rail, plus the terms your other profiles use and the skills seen in postings. Most write-in lists have one: unwanted stacks, title words, banned words and more.", before: function () { click("[data-nav=skills]"); }},
       {sel: "#h-unwanted", title: "Unwanted", text: "A stack you lack rejects a job; one you'd rather avoid lists it lower; a title word skips it.", before: function () { click("[data-nav=unwanted]"); }},
-      {sel: "#h-scoring", title: "Scoring", text: "Points for pay, remote work and fresh postings, and points off for warnings. This is where run types differ most.", before: function () { click("[data-nav=scoring]"); }},
-      {sel: "#h-focus", title: "Role focus", text: "Title bonuses, seniority and the backend-only penalty. The Product run type changes these.", before: function () { click("[data-nav=focus]"); }},
+      {sel: "#h-scoring", title: "Scoring", text: "Points for pay, remote work and fresh postings, and points off for warnings. This is where profiles differ most.", before: function () { click("[data-nav=scoring]"); }},
+      {sel: "#h-focus", title: "Role focus", text: "Title bonuses, seniority and the backend-only penalty. The Product profile changes these.", before: function () { click("[data-nav=focus]"); }},
       {sel: "#h-sources", title: "Sources", text: "How much each source asks for per run. Every source keeps its own pacing limits.", before: function () { click("[data-nav=sources]"); }},
       {sel: "#h-tracking", title: "Tracking", text: "How past applications and company ratings count towards a score.", before: function () { click("[data-nav=tracking]"); }},
       {sel: "#h-advanced", title: "Advanced", text: "Everything else the checks and scorers read. Most people never need this.", before: function () { click("[data-nav=advanced]"); }},

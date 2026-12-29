@@ -13,6 +13,7 @@ from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import rtk_outputs
+from rtk_core import plugins
 from rtk_core.api import Context
 from rtk_core.config import Config
 from rtk_core.paths import Paths
@@ -20,7 +21,7 @@ from rtk_outputs.settings_data import settings_data
 from rtk_outputs.viewer import application_forms, application_log
 
 from . import documents
-from .commands import BadRequest, Busy, Runner
+from .commands import BadRequest, Busy, Runner, document
 from .files import MAX_BYTES, Files, NotAllowed
 
 PAGES = Path(rtk_outputs.__file__).resolve().parent
@@ -101,13 +102,30 @@ class Server(ThreadingHTTPServer):
         except (OSError, ValueError, AttributeError):
             return {}
 
+    def logged(self) -> dict[str, str]:
+        return documents.logged_companies(self.paths.resolve(self.files.kinds()["applications"]))
+
     def documents(self) -> list[dict[str, Any]]:
-        out = []
-        for folder in (self.paths.tailored, self.paths.base):
-            for txt in sorted(folder.rglob("*.txt")) if folder.is_dir() else []:
-                made = [s for s in (".pdf", ".png", ".html", ".docx") if txt.with_suffix(s).is_file()]
-                out.append({"path": txt.relative_to(self.paths.home).as_posix(), "made": made})
-        return out
+        logged = self.logged()
+        out = [
+            documents.describe(self.paths, txt.resolve(), logged)
+            for folder in (self.paths.base, self.paths.tailored)
+            if folder.is_dir()
+            for txt in folder.rglob("*.txt")
+        ]
+        return sorted(out, key=lambda d: (d["company"] != "Base documents", d["company"].lower(), d["path"]))
+
+    def command(self, request: dict[str, Any]) -> dict[str, Any]:
+        """Start a command. Rendering over a PDF asks only when the document was probably sent; otherwise
+        the old PDF is kept in previous/."""
+        if request.get("name") == "render" and not self.runner.running():
+            path = document(self.paths, request.get("path"))
+            if path.with_suffix(".pdf").is_file():
+                if documents.describe(self.paths, path, self.logged())["sent"] and not request.get("overwrite"):
+                    raise documents.Frozen("this PDF was probably sent")
+                documents.keep_pdf(path)
+                request = {**request, "overwrite": True}
+        return self.runner.start(request)
 
     def problems(self) -> dict[str, Any]:
         """The end of the watcher's error log, and the job pages waiting to be retried."""
@@ -121,6 +139,16 @@ class Server(ThreadingHTTPServer):
         except (OSError, ValueError, AttributeError):
             retry = []
         return {"errors": errors, "retry": retry}
+
+    def sources(self) -> dict[str, Any]:
+        """Every installed source, and the ones each profile runs."""
+        try:
+            cfg = Config.load(self.paths.config)
+            mine = {name: list(cfg.profile(name)["sources"]) for name in cfg.profiles}
+        except Exception:
+            mine = {}
+        found = {name for kind, name in plugins.available() if kind == "source"}
+        return {"sources": sorted(found | {s for names in mine.values() for s in names}), "profile_sources": mine}
 
     def info(self) -> dict[str, Any]:
         profiles, default = [], ""
@@ -136,6 +164,7 @@ class Server(ThreadingHTTPServer):
             "default_profile": default,
             "days": days,
             "set_up": self.paths.config.exists(),
+            **self.sources(),
         }
 
     def server_close(self) -> None:
@@ -334,6 +363,7 @@ class Handler(BaseHTTPRequestHandler):
                 server.paths,
                 query.get("path", ""),
                 body.decode("utf-8", "replace"),
+                logged=server.logged(),
                 new=query.get("new") == "1",
                 sent_ok=query.get("sent") == "ok",
             )
@@ -358,7 +388,7 @@ class Handler(BaseHTTPRequestHandler):
                 request = None
             if not isinstance(request, dict):
                 raise BadRequest("expected a JSON object")
-            return self.send_json(server.runner.start(request))
+            return self.send_json(server.command(request))
         if self.command == "POST" and path == "/api/stop":
             server.runner.stop()
             return self.send_json(server.runner.status())

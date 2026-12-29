@@ -119,10 +119,16 @@ def argv_for(paths: Paths, body: dict[str, Any]) -> list[str]:
             raise BadRequest("a PDF already exists")
         return ["resume-render", str(path)]
     if name == "fetch":
-        url = body.get("url")
-        if not isinstance(url, str) or not re.fullmatch(r"https?://[^\s]+", url):
+        url = body.get("url") or ""
+        company, title = (str(body.get(k) or "").strip() for k in ("company", "title"))
+        if url and (not isinstance(url, str) or not re.fullmatch(r"https?://[^\s]+", url)):
+            url = None
+        if url is None or not (url or (company and title)):
             raise BadRequest("paste one http(s) link to a job")
-        return ["ats", "fetch", url]
+        argv = ["ats", "fetch"] + ([url] if url else [])
+        if company and title:  # "=" keeps a value that starts with "-" from reading as an option
+            argv += [f"--company={company[:120]}", f"--title={title[:200]}"]
+        return argv
     if name == "eligibility":
         postings = sorted(str(p) for p in (paths.jobs / "postings").glob("*.md"))
         if not postings:

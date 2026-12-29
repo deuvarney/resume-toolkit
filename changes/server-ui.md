@@ -1,0 +1,1 @@
+- Local server: a clearer run form with sources to tick, documents listed by company, colored output in a panel that stays in view, and no replace question unless a document was probably sent (the old PDF is kept in previous/). `ats fetch --company --title` finds a role on the company's public board when the link doesn't work.

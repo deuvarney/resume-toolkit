@@ -31,7 +31,7 @@ def test_the_theme_switch_lives_on_the_settings_page(run_page):
     )
     assert got["radios"] == ["system", "light*", "dark"]  # the demo opens in light
     assert got["cards"] == ["appearance", "welcome", "next", "data"] and got["gear"] == "page"
-    assert got["tabs"] == ["Jobs", "Applications", "Files", "Answers", "Profiles"]
+    assert got["tabs"] == ["Jobs", "Applications", "Files", "Answers", "Documents", "Profiles"]
 
 
 def test_the_other_pages_get_a_gear_instead_of_the_theme_switch(run_page, job):
@@ -148,3 +148,30 @@ def test_the_settings_page_has_a_short_tour(run_page):
         """,
     )
     assert got == ["Theme", "Welcome", "What to do next", "Start over"]
+
+
+def test_the_document_editor_works_on_sample_files_without_a_server(run_page):
+    vfs = "window.DEMO_VFS = " + json.dumps(build.vfs_files()) + ";"
+    html = build.inject(build.editor_page()).replace('<script src="data/vfs.js"></script>', "")
+    got = run_page(
+        {D: []},
+        """
+        await T.wait(() => T.$$('#lengths tr').length && T.$('#text').value);
+        const out = {docs: T.$$('#doc option').length, axe: await T.axe(document)};
+        T.$('#text').value += ' robust';
+        T.$('#text').dispatchEvent(new Event('input'));
+        await T.wait(() => /robust/.test(T.text('#issues')));
+        T.click('#save');
+        await T.wait(() => T.text('#status') === 'Saved.');
+        return out;
+        """,
+        html=html,
+        page="editor.html",
+        before=BEFORE + vfs,
+        files={**FILES, "demo-editor.js": (DEMO_DIR / "demo-editor.js").read_text()},
+        ready="#lengths tr",
+        hash=D,
+        timeout=120,
+        axe=True,
+    )
+    assert got == {"docs": 3, "axe": []}

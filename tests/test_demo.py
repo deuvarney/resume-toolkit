@@ -148,6 +148,8 @@ def test_publish_writes_the_pages_the_days_and_each_run(tmp_path):
         "demo-next.js",
         "demo-settings-page.js",
         "demo-welcome.js",
+        "demo-editor.js",
+        "editor.html",
         "engineering.html",
         "settings.html",
         "answers.html",

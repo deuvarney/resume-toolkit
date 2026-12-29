@@ -356,9 +356,9 @@ def test_the_tour_walks_the_page_and_closes(run_page, job):
         hash=D,
         timeout=120,
     )
-    assert got["first"]["title"] == "Run types" and got["first"]["back"] is True
+    assert got["first"]["title"] == "Profile picker" and got["first"]["back"] is True
     assert re.fullmatch(r"Step 1 of \d+", got["first"]["count"])
-    assert got["titles"][:3] == ["Run types", "Pages", "Days"] and got["titles"][-1] == "Profiles"
+    assert got["titles"][:3] == ["Profile picker", "Pages", "Days"] and got["titles"][-1] == "Profiles"
     assert "Filters" in got["titles"] and "The score" in got["titles"]
     assert got["last"] == "Done" and got["spot"] and got["closed"] and got["focus"] == "demo-tour-go"
 
