@@ -21,7 +21,8 @@ about you lives there and never in git; see `examples/README.md` for each file.
 
 Two ways, on the same files: **pages only** (static pages you open from disk, nothing running) or
 **with the local server**, which connects your files in any browser and adds buttons for the commands
-([packages/server](packages/server/README.md)).
+([packages/server](packages/server/README.md)). New to the pages? Read
+[Using the pages](docs/using-the-pages.md).
 
 ```
 uv run toolkit-server                     # the pages plus a Toolkit tab, on this machine only
@@ -31,6 +32,22 @@ uv run resume-render user/tailored/Acme/Resume_Acme.txt   # .html .pdf .png .md,
 uv run resume-lint user/tailored/Acme/Resume_Acme.txt     # checker only
 uv run toolkit plugins                    # what's installed
 ```
+
+## Backing up your home folder
+
+Everything about you lives in one git-ignored folder: `user/`, or wherever `RESUME_TOOLKIT_HOME` points. It holds
+your settings, application log, saved jobs, notes, answers and documents. It exists only on your machine. The dated
+`.bak-` copies the pages make protect you from a bad save, not from losing the disk or deleting the folder.
+
+Keep a second copy in whichever way suits you:
+
+- **Your system's backup** (Time Machine, File History): nothing to set up if it already covers the folder.
+- **A synced folder:** move the folder there and point `RESUME_TOOLKIT_HOME` at it. It holds personal details and
+  pay expectations, so choose a service you trust with them.
+- **A private git repository** of the folder, for history. Keep it private.
+
+To move to another machine, copy the folder, set `RESUME_TOOLKIT_HOME` if it isn't `user/`, and run
+`uv run toolkit check`.
 
 ## Layout
 

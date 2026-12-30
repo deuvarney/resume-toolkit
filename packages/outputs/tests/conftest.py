@@ -19,6 +19,7 @@ REQUIRE_CHROME=1 so they fail there instead).
 import html
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -58,6 +59,8 @@ window.T = {
   sleep: ms => new Promise(r => setTimeout(r, ms)),
   async wait(sel, ms = 4000) {
     const end = Date.now() + ms;
+    // left on the page, so a run that never finishes can say what it was waiting for
+    document.documentElement.setAttribute("data-waiting", String(sel).slice(0, 200));
     for (;;) {
       const el = typeof sel === "function" ? sel() : document.querySelector(sel);
       if (el) return el;
@@ -221,9 +224,10 @@ def write_site(
     return (root / page).as_uri() + (f"#{hash_}" if hash_ else "")
 
 
-def chrome_dom(url, profile, timeout=60, window=None, scheme=None):
+def chrome_dom(url, profile, timeout=120, window=None, scheme=None, tries=2):
     """The page's DOM after the test script ran. Headless Chrome can linger after
-    dumping it, so watch the output file and stop Chrome once the result is there."""
+    dumping it, so watch the output file and stop Chrome once the result is there.
+    A launch that produced no page at all is tried once more (never a failed test)."""
     out = Path(str(profile) + ".html")
     cmd = [
         CHROME,
@@ -255,13 +259,18 @@ def chrome_dom(url, profile, timeout=60, window=None, scheme=None):
         finally:
             p.kill()
             p.wait()
-    return out.read_text(errors="replace")
+    text = out.read_text(errors="replace")
+    if "<html" not in text and tries > 1:
+        return chrome_dom(url, Path(str(profile) + "-again"), timeout, window, scheme, tries - 1)
+    return text
 
 
 def result_of(dom):
     start = dom.find('<pre id="__result">')
     if start < 0:
-        raise AssertionError("the page never finished the test script:\n" + dom[-2000:])
+        waiting = re.search(r'<html[^>]*\sdata-waiting="([^"]*)"', dom)
+        step = f" It was waiting for: {html.unescape(waiting.group(1))}" if waiting else ""
+        raise AssertionError(f"the page never finished the test script.{step}\n" + dom[-2000:])
     raw = dom[start + len('<pre id="__result">') : dom.index("</pre>", start)]
     out = json.loads(html.unescape(raw))
     if not out or not out.get("ok"):
@@ -295,7 +304,7 @@ def run_page(tmp_path):
         window=None,
         scheme=None,
         axe=False,
-        timeout=60,
+        timeout=120,
         html=None,
     ):
         nonlocal n

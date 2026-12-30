@@ -1,0 +1,44 @@
+# Security review
+
+Do this once for every version, and after a change to the local server, to how pages show outside text, or to the
+CI workflows. Add a dated entry under Reviews.
+
+## Checklist
+
+| # | Check | Expected |
+|---|---|---|
+| 1 | Server: who can ask | Listens on this machine only; other host names, other sites' requests and requests without the key are refused; a change needs the `X-RTK` header |
+| 2 | Server: files | Only the pages' own files can be read or written; no path leaves a served folder; documents are served sandboxed |
+| 3 | Server: commands | A fixed list, each value checked, nothing passed to a shell |
+| 4 | Pages | Text from postings, feeds and files is added as text, never as HTML or script; links from data are `https` only; copied commands are quoted |
+| 5 | Exports | Feed text can't become a spreadsheet formula or add calendar lines |
+| 6 | Dependencies | `make audit`, and `npm audit` in `storybook/`: each finding fixed or recorded |
+| 7 | GitHub Actions | Token permissions are the least needed; third-party actions are pinned to a commit |
+| 8 | Personal data and secrets | `tests/test_privacy.py` passes; secret scanning has no open alerts; the demo is built from made-up data |
+
+**Automated in CI:** the dependency audit, the privacy guard's own tests, and the server's and pages' safety tests.
+GitHub scans for secrets and blocks pushes that carry one. **By hand:** the rest of this list. The guard's search
+for your own details only works where your private files are, so it runs in the pre-commit hook, not in CI.
+
+## What is accepted
+
+- Whoever holds the address the server prints can change settings, and settings can name plugin folders that a run
+  loads. Treat the address like a password.
+- Browsers share cookies across ports, so another server running on your machine, if you open it in the same
+  browser, is sent the server's key cookie.
+- The server lets the pages read and write your private files, the applicant profile among them.
+- `tests/test_privacy.py` skips two vendored files (checked by hash) and picture data.
+
+## Reviews
+
+### 2026-12-29 (before 0.0.3)
+
+Items 1 to 8 checked by reading the server and page code, with `make audit`, `npm audit` and a security lint.
+
+| Finding | Severity | Handled |
+|---|---|---|
+| A company or title from a feed could start like a spreadsheet formula in the application log | Low | Fixed |
+| Rendered `.html` documents were served on the server's address with no sandbox | Low (their text is escaped) | Fixed: sandboxed |
+| Third-party actions were pinned by tag | Low | Fixed: pinned to a commit |
+| Moderate advisories in Storybook's development packages | Low (both are about the development server; the demo publishes only a static build) | Upgrade filed (#182) |
+| Automatic dependency update alerts are off for the repository | Low | Open: a repository setting for the owner |

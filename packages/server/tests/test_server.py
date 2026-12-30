@@ -89,6 +89,13 @@ def test_a_link_from_elsewhere_opens_a_page_but_reads_no_data(server):
     assert call(server, "GET", "/data/applications.js", **nav)[0] == 403
 
 
+def test_a_rendered_document_is_served_sandboxed(server, paths):
+    (paths.base / "page.html").write_text("<p>hello</p>")
+    status, headers, _ = call(server, "GET", "/base/page.html")
+    policy = headers["Content-Security-Policy"]
+    assert status == 200 and policy.startswith("sandbox") and "allow-same-origin" not in policy
+
+
 def test_a_change_needs_the_header_another_site_cannot_add(server, paths):
     before = (paths.home / LOG).read_bytes()
     assert call(server, "PUT", f"/api/file?path={LOG}", b"x", X_RTK=None)[0] == 403

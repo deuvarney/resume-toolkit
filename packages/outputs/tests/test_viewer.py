@@ -40,3 +40,11 @@ def test_seeded_storage_is_read_before_the_page_starts(run_page, job):
         before=f'localStorage.setItem("jobwatch.marks", JSON.stringify({{b: {{mark: "skip", day: "{DAY}"}}}}));',
     )
     assert got == ["b"]
+
+
+def test_feed_text_cannot_start_a_spreadsheet_formula_in_the_log(run_page, job):
+    got = run_page(
+        {"2026-03-02": [job(id="a")]},
+        "return csvRow({company: '=HYPERLINK(\"x\")', title: ' @SUM(1) Engineer', at: '2026-03-02'});",
+    )
+    assert got.startswith('"HYPERLINK(""x"")",SUM(1) Engineer,')

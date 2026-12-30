@@ -1,0 +1,2 @@
+- **Using the pages** (#97): a short guide in `docs/using-the-pages.md`, and backup notes in the README (#98).
+- **Storybook is built on pull requests** (#146).
