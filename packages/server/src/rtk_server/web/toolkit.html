@@ -23,6 +23,12 @@
   .doc{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s3);align-items:center;justify-content:space-between;padding:var(--s2) var(--s3);border-radius:var(--r)}
   .doc:hover{background:var(--raise)}
   .doc .name{font-weight:600}.doc .name small{font-weight:400;color:var(--muted);margin-left:var(--s2)}
+  .docwrap{display:flex;gap:var(--s3);align-items:flex-start}
+  #docs{flex:1;min-width:0;max-height:min(60vh,520px);overflow:auto;position:relative}
+  #az{display:flex;flex-direction:column;max-height:min(60vh,520px);overflow:auto;flex:none}
+  #az button{min-width:24px;min-height:24px;border:0;background:none;border-radius:6px;cursor:pointer;color:var(--muted);font-weight:600;font-size:12px}
+  #az button:hover{background:var(--raise)}
+  #az button[aria-current=true]{background:var(--accent-soft);color:var(--accent)}
   .acts{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}
   .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);gap:var(--s4);align-items:start}
   @media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
@@ -83,7 +89,10 @@
     <section class="card-s" aria-labelledby="docs-h">
       <h2 id="docs-h">Resumes and cover letters</h2>
       <label class="ff"><span>Find a company</span><input type="search" id="find" autocomplete="off"></label>
-      <div id="docs"></div>
+      <div class="docwrap">
+        <nav id="az" aria-label="Jump to a letter" hidden></nav>
+        <div id="docs" tabindex="0" role="region" aria-label="Documents by company"></div>
+      </div>
     </section>
     <section class="card-s" aria-labelledby="form-h">
       <h2 id="form-h">Read one application form</h2>
@@ -237,13 +246,46 @@
       groups.get(d.company).push(d);
     });
     $("docs").replaceChildren();
-    groups.forEach(function (list, company) {
+    // your base documents first, then companies from A to Z
+    var names = Array.from(groups.keys()).sort(function (a, b) {
+      return (b === "Base documents") - (a === "Base documents") || a.localeCompare(b, undefined, {sensitivity: "base"});
+    });
+    names.forEach(function (company) {
+      var list = groups.get(company);
       var head = el("h3", {}, [company]);
       if (list.some(function (d) { return d.sent; })) head.append(el("span", {"class": "tag", title: "In your application log"}, "Applied"));
-      $("docs").append(el("div", {"class": "company"}, [head].concat(list.map(docRow))));
+      var letter = company === "Base documents" ? "" : /^[a-z]/i.test(company) ? company[0].toUpperCase() : "#";
+      $("docs").append(el("div", {"class": "company", "data-letter": letter}, [head].concat(list.map(docRow))));
     });
+    drawLetters(names.length);
     if (!groups.size) $("docs").append(el("p", {"class": "sub"}, docs.length ? "No company matches." : "No documents under tailored/ or base/ yet."));
   }
+  // the letters in the list, down the side; a short list needs none
+  function drawLetters(count) {
+    var first = new Map();
+    $("docs").querySelectorAll(".company[data-letter]").forEach(function (c) {
+      var letter = c.getAttribute("data-letter");
+      if (letter && !first.has(letter)) first.set(letter, c);
+    });
+    $("az").hidden = count < 6;
+    $("az").replaceChildren.apply($("az"), Array.from(first.keys()).map(function (letter) {
+      var b = el("button", {type: "button", "aria-label": "Companies starting with " + (letter === "#" ? "a number or symbol" : letter)}, letter);
+      b.addEventListener("click", function () { $("docs").scrollTop = first.get(letter).offsetTop; mark(letter); });
+      return b;
+    }));
+    atTop();
+  }
+  function mark(letter) {
+    Array.from($("az").children).forEach(function (b) { b.setAttribute("aria-current", String(b.textContent === letter)); });
+  }
+  // the letter of the company at the top of the list
+  function atTop() {
+    var top = $("docs").scrollTop, at = Array.from($("docs").querySelectorAll(".company"))
+      .filter(function (c) { return c.offsetTop + c.offsetHeight > top + 8; })[0];
+    if (at) mark(at.getAttribute("data-letter"));
+  }
+  var asked = 0;
+  $("docs").addEventListener("scroll", function () { cancelAnimationFrame(asked); asked = requestAnimationFrame(atTop); });
   $("find").addEventListener("input", drawDocs);
 
   function problem(line) {
