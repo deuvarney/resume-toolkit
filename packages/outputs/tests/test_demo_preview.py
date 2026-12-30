@@ -351,3 +351,31 @@ def test_the_demo_editor_compares_reports_coverage_and_marks(run_page):
         """,
     )
     assert got["word"] and got["locked"] and got["lists"] >= 2
+
+
+def test_the_posting_tab_compares_a_base_document_with_a_listed_job(run_page):
+    listed = [
+        {"id": "j1", "title": "Engineer", "company": "Acme", "skills": [["React", ["React"]], ["Cobol", ["Cobol"]]]}
+    ]
+    got = run_page(
+        {D: []},
+        """
+        await T.wait(() => T.$('#lengths tr'));
+        T.click('#t-posting');
+        await T.wait(() => !T.$('#cover-empty').hidden);
+        const note = T.text('#cover-note');
+        T.$('#posting').value = 'j1';
+        T.$('#posting').dispatchEvent(new Event('change'));
+        await T.wait(() => !T.$('#cover').hidden);
+        return {note, named: T.texts('#named li'), unnamed: T.texts('#unnamed li'), sum: T.text('#cover-sum')};
+        """,
+        html=EDITOR_HTML,
+        page="editor.html",
+        before=BEFORE + DATA + "window.DEMO_POSTINGS = " + json.dumps(listed) + ";",
+        files={**SITE, **SCRIPTS},
+        ready="#lengths tr",
+        hash=D,
+        timeout=120,
+    )
+    assert "Choose one of the demo's jobs" in got["note"]
+    assert got["named"] == ["React"] and got["unnamed"] == ["Cobol"] and got["sum"].startswith("1 of 2 ")

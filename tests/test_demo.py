@@ -163,7 +163,7 @@ def test_publish_writes_the_pages_the_days_and_each_run(tmp_path):
         "answers.html",
         "terms.js",
         "demo.css", ".nojekyll", "data/runs.js", "data/persona.js",
-        "data/vfs.js", "data/rules.js", "data/index.js", "data/dates.json", "data/settings.js", "data/applications.js",
+        "data/vfs.js", "data/rules.js", "data/postings.js", "data/index.js", "data/dates.json", "data/settings.js", "data/applications.js",
     }  # fmt: skip
     page = (out / "index.html").read_text()
     assert page.index("demo-boot.js") < page.index("demo-files.js") < page.index("shared.js")  # before any page script
@@ -423,3 +423,18 @@ def test_a_storybook_is_published_and_announced_only_when_given(tmp_path):
     page = (site / "index.html").read_text()
     assert 'name="demo-storybook" content="storybook/index.html">\n</head>' in page
     assert (site / "storybook" / "index.html").read_text() == "<head></head>"
+
+
+def test_the_listed_jobs_skills_are_published_without_their_posting_text(tmp_path):
+    home = tmp_path / "backend"
+    (home / "jobs" / "postings").mkdir(parents=True)
+    (home / "jobs" / "postings" / "a.md").write_text(
+        "# Engineer\n\nSecret words. Postgres, Kubernetes and Terraform.\n"
+    )
+    jobs = [
+        {"id": "1", "title": "Engineer", "company": "Acme", "posting": "postings/a.md"},
+        {"id": "2", "title": "Designer", "company": "Globex", "description": "Figma only"},
+    ]
+    got = demo.posting_skills({"backend": home}, {"backend": ("2026-01-01", {"jobs": jobs})})
+    assert [(p["id"], [s[0] for s in p["skills"]]) for p in got] == [("1", ["Kubernetes", "PostgreSQL", "Terraform"])]
+    assert "postgres" in dict(got[0]["skills"])["PostgreSQL"] and "Secret" not in str(got)

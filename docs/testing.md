@@ -95,7 +95,7 @@ On every page you visit below, keep the browser console open. **Expected: no err
 | 3 | Visit **Rules**, **Layout** and **Design**, change one setting in each | The preview follows, and the changed setting is marked |
 | 4 | Click a heading in the preview | It offers to open the setting that controls it |
 | 5 | Open **Checks**, **Compare** and **Posting** | Lengths and warnings; differences from the base; what the posting asks for |
-| 6 | **Render PDF** | Server: a one-page PDF to open. Demo: says what is simulated |
+| 6 | **Generate PDF** | Server: a one-page PDF to open. Demo: says what is simulated |
 | 7 | **Mark as sent**, then try to edit; then unmark | The file is locked and says so; after unmarking it can be edited |
 
 ![The document editor](testing/editor.png)

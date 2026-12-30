@@ -529,3 +529,20 @@ def test_stage_in_copy_mode_queues_the_row_with_its_columns(run_page, job):
     td = got["td"]
     assert "columns company,role,salary,applied,updated,status,url,stages; add stages to the header" in got["request"]
     assert f"Acme Corp,Engineer,,2025-12-01,{td},Interviewing,https://example.com/1,screen:{td}" in got["request"]
+
+
+def test_a_dot_says_when_your_files_need_you(run_page, job):
+    got = run_page(
+        {DAY: [job(id="a")]},
+        """
+        await T.wait('#tab-files .attn');
+        const before = T.$('#tab-files').title;
+        await connectFolder();
+        await T.wait(() => !T.$('#tab-files .attn'));
+        T.key("j"); T.key("a");
+        await T.wait(() => FAKE.writes > 0);
+        return {before, after: !!T.$('#tab-files .attn')};
+        """,
+        before=fake_fs({"reference/applications.csv": f"{HEADER}\n{GLOBEX}\n"}),
+    )
+    assert "Application log: not connected" in got["before"] and got["after"] is False

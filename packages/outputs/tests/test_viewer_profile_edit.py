@@ -224,3 +224,23 @@ def test_warnings_rejected_rows_and_descriptions_lead_to_their_settings(run_page
     assert tomllib.loads(got["states"])["location"]["home_states"] == ["OR", "NM", "WA"] and "# mine" in got["states"]
     assert "Rust" in tomllib.loads(got["skills"])["plugins"]["skills"]["my_skills"]
     assert got["marks"] == ["Kotlin hl-known", "PostgreSQL hl-known"] and got["asked"] == "Kotlin"
+
+
+def test_the_choices_wrap_inside_the_dialog(run_page, job):
+    got = run_page(
+        {DAY: [card(job)]},
+        OPEN
+        + """
+        T.click('#editprof');
+        chip("React").click();
+        const dlg = await T.wait('#editdlg[open]');
+        T.head = [T.text('#editdlg-kind'), T.text('#editdlg-h')];
+        return [T.head].concat(T.$$('#editdlg .choices button').map(b => [b.scrollWidth - b.clientWidth,
+          Math.round(b.getBoundingClientRect().right - dlg.getBoundingClientRect().right)]));
+        """,
+        before=fake_fs({"toolkit.toml": CONFIG}),
+        window=(420, 800),
+    )
+    head, got = got[0], got[1:]
+    assert head == ["Skill", "React"]
+    assert len(got) == 4 and all(over <= 0 and past <= 0 for over, past in got), got

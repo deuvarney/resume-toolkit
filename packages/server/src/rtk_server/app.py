@@ -132,7 +132,7 @@ class Server(ThreadingHTTPServer):
             day = documents.marked_on(self.paths, path)
             # a marked file is never made again; a first Word copy of it is still fine
             if day and (not word or path.with_suffix(".docx").is_file()):
-                raise BadRequest(f"marked as sent on {day}: save a copy to render again")
+                raise BadRequest(f"marked as sent on {day}: save a copy to generate it again")
             if word:
                 documents.keep_copy(path, ".docx")
             elif path.with_suffix(".pdf").is_file():

@@ -77,7 +77,7 @@ def set_mark(paths: Paths, name: str, on: bool) -> dict[str, Any]:
     """Mark a rendered document as sent, or take the mark off."""
     path = document(paths, name)
     if on and not any(path.with_suffix(s).is_file() for s in (".pdf", ".docx")):
-        raise BadRequest("render the PDF or the Word copy first: the mark locks the file you sent")
+        raise BadRequest("generate the PDF or the Word copy first: the mark locks the file you sent")
     marked_on(paths, path)  # an unreadable record is reported, not replaced
     return {"marked": marks.mark(paths.home, path, on)}
 
@@ -85,22 +85,29 @@ def set_mark(paths: Paths, name: str, on: bool) -> dict[str, Any]:
 def posting_coverage(
     paths: Paths, name: str, text: str, chosen: str, vocabulary: list[str], logged: dict[str, str]
 ) -> dict[str, Any]:
-    """The skills a saved posting for this document's company names: those `text` mentions, and those it doesn't."""
+    """The skills a saved posting names: those `text` mentions, and those it doesn't. The posting is one of the
+    document's company; with none for it, recent ones are offered and nothing is compared until one is picked."""
     about = describe(paths, document(paths, name), logged)
-    none: dict[str, Any] = {"postings": [], "posting": "", "mentioned": [], "missing": []}
-    if not about["key"]:
-        return {**none, "note": "Postings are matched by company: open a document under tailored/<company>/."}
-    found = coverage.postings(paths, about["key"], company_key)
-    if not found:
-        return {**none, "note": f"No saved posting for {about['company']}."}
-    pick = next((p for p in found if p["id"] == chosen), found[0])
-    mentioned, missing = coverage.compare(pick["text"], text, vocabulary)
+    found = coverage.postings(paths, about["key"], company_key) if about["key"] else []
+    matched = bool(found)
+    offered = found or coverage.recent(paths)
+    pick = next((p for p in offered if p["id"] == chosen), found[0] if matched else None)
+    mentioned, missing = coverage.compare(coverage.body(pick), text, vocabulary, pick["company"]) if pick else ([], [])
+    if not offered:
+        note = "No saved postings yet. Run the job watcher, and the postings it saves appear here."
+    elif matched:
+        note = "" if mentioned or missing else "No skill names were recognized in this posting."
+    elif not about["key"]:
+        note = "This document isn't tied to a company. Choose a saved job to check it against."
+    else:
+        note = f"No saved posting for {about['company']}. Choose another saved job to check it against."
     return {
-        "postings": [{"id": p["id"], "title": p["title"]} for p in found],
-        "posting": pick["id"],
+        "postings": [{"id": p["id"], "title": p["title"], "company": p["company"]} for p in offered],
+        "posting": pick["id"] if pick else "",
+        "matched": matched,
         "mentioned": mentioned,
         "missing": missing,
-        "note": "" if mentioned or missing else "No skill names were recognized in this posting.",
+        "note": note,
     }
 
 

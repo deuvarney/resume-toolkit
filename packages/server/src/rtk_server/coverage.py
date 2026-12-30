@@ -9,6 +9,9 @@ from typing import Any
 from rtk_core.paths import Paths
 from rtk_core.util import SKILL_SPELLING
 
+# spelled like skills, but every document with a web address would "have" them
+NOT_SKILLS = {"http", "https"}
+RECENT = 50  # how many postings are offered when none matches the company
 # usual names that need no respelling, so they aren't in SKILL_SPELLING
 COMMON = [
     "Python",
@@ -95,8 +98,10 @@ def resume_skills(text: str) -> list[str]:
     ]
 
 
-def compare(posting: str, document: str, vocabulary: Iterable[str]) -> tuple[list[str], list[str]]:
-    """(named in both, named only in the posting), from every skill name known."""
+def compare(posting: str, document: str, vocabulary: Iterable[str], company: str = "") -> tuple[list[str], list[str]]:
+    """(named in both, named only in the posting), from every skill name known. The hiring company's own name
+    is left out: a posting says it throughout."""
+    skip = NOT_SKILLS | {company.strip().lower()}
     names: dict[str, str] = {}
     for name in [*SKILL_SPELLING.values(), *COMMON, *vocabulary, *resume_skills(document)]:
         usual = ALIASES.get(name.lower()) or SKILL_SPELLING.get(name.lower()) or name
@@ -105,22 +110,41 @@ def compare(posting: str, document: str, vocabulary: Iterable[str]) -> tuple[lis
     missing: list[str] = []
     for name in sorted(names.values(), key=str.lower):
         rx = _pattern(name)
-        if rx.search(posting):
+        if name.lower() not in skip and rx.search(posting):
             (mentioned if rx.search(document) else missing).append(name)
     return mentioned, missing
 
 
 def postings(paths: Paths, key: str, company_key: Any) -> list[dict[str, Any]]:
-    """The saved postings of one company, newest first. Each starts "# title — company"."""
+    """The saved postings of one company, newest first."""
+    return [p for p in _saved(paths) if company_key(p["company"]) == key]
+
+
+def recent(paths: Paths, limit: int = RECENT) -> list[dict[str, Any]]:
+    """The newest saved postings of any company, for a document that none matches."""
+    return _saved(paths)[:limit]
+
+
+def body(posting: dict[str, Any]) -> str:
+    try:
+        return str(posting["path"].read_text())
+    except (OSError, UnicodeError):
+        return ""
+
+
+def _saved(paths: Paths) -> list[dict[str, Any]]:
+    """Every saved posting, newest first. Only the first line ("# title — company") is read: there can be
+    thousands."""
     found = []
     for path in (paths.jobs / "postings").glob("*.md"):
         try:
-            text = path.read_text()
+            with path.open(encoding="utf-8") as f:
+                first = f.readline().strip()
         except (OSError, UnicodeError):
             continue
-        title, _, company = text.partition("\n")[0].lstrip("# ").rpartition(" — ")
-        if title and company_key(company) == key:
-            found.append({"id": path.name, "title": title, "text": text, "when": _when(path)})
+        title, _, company = first.lstrip("# ").rpartition(" — ")
+        if title:
+            found.append({"id": path.name, "title": title, "company": company, "path": path, "when": _when(path)})
     return sorted(found, key=lambda p: (-p["when"], p["id"]))
 
 

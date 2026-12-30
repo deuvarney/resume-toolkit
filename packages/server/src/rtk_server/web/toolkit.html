@@ -10,7 +10,7 @@
 <script>/* the theme before the first paint (shared.js draws the switch) */try{var t=localStorage.getItem("rtk.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <style>
   [hidden]{display:none !important}
-  .wrap{max-width:1000px;margin:0 auto;padding:var(--s4) var(--s4) 420px}
+  .wrap{max-width:1160px;margin:0 auto;padding:var(--s4) var(--s4) 420px}
   h1{font-size:var(--fs-title);margin:var(--s3) 0 var(--s1)}
   h2{font-size:var(--fs-h3);margin:0 0 var(--s3)}
   .sub{margin:0 0 var(--s4);color:var(--muted)}
@@ -24,10 +24,28 @@
   .doc:hover{background:var(--raise)}
   .doc .name{font-weight:600}.doc .name small{font-weight:400;color:var(--muted);margin-left:var(--s2)}
   .acts{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}
-  .checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:var(--s2)}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);gap:var(--s4);align-items:start}
+  @media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+  .tasks{list-style:none;margin:0;padding:0}
+  .tasks h3{margin:var(--s3) 0 0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .tasks li{display:flex;gap:var(--s3);align-items:center;justify-content:space-between;padding:var(--s2) 0;border-bottom:1px solid var(--line)}
+  .tasks li:last-child{border-bottom:0}
+  .tasks b{display:block;font-size:var(--fs-body)}
+  .tasks small{display:block;color:var(--muted);font-size:var(--fs-small)}
+  #problems.has{border-left:4px solid var(--warn);background:var(--warn-soft)}
+  #problems h2{display:flex;gap:var(--s2);align-items:center;margin-bottom:var(--s2)}
+  #problems .sub{margin:0}
+  #problems #errors{margin-top:var(--s3);background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+  #problems:not(.has){background:transparent;box-shadow:none;border-style:dashed}
   #panel{position:fixed;left:50%;transform:translateX(-50%);bottom:var(--s3);width:min(1000px,calc(100% - 2*var(--s3)));z-index:40;
     background:var(--card);border:1px solid var(--line-strong);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:var(--s3) var(--s4)}
-  #panel .acts{justify-content:space-between}
+  #panel>.acts{justify-content:space-between}
+  #panel #output{height:var(--out-h,38vh);max-height:calc(100vh - 150px)}
+  #grip{height:14px;margin:-8px 0 2px;cursor:ns-resize;touch-action:none;display:flex;justify-content:center;align-items:center}
+  #grip::before{content:"";width:44px;height:4px;border-radius:2px;background:var(--line-strong)}
+  .count{font-size:var(--fs-small);font-weight:600;border-radius:999px;padding:1px 9px}
+  .count.bad{color:var(--bad);background:var(--bad-soft)}.count.warn{color:var(--warn);background:var(--warn-soft)}
+  .tasks .tipwrap{margin-left:6px;font-weight:400}
   .problem{display:flex;gap:var(--s2);padding:var(--s2);border-bottom:1px solid var(--line);font-size:var(--fs-small);word-break:break-word}
   .problem b{flex:none;color:var(--bad)}.problem b.warn{color:var(--warn)}.problem time{flex:none;color:var(--muted)}
   #errors{max-height:260px;overflow:auto}
@@ -52,6 +70,8 @@
       <p class="sub">There is no config yet. This copies a fictional user's sample files for you to edit; it never replaces a file.</p>
       <button type="button" class="btn primary" data-command="init">Set up with sample files</button>
     </section>
+    <div class="cols">
+    <div>
     <section class="card-s" aria-labelledby="run-h">
       <h2 id="run-h">Find jobs</h2>
       <div id="runbox"></div>
@@ -65,26 +85,6 @@
       <label class="ff"><span>Find a company</span><input type="search" id="find" autocomplete="off"></label>
       <div id="docs"></div>
     </section>
-    <section class="card-s" aria-labelledby="chk-h">
-      <h2 id="chk-h">Checks and upkeep</h2>
-      <div class="checks">
-        <button type="button" class="btn" data-command="check">Validate the config</button>
-        <button type="button" class="btn" data-command="applications">Check the application log</button>
-        <button type="button" class="btn" data-command="signals">Check ratings and layoffs files</button>
-        <button type="button" class="btn" data-command="unrated">Companies to rate today</button>
-        <button type="button" class="btn" data-command="eligibility">Location rules on saved postings</button>
-        <button type="button" class="btn" data-command="tidy" data-confirm="Apply the safe fixes to your application log? A backup is saved first.">Tidy the application log</button>
-        <button type="button" class="btn" data-command="catalog">Rebuild the question catalog</button>
-        <button type="button" class="btn" data-command="harvest" data-confirm="Read application forms from companies in your past matches? This asks their job boards, within the command's caps.">Grow the question catalog</button>
-        <button type="button" class="btn" data-command="plugins">List plugins</button>
-        <button type="button" class="btn" data-command="version">Versions</button>
-      </div>
-    </section>
-    <section class="card-s" aria-labelledby="prob-h" id="problems">
-      <h2 id="prob-h">Run problems</h2>
-      <p class="sub" id="retry">No job pages are waiting to be retried.</p>
-      <div id="errors" tabindex="0" role="region" aria-label="Recent errors and warnings" hidden></div>
-    </section>
     <section class="card-s" aria-labelledby="form-h">
       <h2 id="form-h">Read one application form</h2>
       <form class="row" id="fetch">
@@ -92,18 +92,57 @@
         <button class="btn" type="submit">Read the form</button>
       </form>
     </section>
-    <section class="card-s" aria-labelledby="bak-h">
-      <h2 id="bak-h">File backups</h2>
-      <p class="sub">A dated copy is kept beside a file before its first change each day. This browser also keeps the versions it replaced.</p>
-      <a class="btn" href="index.html#files">See backups and restore</a>
+    </div>
+    <div>
+    <section class="card-s" aria-labelledby="prob-h" id="problems">
+      <h2 id="prob-h">Run problems</h2>
+      <p class="sub" id="retry">No job pages are waiting to be retried.</p>
+      <div id="errors" tabindex="0" role="region" aria-label="Recent errors and warnings" hidden></div>
     </section>
+    <section class="card-s" aria-labelledby="chk-h">
+      <h2 id="chk-h">Checks</h2>
+      <ul class="tasks">
+          <li><span><b>Your settings</b><small>Validates toolkit.toml</small></span>
+            <button type="button" class="btn sm" data-command="check" data-info="Reads toolkit.toml and says whether every profile and setting is understood. Run it after editing the file. It changes nothing." data-title="Your settings" aria-label="Check: Your settings">Check</button></li>
+          <li><span><b>Application log</b><small>Duplicates and odd dates</small></span>
+            <button type="button" class="btn sm" data-command="applications" data-info="Looks through your application log for the same application twice and dates that don't make sense. It changes nothing." data-title="Application log" aria-label="Check: Application log">Check</button></li>
+          <li><span><b>Ratings and layoffs</b><small>Reads both files for mistakes</small></span>
+            <button type="button" class="btn sm" data-command="signals" data-info="Reads your company ratings and layoff notice files and reports rows it can't use. It changes nothing." data-title="Ratings and layoffs" aria-label="Check: Ratings and layoffs">Check</button></li>
+          <li><span><b>Companies to rate</b><small>Today's matches with no rating</small></span>
+            <button type="button" class="btn sm" data-command="unrated" data-info="Lists companies among today's matches that have no employee rating yet, so you know which to look up. It asks no website." data-title="Companies to rate" aria-label="List: Companies to rate">List</button></li>
+          <li><span><b>Location rules</b><small>Applies them to saved postings</small></span>
+            <button type="button" class="btn sm" data-command="eligibility" data-info="Runs your home states and office rules over the postings already saved, and shows which could hire you. It asks no website." data-title="Location rules" aria-label="Run: Location rules">Run</button></li>
+      </ul>
+    </section>
+    <section class="card-s" aria-labelledby="up-h">
+      <h2 id="up-h">Upkeep</h2>
+      <ul class="tasks">
+          <li><span><b>Tidy the application log</b><small>Safe fixes, after a backup</small></span>
+            <button type="button" class="btn sm" data-command="tidy" data-info="Fixes what is safe to fix in your application log, such as date formats and exact duplicates. A dated backup is saved first." data-title="Tidy the application log" data-confirm="Apply the safe fixes to your application log? A backup is saved first." aria-label="Tidy: Tidy the application log">Tidy</button></li>
+          <li><span><b>Question catalog</b><small>Rebuilds it from saved forms</small></span>
+            <button type="button" class="btn sm" data-command="catalog" data-info="Rebuilds the list of application questions from the forms already saved on your machine, matched to your prepared answers." data-title="Question catalog" aria-label="Rebuild: Question catalog">Rebuild</button></li>
+          <li><span><b>Grow the catalog</b><small>Reads forms from past matches</small></span>
+            <button type="button" class="btn sm" data-command="harvest" data-info="Reads application forms for companies in your past matches, to learn which questions come up. This asks their public job boards, within the command's limits." data-title="Grow the catalog" data-confirm="Read application forms from companies in your past matches? This asks their job boards, within the command's caps." aria-label="Start: Grow the catalog">Start</button></li>
+          <li><span><b>Plugins</b><small>What is installed</small></span>
+            <button type="button" class="btn sm" data-command="plugins" data-info="Lists the installed sources, checks, scorers and outputs, with each source's terms." data-title="Plugins" aria-label="List: Plugins">List</button></li>
+          <li><span><b>Versions</b><small>Toolkit, plugin and config versions</small></span>
+            <button type="button" class="btn sm" data-command="version" data-info="Shows the toolkit, plugin API, config and Python versions. Useful when reporting a problem." data-title="Versions" aria-label="Show: Versions">Show</button></li>
+          <li><span><b>File backups</b><small>Dated copies, and restore</small></span>
+            <a class="btn sm files-link" href="index.html#files">Open</a></li>
+      </ul>
+    </section>
+    </div>
+    </div>
   </main>
   <section id="panel" aria-label="Command output" hidden>
+    <div id="grip" role="separator" aria-orientation="horizontal" aria-label="Resize the output (up and down arrows)" aria-valuemin="120" aria-valuemax="2000" aria-valuenow="300" tabindex="0"></div>
     <div class="acts">
-      <span id="status" role="status" class="rtk-state"></span>
+      <span class="acts"><span id="status" role="status" class="rtk-state"></span><span id="counts"></span></span>
       <span class="acts">
         <button type="button" class="btn sm danger" id="stop">Stop</button>
         <a class="btn sm" href="index.html" id="results" hidden>Open the results</a>
+        <button type="button" class="btn sm" id="copy">Copy</button>
+        <button type="button" class="btn sm" id="grow" aria-pressed="false">Expand</button>
         <button type="button" class="btn sm" id="shut">Close</button>
       </span>
     </div>
@@ -123,6 +162,55 @@
   var start = run.start;
   $("shut").addEventListener("click", function () { $("panel").hidden = true; });
   $("runbox").append(ui.runForm(run).form);
+
+  // the output panel: how many lines went wrong, copying, and its height (dragged, arrows, or Expand)
+  var out = $("output"), panel = $("panel"), HEIGHT = "rtk.outheight";
+  function setHeight(px) {
+    var h = Math.round(Math.max(120, Math.min(px, window.innerHeight - 150)));
+    panel.style.setProperty("--out-h", h + "px");
+    $("grip").setAttribute("aria-valuenow", h);
+    try { localStorage.setItem(HEIGHT, h); } catch (e) { /* kept until reload */ }
+  }
+  try { if (localStorage.getItem(HEIGHT)) setHeight(Number(localStorage.getItem(HEIGHT))); } catch (e) { /* default */ }
+  $("grip").addEventListener("pointerdown", function (e) {
+    var from = e.clientY, height = out.getBoundingClientRect().height;
+    var move = function (m) { setHeight(height + from - m.clientY); };
+    var up = function () { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    e.preventDefault();
+  });
+  $("grip").addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    setHeight(out.getBoundingClientRect().height + (e.key === "ArrowUp" ? 40 : -40));
+  });
+  var before = 0;
+  $("grow").addEventListener("click", function () {
+    var big = $("grow").getAttribute("aria-pressed") !== "true";
+    if (big) before = out.getBoundingClientRect().height;
+    setHeight(big ? window.innerHeight : before);
+    $("grow").setAttribute("aria-pressed", String(big));
+    $("grow").textContent = big ? "Shrink" : "Expand";
+  });
+  $("copy").addEventListener("click", function () {
+    var text = Array.prototype.map.call(out.children, function (n) { return n.innerText; }).join("\n");
+    var said = function (word) { $("copy").textContent = word; setTimeout(function () { $("copy").textContent = "Copy"; }, 1500); };
+    navigator.clipboard.writeText(text).then(function () { said("Copied"); }, function () { said("Couldn't copy"); });
+  });
+  // counted only when a line says so up front: a description that merely mentions "error" isn't one
+  var SAYS = [["error", /^\s*(\S+ \S+ )?(ERROR\b|CRITICAL\b|error:|Traceback\b|OVER\b|✗|✕)/],
+    ["warning", /^\s*(\S+ \S+ )?(WARNING\b|warning:|WARN\b|⚠)/]];
+  new MutationObserver(function () {
+    $("counts").replaceChildren.apply($("counts"), SAYS.map(function (k) {
+      var n = Array.prototype.filter.call(out.querySelectorAll(".rtk-line"), function (l) { return k[1].test(l.textContent); }).length;
+      return n ? el("span", {"class": "count " + (k[0] === "error" ? "bad" : "warn")}, n + " " + k[0] + (n > 1 ? "s" : "")) : "";
+    }));
+  }).observe(out, {childList: true});
+  document.querySelectorAll("[data-info]").forEach(function (b) {
+    var name = b.parentNode.querySelector("b");
+    name.append(infoBtn(b.dataset.info, {label: "About " + b.dataset.title}));
+  });
   window.RTKUI.select($("day"));
 
   var docs = [];
@@ -133,12 +221,12 @@
     if (d.made.indexOf(".pdf") >= 0) acts.append(el("a", {"class": "btn sm primary", href: href(".pdf"), target: "_blank"}, "Open PDF"));
     acts.append(el("a", {"class": "btn sm", href: "editor.html?path=" + encodeURIComponent(d.path)}, "Edit"));
     if (d.type === "Resume") acts.append(ui.button("Check", function () { start({name: "lint", path: d.path}); }, "sm"));
-    acts.append(ui.button("Render", function () { start({name: "render", path: d.path}); }, "sm"));
+    acts.append(ui.button("Generate PDF", function () { start({name: "render", path: d.path}); }, "sm"));
     d.made.filter(function (s) { return s === ".docx" || s === ".png"; }).forEach(function (s) {
       acts.append(el("a", {"class": "btn sm quiet", href: href(s), target: "_blank"}, s.slice(1).toUpperCase()));
     });
     var name = el("span", {"class": "name", title: d.path}, [(d.type === "Resume" ? "📄 " : "✉️ ") + label]);
-    name.append(el("small", {}, d.made.length ? "" : "not rendered yet"));
+    name.append(el("small", {}, d.made.length ? "" : "no PDF yet"));
     return el("div", {"class": "doc"}, [name, acts]);
   }
   function drawDocs() {
@@ -179,6 +267,7 @@
       $("retry").textContent = p.retry.length ? p.retry.length + " job page(s) will be retried on the next run: " +
         p.retry.map(function (r) { return r.source + " (" + r.attempts + " tries)"; }).join(", ") : "No job pages are waiting to be retried.";
       $("errors").hidden = !p.errors.length;
+      $("problems").classList.toggle("has", !!(p.errors.length || p.retry.length));
       $("errors").replaceChildren.apply($("errors"), p.errors.slice().reverse().map(problem));
     });
     get("/api/documents").then(function (list) { docs = list; drawDocs(); });
@@ -189,7 +278,7 @@
   document.querySelectorAll("[data-command]").forEach(function (b) {
     b.addEventListener("click", function () {
       if (!b.dataset.confirm) return start({name: b.dataset.command});
-      ui.ask(b.textContent, b.dataset.confirm, "Go ahead").then(function (yes) { if (yes) start({name: b.dataset.command}); });
+      ui.ask(b.dataset.title, b.dataset.confirm, "Go ahead").then(function (yes) { if (yes) start({name: b.dataset.command}); });
     });
   });
   load();

@@ -91,6 +91,18 @@
   .skillset{display:flex;flex-wrap:wrap;gap:var(--s2);list-style:none;margin:var(--s2) 0 var(--s4);padding:0;font-size:var(--fs-small)}
   .skillset li{border:1px solid var(--line-strong);border-radius:999px;padding:2px 10px}
   .pane h2{font-size:var(--fs-h3);margin:var(--s3) 0 0}
+  .busy{display:flex;align-items:center;justify-content:center;gap:var(--s2);color:var(--muted);padding:var(--s6) 0}
+  .busy[hidden],.emptybox[hidden]{display:none}
+  .spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(1turn)}}
+  @media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+  .emptybox{display:flex;flex-direction:column;align-items:center;gap:var(--s2);text-align:center;color:var(--muted);
+    border:1px dashed var(--line);border-radius:var(--r);padding:var(--s5) var(--s4);margin-top:var(--s3)}
+  .emptybox p{margin:0;max-width:34ch}
+  .emptyicon{font-size:28px;line-height:1;color:var(--accent)}
+  .coversum{font-weight:600;margin:var(--s3) 0 0}
+  .skillset.gap li:not(.none){border-style:dashed}
+  .skillset.have li:not(.none)::before{content:"✓ ";color:var(--accent)}
   #issues{list-style:none;margin:0 0 var(--s4);padding:0}
   #issues li{padding:6px var(--s3);border-left:3px solid var(--good);margin-bottom:4px;font-size:var(--fs-small)}
   #issues li.error{border-left-color:var(--bad);background:var(--bad-soft)}#issues li.warn{border-left-color:var(--warn);background:var(--warn-soft)}
@@ -116,7 +128,7 @@
       <div class="acts">
         <button type="button" class="btn primary" id="save" disabled>Save</button>
         <button type="button" class="btn" id="copy">Save as a copy…</button>
-        <button type="button" class="btn" id="render">Render PDF</button>
+        <button type="button" class="btn" id="render">Generate PDF</button>
         <a class="btn" id="pdf" target="_blank" hidden>Open the PDF</a>
         <button type="button" class="btn" id="word">Make a Word copy</button>
         <a class="btn" id="docx" download hidden>Download the Word copy</a>
@@ -158,12 +170,17 @@
         </div>
         <div class="pane" id="p-posting" role="tabpanel" aria-labelledby="t-posting" tabindex="0" hidden>
           <label class="ff" id="postingpick" hidden><span>Saved posting</span><select id="posting"></select></label>
-          <p id="cover-note" role="status"></p>
+          <p id="cover-busy" class="busy" role="status" hidden><span class="spin" aria-hidden="true"></span>Comparing with the posting…</p>
+          <div id="cover-empty" class="emptybox" hidden>
+            <span class="emptyicon" aria-hidden="true">⇄</span>
+            <p id="cover-note" role="status"></p>
+          </div>
           <div id="cover" hidden>
-            <h2 id="named-h">In the posting and in this document</h2>
-            <ul class="skillset" id="named" aria-labelledby="named-h"></ul>
+            <p id="cover-sum" class="coversum" role="status"></p>
             <h2 id="unnamed-h">In the posting, not in this document</h2>
-            <ul class="skillset" id="unnamed" aria-labelledby="unnamed-h"></ul>
+            <ul class="skillset gap" id="unnamed" aria-labelledby="unnamed-h"></ul>
+            <h2 id="named-h">In the posting and in this document</h2>
+            <ul class="skillset have" id="named" aria-labelledby="named-h"></ul>
             <p class="t-muted">Only a report. Leave out anything that isn't true for you.</p>
           </div>
         </div>
@@ -250,7 +267,7 @@
     var sendable = made.pdf || made.docx || made.sendable;  // the demo renders nothing, and says which can be tried
     $("mark").disabled = !(locked || sendable);
     $("mark").textContent = locked ? "Unmark as sent" : "Mark as sent";
-    $("mark").title = locked || sendable ? "" : "Render the PDF or the Word copy first";
+    $("mark").title = locked || sendable ? "" : "Generate the PDF or the Word copy first";
     $("locked").hidden = !locked;
     $("locked").textContent = locked ? "Marked as sent on " + made.marked + ". This file is locked: use Save as a copy to change it." : "";
   }
@@ -332,21 +349,34 @@
   $("base").addEventListener("change", compare);
 
   // ---- the saved posting's skills
-  var covered = 0;
+  var covered = 0, shown = "";
   function cover() {
     if (!current) return;
-    var n = ++covered, path = current;
-    api("POST", "/api/coverage", JSON.stringify({path: path, text: $("text").value, posting: $("posting").value})).then(json).then(function (c) {
+    var n = ++covered, path = current, want = $("posting").value;
+    // a spinner for a new comparison only: while typing, the last result stays put
+    if (shown !== path + "|" + want) { $("cover").hidden = true; $("cover-empty").hidden = true; $("cover-busy").hidden = false; }
+    api("POST", "/api/coverage", JSON.stringify({path: path, text: $("text").value, posting: want})).then(json).then(function (c) {
       if (n !== covered || path !== current) return;
-      $("postingpick").hidden = c.postings.length < 2;
-      $("posting").replaceChildren.apply($("posting"), c.postings.map(function (p) { return el("option", {value: p.id}, p.title); }));
+      $("cover-busy").hidden = true;
+      $("postingpick").hidden = !c.postings.length || (c.matched && c.postings.length < 2);
+      var options = c.postings.map(function (p) { return el("option", {value: p.id}, c.matched ? p.title : p.company + " · " + p.title); });
+      if (!c.matched) options.unshift(el("option", {value: ""}, "Choose a saved job…"));
+      $("posting").replaceChildren.apply($("posting"), options);
       $("posting").value = c.posting;
+      shown = path + "|" + c.posting;
+      var compared = !!c.posting && (c.mentioned.length + c.missing.length) > 0;
       $("cover-note").textContent = c.note;
-      $("cover").hidden = !c.posting || !!c.note;
+      $("cover-empty").hidden = compared || !c.note;
+      $("cover").hidden = !compared;
+      var all = c.mentioned.length + c.missing.length;
+      $("cover-sum").textContent = c.mentioned.length + " of " + all + " skills the posting names are in this document.";
       [["named", c.mentioned], ["unnamed", c.missing]].forEach(function (x) {
-        $(x[0]).replaceChildren.apply($(x[0]), (x[1].length ? x[1] : ["None"]).map(function (s) { return el("li", {}, s); }));
+        $(x[0]).replaceChildren.apply($(x[0]), (x[1].length ? x[1] : ["None"]).map(function (s) { return el("li", x[1].length ? {} : {"class": "none"}, s); }));
       });
-    }).catch(function (e) { $("cover-note").textContent = e.message; $("cover").hidden = true; });
+    }).catch(function (e) {
+      if (n !== covered) return;
+      $("cover-busy").hidden = true; $("cover").hidden = true; $("cover-empty").hidden = false; $("cover-note").textContent = e.message;
+    });
   }
   $("posting").addEventListener("change", cover);
 
