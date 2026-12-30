@@ -141,8 +141,9 @@
     ".rtk-chip:has(input:checked){background:var(--accent-soft);border-color:var(--accent);font-weight:600}",
     ".rtk-foot{display:flex;flex-wrap:wrap;gap:var(--s3);align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:var(--s3)}",
     ".rtk-state{font-weight:600}.rtk-state[data-state=ok]{color:var(--good)}.rtk-state[data-state=bad]{color:var(--bad)}",
-    ".rtk-out{margin:var(--s2) 0 0;max-height:300px;overflow:auto;padding:var(--s2);background:var(--raise);border:1px solid var(--line);border-radius:var(--r);font-size:var(--fs-small)}",
+    ".rtk-out{margin:var(--s2) 0 0;max-height:300px;overflow:auto;padding:var(--s2) var(--s3);background:var(--raise);border:1px solid var(--line);border-radius:var(--r);font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}",
     ".rtk-line{padding:2px var(--s2);border-left:3px solid transparent;white-space:pre-wrap;word-break:break-word}",
+    "dialog .rtk-out{resize:vertical;max-height:70vh;min-height:90px}",
     ".rtk-line.bad{color:var(--bad);background:var(--bad-soft);border-color:var(--bad)}",
     ".rtk-line.warn{color:var(--warn);background:var(--warn-soft);border-color:var(--warn)}",
     ".rtk-line.good{color:var(--good);border-color:var(--good)}.rtk-line.head{font-weight:700;margin-top:var(--s2)}",
@@ -186,7 +187,13 @@
         return;
       }
       table = null;
-      if (t.trim()) box.append(el("div", {"class": "rtk-line " + lineClass(t)}, t.replace(/^#{1,3} |\*\*/g, "")));
+      if (!t.trim()) return;
+      var text = t.replace(/^#{1,3} |\*\*/g, ""), line = el("div", {"class": "rtk-line " + lineClass(t)}, text);
+      // a wrapped line continues under its own indent, so columns stay readable
+      var hang = text.length - text.trimStart().length + 4;
+      line.style.paddingLeft = "calc(var(--s2) + " + hang + "ch)";
+      line.style.textIndent = "-" + hang + "ch";  // the first line starts at the edge; its own spaces indent it
+      box.append(line);
     });
   }
 
@@ -479,6 +486,7 @@
       if (page === t[2]) a.setAttribute("aria-current", "page");
       nav.append(a);
     });
+    if (window.markAttention) window.markAttention();
     if (document.getElementById("tab-jobs")) {
       var b = button("▶ Run…", function () { runDialog(); }, "sm primary");
       b.id = "rtk-runbtn";

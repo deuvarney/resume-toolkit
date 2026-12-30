@@ -162,3 +162,28 @@ function mountThemeSwitches() {
 addEventListener("storage", e => { if (e.key === THEME_KEY || e.key === null) applyTheme(storedTheme()); });
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountThemeSwitches);
 else mountThemeSwitches();
+
+// ---- a pulsing dot on the tab that leads to your files, when something there needs you. The results page works
+// out what (it holds the connections) and leaves the list in this browser; every page draws it.
+function markAttention() {
+  let items = [];
+  try { items = JSON.parse(localStorage.getItem("rtk.attention")) || []; } catch (e) { /* storage blocked */ }
+  document.querySelectorAll('#tab-files, a.tab[href$="#files"], a.tab[href="toolkit.html"], a.files-link').forEach(function (tab) {
+    let dot = tab.querySelector(".attn");
+    if (!items.length) {
+      if (dot) { dot.remove(); tab.removeAttribute("title"); }
+      return;
+    }
+    if (!dot) {
+      dot = document.createElement("span");
+      dot.className = "attn";
+      tab.append(dot);
+    }
+    const what = "Needs attention: " + items.join("; ");
+    dot.setAttribute("role", "img");
+    dot.setAttribute("aria-label", what);
+    tab.title = what;
+  });
+}
+window.addEventListener("storage", function (e) { if (e.key === "rtk.attention") markAttention(); });
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", markAttention); else markAttention();

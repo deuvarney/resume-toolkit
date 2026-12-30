@@ -20,20 +20,28 @@
   var MARKS = "jobwatch.demo.sent";
   var marks = function () { try { return JSON.parse(localStorage.getItem(MARKS)) || {}; } catch (e) { return {}; } };
   var sendable = {"tailored/Initech/Resume_Initech.txt": true};  // nothing is rendered here, but marking can be tried
-  // a made-up posting for the made-up tailored resume
-  var POSTING = {id: "initech-demo.md", title: "Software Engineer",
-    text: "Software Engineer at Initech. You will build React and TypeScript screens backed by Node.js services on AWS, " +
-      "with PostgreSQL, Docker and Kubernetes. GraphQL and Terraform help."};
-  var NAMES = ["AWS", "Docker", "GraphQL", "Kubernetes", "Node.js", "PostgreSQL", "React", "Terraform", "TypeScript", "Python"];
+  // a made-up posting for the made-up tailored resume, ahead of the listed jobs' skill names (data/postings.js,
+  // worked out when the site was built: no posting text is published)
+  var INITECH = {id: "initech-demo", title: "Software Engineer", company: "Initech", skills: ["AWS", "Docker", "GraphQL",
+    "Kubernetes", "Node.js", "PostgreSQL", "React", "Terraform", "TypeScript"].map(function (n) { return [n, [n]]; })};
+  var LISTED = window.DEMO_POSTINGS || [];
   var escaped = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
-  var names = function (name, text) { return new RegExp("(^|[^A-Za-z0-9])" + escaped(name) + "(?![A-Za-z0-9])", "i").test(text); };
-  function coverage(path, text) {
-    if (path.indexOf("tailored/Initech/") !== 0) {
-      return {postings: [], posting: "", mentioned: [], missing: [], note: "The demo has one made-up posting, for Initech."};
-    }
-    var asked = NAMES.filter(function (n) { return names(n, POSTING.text); });
-    return {postings: [{id: POSTING.id, title: POSTING.title}], posting: POSTING.id, note: "",
-      mentioned: asked.filter(function (n) { return names(n, text); }), missing: asked.filter(function (n) { return !names(n, text); })};
+  var names = function (skill, text) {
+    return skill[1].some(function (n) {
+      return new RegExp("(^|[^A-Za-z0-9+#.])" + escaped(n) + "(?![A-Za-z0-9+#]|\\.[A-Za-z0-9])", n.length > 3 ? "i" : "").test(text);
+    });
+  };
+  function coverage(path, text, chosen) {
+    var matched = path.indexOf("tailored/Initech/") === 0, offered = matched ? [INITECH] : LISTED;
+    var pick = offered.filter(function (p) { return p.id === chosen; })[0] || (matched ? INITECH : null);
+    var label = function (n) { return n[0]; };
+    var have = pick ? pick.skills.filter(function (n) { return names(n, text); }) : [];
+    return {
+      postings: offered.map(function (p) { return {id: p.id, title: p.title, company: p.company}; }),
+      posting: pick ? pick.id : "", matched: matched,
+      mentioned: have.map(label), missing: pick ? pick.skills.filter(function (n) { return have.indexOf(n) < 0; }).map(label) : [],
+      note: matched ? "" : offered.length ? "Choose one of the demo's jobs to check this document against." : "No postings in this demo build."
+    };
   }
   var describe = function (path) {
     var parts = path.split("/"), tailored = parts[0] === "tailored" && parts.length > 2;
@@ -84,7 +92,7 @@
     if (u.pathname === "/api/document" && method === "GET") {
       return reply(200, {path: path, text: docs()[path] || "", pdf: false, docx: false, sendable: !!sendable[path], marked: marks()[path] || ""});
     }
-    if (u.pathname === "/api/coverage") { var about = JSON.parse(body); return reply(200, coverage(about.path, about.text)); }
+    if (u.pathname === "/api/coverage") { var about = JSON.parse(body); return reply(200, coverage(about.path, about.text, about.posting)); }
     if (u.pathname === "/api/sent") {
       var all = marks();
       if (u.searchParams.get("mark") === "1") all[path] = new Date().toISOString().slice(0, 10); else delete all[path];

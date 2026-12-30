@@ -1911,6 +1911,7 @@ function updateLog() {
   $("logcount").classList.toggle("hidden", !n);
   $("openlog").firstChild.textContent = n ? "To save" : "Saved";
   if ($("logdlg").open) renderLog();
+  noteAttention();
 }
 function saveMarks() { lsSet("jobwatch.marks", MARKS); updateLog(); refreshMarks(); }
 function savePending() { lsSet("jobwatch.pending", PENDING); updateLog(); if ($("codlg").open) renderCompanies(); }
@@ -2174,7 +2175,29 @@ async function refreshConn() {
   STATE.config = await connState("config");
   if (DAY === FILES_VIEW) renderFiles();
   if (DAY === APPS) renderApps();
+  CONNECTIONS_READ = true;
+  noteAttention();
   pageDataRefresh();
+}
+// What needs you about your files, for the dot on the tab (shared.js): said only once the connections are known.
+let CONNECTIONS_READ = false;
+function attentionItems() {
+  const items = [], canConnect = fsSupported() && !window.RTK_SERVER;
+  for (const k of FILE_ROWS) {
+    const st = fileStatus(k), name = k === "pagedata" ? "Page data" : KIND_LABEL[k];
+    if (["prompt", "header", "error"].includes(st.s)) items.push(`${name}: ${st.text.toLowerCase()}`);
+    else if (st.s === "none" && st.text === "Not connected" && canConnect && (k === "applications" || k === "pagedata")) {
+      items.push(`${name}: not connected`);
+    }
+  }
+  const n = waiting();
+  if (n) items.push(`${plural(n, "change")} waiting in To save`);
+  return items;
+}
+function noteAttention() {
+  if (!CONNECTIONS_READ) return;
+  try { localStorage.setItem("rtk.attention", JSON.stringify(attentionItems())); } catch (e) { return; }
+  markAttention();
 }
 // Browser storage can answer late (up to a few seconds on file:// pages): a connection
 // made or a backup taken in the meantime is kept, and stored backups are merged in by
@@ -4204,6 +4227,7 @@ async function pdSync({ask = false} = {}) {
     PD.busy = false;
     PD.runs++;
     if (DAY === FILES_VIEW) renderFiles();
+    noteAttention();
     if (PD.again) { PD.again = false; pdSchedule(); }
   }
 }
@@ -4221,6 +4245,7 @@ async function pageDataRefresh() {
   if (st.s !== "ready") { PD.state = st; PD_HANDLE = null; }
   else if (handle !== PD_HANDLE) { PD_HANDLE = handle; PD.state = st; await pdSync(); return; }
   if (DAY === FILES_VIEW) renderFiles();
+  noteAttention();
 }
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && (PD.state.s === "ok" || PD.state.s === "ready")) pdSync();

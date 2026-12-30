@@ -24,7 +24,13 @@
     "body.editing .hl.hl-known{border-bottom:2px dotted var(--accent)}body.editing mark.hl{cursor:pointer}" +
     "body:not(.editing) .hl-legend .hl-known,body:not(.editing) .desc-tools{display:none}" +
     ".desc-tools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);margin-top:var(--s4,20px);padding-top:var(--s3);border-top:1px solid var(--line)}" +
-    "#editdlg .choices{display:grid;gap:var(--s2);margin:var(--s3) 0}#editdlg .choices button{text-align:left;justify-content:flex-start}" +
+    "#editdlg .dlg-head{gap:var(--s2);justify-content:flex-start}#editdlg .dlg-head .x{margin-left:auto}" +
+    "#editdlg .kind{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border-radius:999px;padding:3px 10px;color:var(--ink)}" +
+    "#editdlg .kind-skill{background:color-mix(in srgb,#2e9e5b 28%,transparent)}#editdlg .kind-title{background:color-mix(in srgb,#8b5cf6 28%,transparent)}" +
+    "#editdlg .kind-place{background:color-mix(in srgb,#3b7ddd 28%,transparent)}#editdlg .kind-setting{background:color-mix(in srgb,#d98a1f 30%,transparent)}" +
+    "#editdlg .kind-text{background:var(--raise)}" +
+    "#editdlg .choices{display:grid;gap:var(--s2);margin:var(--s3) 0}#editdlg .choices button{display:block;height:auto;min-width:0;padding:var(--s2) var(--s3);line-height:1.4;"
+      + "white-space:normal;text-align:left}" +
     "#editdlg button[aria-pressed=true]{outline:2px solid var(--accent);font-weight:700}" +
     "#editdlg fieldset{border:1px solid var(--line);border-radius:var(--r);margin:var(--s3) 0;padding:var(--s2) var(--s3)}" +
     "#editdlg fieldset label{display:inline-flex;gap:4px;align-items:center;margin-right:var(--s3)}" +
@@ -183,7 +189,7 @@
     var choice = function (label, about, key, act) {
       return button([el("strong", {}, label), " · " + about], {"class": "btn", "data-picked": key}, function () { dialog.close(); act(); });
     };
-    show("“" + text + "”", [el("p", {"class": "t-muted"}, "What is this? That decides which part of your profile it goes to."),
+    show("text", "“" + text + "”", [el("p", {"class": "t-muted"}, "What is this? That decides which part of your profile it goes to."),
       el("div", {"class": "choices"}, [
         choice("A skill or technology", "You have it, won't work with it, or haven't used it.", "skill", function () { openSkill(text); }),
         choice("Words for a job title", "Titles you want, or want left out.", "title", function () { openTitle(text); }),
@@ -307,11 +313,13 @@
 
   // ---- saving
   var dialog = null;
-  function show(title, body) {
+  var WHAT = {skill: "Skill", title: "Title", place: "Location", setting: "Setting", text: "Selection"};
+  function show(kind, title, body) {
     if (dialog) dialog.remove();
     var close = el("button", {type: "button", "class": "x", "aria-label": "Close"}, "✕");
-    dialog = el("dialog", {id: "editdlg", "aria-labelledby": "editdlg-h"},
-      [el("div", {"class": "dlg-head"}, [el("h2", {id: "editdlg-h"}, title), close]), el("div", {"class": "dlg-body"}, body)]);
+    dialog = el("dialog", {id: "editdlg", "aria-labelledby": "editdlg-kind editdlg-h"},
+      [el("div", {"class": "dlg-head"}, [el("span", {id: "editdlg-kind", "class": "kind kind-" + kind}, WHAT[kind]),
+        el("h2", {id: "editdlg-h"}, title), close]), el("div", {"class": "dlg-body"}, body)]);
     close.addEventListener("click", function () { dialog.close(); });
     dialog.addEventListener("keydown", function (e) { e.stopPropagation(); });
     document.body.append(dialog);
@@ -362,7 +370,7 @@
   function snippet(ops, name) {
     var text = T.applyOps("", ops);
     var copy = button("Copy", {"class": "btn sm primary"}, function () { navigator.clipboard.writeText(text).then(function () { copy.textContent = "Copied"; }); });
-    show("Add this to " + name, [el("p", {}, "Your files aren't connected, so this page can't save. Connect your folder under Files, or paste these in place of the same settings."),
+    show("setting", "Add this to " + name, [el("p", {}, "Your files aren't connected, so this page can't save. Connect your folder under Files, or paste these in place of the same settings."),
       el("pre", {tabindex: "0"}, text), copy]);
   }
 
@@ -411,7 +419,7 @@
         save(c, skillOps(c, name, ch[0]), name + ": " + ch[1].toLowerCase() + ".").catch(fail);
       });
     });
-    show(name, [el("p", {"class": "t-muted"}, "This changes which jobs match and how they score. It doesn't change your resume."),
+    show("skill", name, [el("p", {"class": "t-muted"}, "This changes which jobs match and how they score. It doesn't change your resume."),
       scopeBox(c), el("div", {"class": "choices"}, buttons)]);
   }
 
@@ -449,7 +457,7 @@
       input.value = "";
     });
     input.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); add.click(); } });
-    show("Title words", [el("p", {"class": "t-muted"}, "A title passes with a wanted word and a role word, and no excluded word. A phrase matches the words together."),
+    show("title", title, [el("p", {"class": "t-muted"}, "A title passes with a wanted word and a role word, and no excluded word. A phrase matches the words together."),
       scopeBox(c), el("div", {"class": "line"}, [input, add]), rows]);
   }
 
@@ -514,7 +522,7 @@
       parts.push(listEditor(me, "home_states", "Home states", "e.g. OR", function (v) { v = v.trim().toUpperCase(); return /^[A-Z]{2}$/.test(v) ? v : ""; }, picked));
       parts.push(listEditor(me, "commute_area", "Places you can commute to", "e.g. Portland, OR", function (v) { return v.trim(); }, picked));
     } else parts.push(el("p", {"class": "t-muted"}, "Connect your folder under Files to change your home states and commute places (" + APPLICANT + ")."));
-    show("Location rules", parts);
+    show("place", place || "Location rules", parts);
   }
 
   // ---- the two warnings that are a score or a label
@@ -537,7 +545,7 @@
       dialog.close();
       save(c, ops, title + " changed.").catch(fail);
     });
-    show(title, [el("p", {"class": "t-muted"}, about), scopeBox(c)].concat(inputs.map(function (x) { return x.row; }), go));
+    show("setting", title, [el("p", {"class": "t-muted"}, about), scopeBox(c)].concat(inputs.map(function (x) { return x.row; }), go));
   }
   function openRequired() {
     openNumbers("No required section", "A posting with no requirements section has its whole text checked for your stack, and loses some points.",

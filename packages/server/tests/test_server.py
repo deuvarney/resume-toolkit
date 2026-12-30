@@ -13,7 +13,7 @@ import pytest
 
 from rtk_core.paths import Paths
 from rtk_documents.cli import render_main
-from rtk_server import commands
+from rtk_server import commands, coverage
 from rtk_server.app import Server
 from rtk_server.commands import BadRequest, argv_for
 from rtk_server.files import Files, NotAllowed
@@ -295,6 +295,13 @@ def test_the_toolkit_page_shows_a_command_and_starts_the_next(server, tmp_path, 
         await T.wait(() => T.$$('#docs .doc').length && /plugins finished/.test(T.text('#status')), 15000);
         const out = {docs: T.texts('#docs h3'), out: T.text('#output'), tab: T.text('nav.tabs [aria-current=page]'),
                      stop: T.$('#stop').offsetParent !== null, axe: await T.axe(document)};
+        out.about = T.$$('.tasks .info').length;
+        const high = () => T.$('#output').getBoundingClientRect().height;
+        const was = high();
+        T.$('#grip').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowUp'}));
+        out.taller = high() > was;
+        T.click('#grow');
+        out.grown = [T.text('#grow'), high() > was + 40];
         T.click('[data-command="version"]');
         await T.wait(() => /version/.test(T.text('#status')), 8000);
         return out;
@@ -303,6 +310,7 @@ def test_the_toolkit_page_shows_a_command_and_starts_the_next(server, tmp_path, 
         axe=True,
     )
     assert got["stop"] is False and got["axe"] == []
+    assert got["about"] == 10 and got["taller"] and got["grown"] == ["Shrink", True]
     assert "Base documents" in got["docs"] and "viewer" in got["out"] and got["tab"] == "Toolkit"
     server.runner.wait(60)
     assert server.runner.status()["name"] == "version" and server.runner.status()["code"] == 0
@@ -392,8 +400,8 @@ def test_posting_coverage_reports_and_changes_nothing(server, paths):
     def ask(doc):
         return json.loads(call(server, "POST", "/api/coverage", json.dumps({"path": doc, "text": text}))[2])
 
-    assert "No saved posting" in ask(sent)["note"]
-    assert "tailored/" in ask(DOC)["note"]
+    assert "No saved postings yet" in ask(sent)["note"]
+    assert ask(DOC)["postings"] == []
     folder = paths.jobs / "postings"
     folder.mkdir(parents=True)
     (folder / "a.md").write_text("# Engineer — Initech, Inc.\n\nNode, PostgreSQL, Kubernetes, widgetry and the rest.\n")
@@ -402,6 +410,15 @@ def test_posting_coverage_reports_and_changes_nothing(server, paths):
     assert [p["id"] for p in got["postings"]] == ["a.md"]
     assert got["mentioned"] == ["Node.js", "PostgreSQL", "Widgetry"] and got["missing"] == ["Kubernetes"]
     assert (paths.home / sent).read_text() == text
+    # a base document has no company: every saved posting is offered, and none is compared until one is picked
+    got = ask(DOC)
+    assert sorted(p["id"] for p in got["postings"]) == ["a.md", "b.md"] and got["posting"] == "" and not got["matched"]
+    assert "Choose another" not in got["note"] and "Choose a saved job" in got["note"]
+    body = {"path": DOC, "text": text, "posting": "b.md"}
+    got = json.loads(call(server, "POST", "/api/coverage", json.dumps(body))[2])
+    assert got["posting"] == "b.md" and got["missing"] == ["Rust"]
+    body["posting"] = "../../toolkit.toml"
+    assert json.loads(call(server, "POST", "/api/coverage", json.dumps(body))[2])["posting"] == ""
 
 
 @pytest.mark.slow
@@ -618,3 +635,9 @@ def test_the_documents_tab_is_marked_on_the_editor(server, tmp_path, monkeypatch
         "nav.tabs a[href='editor.html']",
     )
     assert got == ["Documents"]
+
+
+def test_web_addresses_and_the_companys_own_name_are_not_skills():
+    posting = "Datadog uses HTTPS and Kafka at Datadog."
+    mine = "https://example.com Kafka"
+    assert coverage.compare(posting, mine, ["Datadog", "Kafka"], "Datadog") == (["Kafka"], [])

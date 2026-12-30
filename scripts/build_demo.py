@@ -444,6 +444,7 @@ REQUIRED = (
     "data/persona.js",
     "data/vfs.js",
     "data/rules.js",
+    "data/postings.js",
     "controls.js",
     "toml.js",
     "profile-edit.js",
@@ -540,6 +541,32 @@ def demo_rules():
     }
 
 
+def posting_skills(homes, found, limit=60):
+    """data/postings.js: the skills each listed job names, read from its full posting at build time. Only the
+    names are published, never the text. Jobs with fewer than three are left out."""
+    from rtk_core.util import SKILL_SPELLING
+    from rtk_server import coverage
+
+    known = {k.lower(): k for k in coverage.ALIASES.values()}
+    spellings = {}
+    for other, usual in [*SKILL_SPELLING.items(), *coverage.ALIASES.items()]:
+        spellings.setdefault(known.get(usual.lower(), usual), set()).add(other)
+    out, seen = [], set()
+    for name, (_, data) in found.items():
+        for job in data["jobs"]:
+            if job["id"] in seen:
+                continue
+            seen.add(job["id"])
+            saved = homes[name] / "jobs" / job["posting"] if job.get("posting") else None
+            text = saved.read_text() if saved and saved.is_file() else job.get("description") or ""
+            named, _ = coverage.compare(text, text, job.get("skills") or [], job["company"])
+            if len(named) >= 3:
+                skills = [[n, sorted({n, *(spellings.get(n, ()) if len(n) > 3 else ())})] for n in named]
+                out.append({"id": job["id"], "title": job["title"], "company": job["company"], "skills": skills})
+    out.sort(key=lambda p: (p["company"].lower(), p["title"].lower()))
+    return out[:limit]
+
+
 def editor_page():
     """The server's document editor, with demo-editor.js standing in for the server."""
     tag = '<script src="shared.js"></script>'
@@ -549,7 +576,7 @@ def editor_page():
     return html.replace(
         tag,
         tag
-        + '\n<script src="data/vfs.js"></script>\n<script src="data/rules.js"></script>\n<script src="controls.js"></script>\n<script src="demo-preview.js"></script>\n<script src="demo-editor.js"></script>',
+        + '\n<script src="data/vfs.js"></script>\n<script src="data/rules.js"></script>\n<script src="data/postings.js"></script>\n<script src="controls.js"></script>\n<script src="demo-preview.js"></script>\n<script src="demo-editor.js"></script>',
         1,
     )
 
@@ -578,6 +605,9 @@ def publish(homes, out, min_cards=1, storybook=None):
         (staging / "data" / "vfs.js").write_text(f"window.DEMO_VFS = {json.dumps(vfs_files(), ensure_ascii=False)};\n")
         (staging / "data" / "rules.js").write_text(
             f"window.DEMO_RULES = {json.dumps(demo_rules(), ensure_ascii=False)};\n"
+        )
+        (staging / "data" / "postings.js").write_text(
+            f"window.DEMO_POSTINGS = {json.dumps(posting_skills(homes, found), ensure_ascii=False)};\n"
         )
         (staging / "data" / "persona.js").write_text(
             f"window.DEMO_PERSONA = {json.dumps(persona(), ensure_ascii=False)};\n"

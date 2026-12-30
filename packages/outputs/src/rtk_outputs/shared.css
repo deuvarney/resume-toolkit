@@ -167,3 +167,8 @@ nav.tabs{display:inline-flex;gap:2px;background:var(--card);border:1px solid var
 .tab[aria-current=page]{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .tab .n{font-size:var(--fs-xs);color:inherit;font-variant-numeric:tabular-nums}
 .topbar .spacer{flex:1}
+
+/* something behind this tab needs you (shared.js markAttention) */
+.attn{display:inline-block;width:8px;height:8px;margin-left:4px;border-radius:50%;background:var(--warn);animation:attn 1.8s ease-out infinite}
+@keyframes attn{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--warn) 65%,transparent)}100%{box-shadow:0 0 0 7px transparent}}
+@media (prefers-reduced-motion:reduce){.attn{animation:none}}
