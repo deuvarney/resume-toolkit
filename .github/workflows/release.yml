@@ -1,0 +1,32 @@
+# Pushing a version tag publishes its GitHub release, with that version's section of CHANGELOG.md as the notes
+# (docs/testing.md, "Cutting the version"). Nothing is published unless the tagged commit is on main and the
+# tag, the package version and the changelog agree.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write   # to create the release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # to see whether the tag is on main
+      - name: The tagged commit is on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Notes from the changelog
+        run: python3 scripts/release_notes.py "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" --verify-tag
+          --title "resume-toolkit ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"

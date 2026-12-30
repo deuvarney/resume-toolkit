@@ -169,7 +169,7 @@ A version is not ready until the demo tells the truth about it.
 | 2 | Add the version's highlights to `packages/outputs/src/rtk_outputs/whats-new.js` | A title, a line and a picture per feature, newest version first (pictures: crops of the demo in `whats-new-shots.js`). A test fails if a released version has none |
 | 3 | Do the [security review](security.md) and add its entry | Every finding is fixed, filed or accepted |
 | 4 | Bump versions (see [VERSIONING.md](../VERSIONING.md)) and run `uv run toolkit changelog --collect` | `CHANGELOG.md` has the version; `changes/` holds only its README |
-| 5 | Merge, then tag and publish the GitHub release | The tag and release exist |
+| 5 | Merge, then on the new `main` tag `vX.Y.Z` and push the tag | The `release` workflow publishes the GitHub release from the changelog |
 | 6 | Open the deployed demo | It shows the new version and loads with no console errors |
 
 When a page changes how it looks, retake its screenshot in `docs/testing/`, from the demo only.

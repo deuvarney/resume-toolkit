@@ -1,0 +1,1 @@
+- **Releases from tags**: pushing a `vX.Y.Z` tag publishes the GitHub release with that version's changelog section.

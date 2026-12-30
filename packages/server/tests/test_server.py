@@ -606,3 +606,15 @@ def test_asking_for_optional_files_is_not_an_error(server):
     status, _, body = call(server, "GET", "/api/list?probe=1&dir=reference/nowhere")
     assert status == 200 and json.loads(body) == {"missing": True}
     assert call(server, "GET", "/api/file?probe=1&path=CLAUDE.md")[0] != 200  # only the pages' own files
+
+
+def test_the_documents_tab_is_marked_on_the_editor(server, tmp_path, monkeypatch):
+    got = in_chrome(
+        server,
+        tmp_path,
+        monkeypatch,
+        "editor.html",
+        "return T.$$('nav.tabs [aria-current=page]').map(a => a.textContent);",
+        "nav.tabs a[href='editor.html']",
+    )
+    assert got == ["Documents"]
