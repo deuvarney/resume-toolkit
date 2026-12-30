@@ -19,6 +19,7 @@ dependencies = ["rtk-core"]
 "scorer.applied" = "rtk_scoring:Applied"
 "scorer.required_section" = "rtk_scoring:RequiredSection"
 "scorer.backend_focus" = "rtk_scoring:BackendFocus"
+"scorer.role_focus" = "rtk_scoring:RoleFocus"
 
 [project.scripts]
 applications = "rtk_scoring.cli:main"
