@@ -1,0 +1,2 @@
+- **Clean consoles** (#162, #163): asking the server for an optional file is no longer an error, and previews are given no scripts to block.
+- **Demo** (#164): the combined view of the profiles says what it is.

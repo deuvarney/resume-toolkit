@@ -150,6 +150,7 @@ and a step whose area isn't on the page is skipped.
 | Area | In the demo |
 |---|---|
 | Listings, filters, scores, "why this score", skills, views, notes, marks | Real (the same page and engine); notes and marks stay in the visitor's browser |
+| Edit profile (the pencil on the results page) | Real, on the pretend folder, which the demo connects by itself. Descriptions are excerpts, so fewer technologies are found in them |
 | Per-run-type scoring | Real: each run was scored by its own profile |
 | Welcome dialog, engineering page | Demo only: they explain the project; the toolkit's own pages do not have them |
 | Local server and its Toolkit tab | Not in the demo (a static site has no server); the engineering page describes it |

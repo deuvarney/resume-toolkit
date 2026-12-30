@@ -6,6 +6,8 @@ so this test file itself contains nothing personal. In a git worktree they're re
 from the main checkout. On a machine without those files (a fresh clone) it skips.
 """
 
+import base64
+import binascii
 import hashlib
 import os
 import re
@@ -102,6 +104,26 @@ def is_vendored(rel, path):
         return False
 
 
+# A file of embedded pictures. Their base64 is compressed bytes, where two-letter initials turn up by chance.
+PICTURES = "packages/outputs/src/rtk_outputs/whats-new-shots.js"
+JPEG = re.compile(r"data:image/jpeg;base64,([A-Za-z0-9+/]+={0,2})")
+
+
+def without_pictures(text):
+    """`text` with each embedded JPEG's bytes left out; anything else that only claims to be one stays."""
+
+    def drop(m):
+        try:
+            data = base64.b64decode(m.group(1), validate=True)
+        except binascii.Error:
+            return m.group(0)
+        return (
+            "data:image/jpeg;base64," if data.startswith(b"\xff\xd8\xff") and data.endswith(b"\xff\xd9") else m.group(0)
+        )
+
+    return JPEG.sub(drop, text)
+
+
 def tracked_files():
     r = subprocess.run(
         ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
@@ -127,6 +149,8 @@ def test_no_personal_details_in_tracked_files():
             text = f.read_text()
         except UnicodeDecodeError:
             continue
+        if f.relative_to(ROOT).as_posix() == PICTURES:
+            text = without_pictures(text)
         for n, line in enumerate(text.splitlines(), 1):
             for m in pattern.finditer(line):
                 hits.append(f"{f.relative_to(ROOT)}:{n}: …{line[max(0, m.start() - 30) : m.end() + 30]}…")
@@ -167,3 +191,10 @@ def test_vendored_files_are_skipped_only_while_unchanged(tmp_path):
     edited.write_bytes(real.read_bytes() + b"\n// someone's details")  # same header, extra text
     assert not is_vendored(rel, edited)
     assert not is_vendored("packages/outputs/tests/other.js", real)  # only that one path
+
+
+def test_only_real_picture_data_is_left_out_of_the_scan():
+    jpeg = base64.b64encode(b"\xff\xd8\xff secret \xff\xd9").decode()
+    text = base64.b64encode(b"just text, not a picture").decode()
+    got = without_pictures(f'a: "data:image/jpeg;base64,{jpeg}", b: "data:image/jpeg;base64,{text}", c: "name"')
+    assert jpeg not in got and text in got and 'c: "name"' in got

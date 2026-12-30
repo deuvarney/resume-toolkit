@@ -3,6 +3,7 @@
 export default {
   stories: ["../stories/**/*.stories.js"],
   addons: ["@storybook/addon-a11y"],
+  staticDirs: [{from: "../generated/site", to: "/site"}],
   framework: {name: "@storybook/html-vite", options: {}},
   core: {disableTelemetry: true},
   viteFinal: async (config) => {

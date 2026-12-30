@@ -30,7 +30,7 @@ def test_the_theme_switch_lives_on_the_settings_page(run_page):
         """,
     )
     assert got["radios"] == ["system", "light*", "dark"]  # the demo opens in light
-    assert got["cards"] == ["appearance", "welcome", "next", "data"] and got["gear"] == "page"
+    assert got["cards"] == ["appearance", "welcome", "whatsnew", "next", "data"] and got["gear"] == "page"
     assert got["tabs"] == ["Jobs", "Applications", "Files", "Answers", "Documents", "Profiles"]
 
 
@@ -147,7 +147,7 @@ def test_the_settings_page_has_a_short_tour(run_page):
         return seen;
         """,
     )
-    assert got == ["Theme", "Welcome", "What to do next", "Start over"]
+    assert got == ["Theme", "Welcome", "What's new", "What to do next", "Start over"]
 
 
 def test_the_document_editor_works_on_sample_files_without_a_server(run_page):

@@ -28,7 +28,18 @@ import pytest
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "rtk_outputs"
 TEMPLATE = SRC / "viewer.html"
-PAGE_FILES = ("shared.js", "shared.css", "preferences.html", "terms.js", "controls.js")
+PAGE_FILES = (
+    "shared.js",
+    "shared.css",
+    "preferences.html",
+    "terms.js",
+    "controls.js",
+    "toml.js",
+    "profile-edit.js",
+    "whats-new.js",
+    "whats-new-shots.js",
+    "releases.html",
+)
 # axe-core, for the accessibility tests only (never copied into the pages a user gets)
 AXE = Path(__file__).resolve().parent / "vendor" / "axe.min.js"
 CHROME_PATHS = [
@@ -41,6 +52,7 @@ CHROME_PATHS = [
 CHROME = next((p for p in CHROME_PATHS if p and Path(p).exists()), None)
 
 HARNESS = r"""
+window.RTK_NO_WHATSNEW = true;
 window.T = {
   clipboard: [],
   sleep: ms => new Promise(r => setTimeout(r, ms)),

@@ -112,7 +112,7 @@ details.fsec > fieldset{border-bottom:0;padding-top:0}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13.5px;color:var(--muted);margin:4px 0 0;align-items:center}
 
 /* ---- job cards */
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--s4) var(--s4) var(--s3);margin:0 0 var(--s3);
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:10px 14px 8px;margin:0 0 var(--s2);
   scroll-margin-top:140px;box-shadow:var(--shadow-sm);min-width:0}
 .card.cursor{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .card.mark-skip{opacity:.55}
@@ -120,11 +120,12 @@ details.fsec > fieldset{border-bottom:0;padding-top:0}
 .card.follower{margin-left:22px}
 .c-top{display:flex;gap:var(--s3);align-items:flex-start;min-width:0}
 .c-main{flex:1;min-width:0}
-.c-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;text-align:right}
-.card h3{margin:0;font-size:16.5px;line-height:1.35;overflow-wrap:anywhere}
+.c-side{display:flex;flex-direction:row-reverse;align-items:center;gap:10px;flex:none;text-align:right}
+.c-side .avg{display:inline;margin-left:6px}
+.card h3{margin:0;font-size:16px;line-height:1.3;overflow-wrap:anywhere}
 .card h3 a{color:var(--ink);text-decoration:none}
 .card h3 a:hover{color:var(--accent);text-decoration:underline}
-.company{color:var(--muted);margin:2px 0 0;font-size:14px;overflow-wrap:anywhere}
+.company{color:var(--muted);margin:0;font-size:14px;overflow-wrap:anywhere}
 .scorebadge{display:inline-flex;align-items:baseline;gap:2px;height:30px;padding:0 10px;border-radius:var(--r);border:1px solid var(--accent);
   color:var(--accent);background:var(--card);font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;cursor:help;align-items:center}
 .scorebadge small{font-size:11px;font-weight:500;opacity:.75}
@@ -134,6 +135,9 @@ details.fsec > fieldset{border-bottom:0;padding-top:0}
 .salary .avg{display:block;font-size:12px;font-weight:500;color:var(--muted)}
 .chips{display:flex;flex-wrap:wrap;gap:5px;margin:var(--s2) 0 0;min-width:0}
 .chips.facts{margin-top:6px;gap:2px 12px}
+/* status and facts share a line; a card's rows sit close together */
+.c-meta{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin-top:4px}.c-meta>.chips{margin:0}
+.card .chips.skills,.card .why{margin-top:4px}.card .note{margin-top:4px;padding:2px 10px}
 .chip{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;line-height:20px;padding:0 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line);
   color:var(--muted);text-decoration:none;max-width:100%;overflow-wrap:anywhere}
 .chips.facts .chip{background:transparent;border-color:transparent;padding:0 4px;color:var(--muted)}
@@ -196,7 +200,7 @@ a.rating:hover{text-decoration:underline}
 .company .norating{display:inline-flex;vertical-align:-2px;font-style:normal;color:var(--muted)}
 
 /* card footer: labeled actions + More, then the marks set apart */
-.actions{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;font-size:13px;margin-top:var(--s3);padding-top:var(--s3);border-top:1px solid var(--line)}
+.actions{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;font-size:13px;margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
 .actions .acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .actions .marks{margin-left:auto;display:flex;gap:4px;padding-left:var(--s3);border-left:1px solid var(--line)}
 .actions .btn.sm .ic svg{display:block}
@@ -239,7 +243,7 @@ details.moremenu details.snoozemenu .pop{position:static;border:0;box-shadow:non
 .desc-body h4{margin:12px 0 4px;font-size:14px}
 .desc-body ul{margin:4px 0;padding-left:20px}
 .desc-body p{margin:6px 0}
-.group{margin:8px 0 0;font-size:13px}
+.group{margin:4px 0 0;font-size:13px}
 
 /* rejected / outside the US tables */
 details.fold{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:4px 18px;margin:12px 0}
@@ -348,7 +352,7 @@ tr.justadded>td{animation:added 2.4s ease-out}
 .bk select{margin-top:4px;max-width:100%}
 @media (max-width:700px){.ftable thead{display:none}.ftable,.ftable tbody,.ftable tr,.ftable td{display:block;width:100%}
   .ftable tr{border-top:1px solid var(--line);padding:8px 0}.ftable td{border:0;padding:3px 0}}
-.apps-view #counts,.apps-view #rundetails,.apps-view #q,.apps-view #sort,.apps-view #openfilters,.apps-view #active,.apps-view #calwrap,
+.apps-view #counts,.apps-view #rundetails,.apps-view #q,.apps-view #sort,.apps-view #openfilters,.apps-view #editprof,.files-view #editprof,.apps-view #opencompanies,.apps-view #active,.apps-view #calwrap,
 .apps-view #groupwrap,.apps-view #tiles,.apps-view .meta-row{display:none!important}
 .apps-summary{margin:0 0 var(--s3)}
 .apps-groups{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -456,6 +460,7 @@ details.fuedit .fupop{position:absolute;z-index:8;top:calc(100% + 4px);left:0;ba
     <span class="spacer"></span>
     <button class="btn tool hidden" id="openlog" type="button" aria-haspopup="dialog">To save<span class="badge warn" id="logcount"></span></button>
     <span data-theme-switch></span>
+    <button class="btn icon" id="editprof" type="button" aria-pressed="false" aria-label="Edit profile" title="Edit profile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
     <button class="btn icon" id="openkeys" type="button" aria-haspopup="dialog" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
   </div>
   <div class="titlebar"><h1 id="title">Job matches</h1><p class="sub" id="window"></p></div>
@@ -480,12 +485,12 @@ details.fuedit .fupop{position:absolute;z-index:8;top:calc(100% + 4px);left:0;ba
       </select>
       <button class="btn" id="openfilters" type="button" aria-haspopup="dialog">Filters<span class="badge hidden" id="fcount"></span></button>
       <button class="btn tool" id="openviews" type="button" aria-haspopup="dialog">Views</button>
-      <button class="btn tool" id="opencompanies" type="button" aria-haspopup="dialog">Companies</button>
     </div>
     <div class="meta-row">
       <div class="counts" id="tiles" role="group" aria-label="Quick filters"></div>
       <div class="meta-right">
         <span class="showing" id="showing" role="status"></span>
+        <button class="linkbtn" id="opencompanies" type="button" aria-haspopup="dialog">Companies</button>
         <details class="rundetails" id="rundetails"><summary id="runsummary">Run details</summary><div id="runbody"></div></details>
       </div>
     </div>
@@ -647,6 +652,7 @@ details.fuedit .fupop{position:absolute;z-index:8;top:calc(100% + 4px);left:0;ba
 <div id="toast" role="status" aria-live="polite"><span id="toastmsg"></span><button id="toastact" type="button" class="hidden"></button><button id="toastundo" type="button" class="hidden">Undo</button></div>
 
 <script src="shared.js"></script>
+<script src="whats-new.js"></script>
 <script src="controls.js"></script>
 <script>
 "use strict";
@@ -1409,8 +1415,8 @@ function card(j) {
           "aria-label": `Recommended score ${j.score} out of 100`}, "★ " + j.score) : null,
         salary)),
     noteLine(j),
-    // status: what changes what you do with the job
-    h("div", {class: "chips status"},
+    // status (what changes what you do with the job), then the quieter facts, on one line when they fit
+    h("div", {class: "c-meta"}, h("div", {class: "chips status"},
       j.is_new && h("span", {class: "chip new", qtip: "Found by the latest run today"}, "NEW"),
       arrived && h("span", {class: "chip arrived", qtip: "Found since you opened this page"}, "Just in"),
       j._day && h("a", {class: "chip", href: "#" + j._day, tip: "Open the day this job was found"}, "Found " + j._day),
@@ -1428,12 +1434,11 @@ function card(j) {
       laborCertChip(j),
       questionsChips(j),
       j.has_required_section ? null : h("span", {class: "chip warnchip", tip: "No clear required section.\nThe whole posting was checked for your stack (−3)."}, "⚠ no required section")),
-    // facts: quieter
     h("div", {class: "chips facts"},
       workplaceChip(j.workplace),
       locationChip(j.location, placeNames(j)),
       [j.level].filter(Boolean).map(x => h("span", {class: "chip"}, x)),
-      dateChip(j)),
+      dateChip(j))),
     whyLine(j),
     skillChips(j),
     (j.less_preferred || []).map(r => h("p", {class: "note pref clip", tip: "Less preferred:\n" + r}, "☕ " + r)),
@@ -4303,6 +4308,10 @@ Promise.all([loadScript("data/index.js").catch(() => {}), loadScript("data/appli
   if (want) show(want); else $("main").replaceChildren(h("p", {class: "empty"}, "No results yet. Run scripts/jobwatch.sh."));
 });
 </script>
+<script src="toml.js"></script>
+<script src="terms.js"></script>
+<script>window.profileEditDay = () => /^\d{4}-\d{2}-\d{2}$/.test(DAY || "") ? DAY : null; window.profileEditShow = day => show(day);</script>
+<script src="profile-edit.js"></script>
 <script>if (window.RTKUI) window.RTKUI.auto();</script>
 </body>
 </html>

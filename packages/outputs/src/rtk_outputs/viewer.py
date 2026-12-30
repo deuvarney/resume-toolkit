@@ -36,7 +36,18 @@ from .settings_data import settings_data, skills_index
 HERE = Path(__file__).resolve().parent
 TEMPLATE = HERE / "viewer.html"
 # written next to index.html on every publish: the preferences page and the script both pages share
-PAGE_FILES = ("preferences.html", "shared.js", "shared.css", "terms.js", "controls.js")
+PAGE_FILES = (
+    "preferences.html",
+    "shared.js",
+    "shared.css",
+    "terms.js",
+    "controls.js",
+    "toml.js",
+    "profile-edit.js",
+    "whats-new.js",
+    "whats-new-shots.js",
+    "releases.html",
+)
 # A job is filed under its posting day only within this many days before the day it
 # was found (the longest listing window); older or odd dates stay on the found day.
 POSTED_LOOKBACK_DAYS = 7

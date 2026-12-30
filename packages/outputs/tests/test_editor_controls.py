@@ -120,3 +120,19 @@ def test_the_run_banner_counts_matches_apart_from_rejected_jobs(run_page, job):
         hash=D,
     )
     assert got == ["no new matches (2 new rejected)", "1 new match (1 new rejected)", "2 new matches", ""]
+
+
+def test_a_preview_is_given_no_scripts_to_block(run_page, job):
+    got = run_page(
+        {D: [job(id="a")]},
+        """
+        await T.wait(() => window.RTKUI);
+        const frame = document.createElement('iframe');
+        frame.sandbox = 'allow-same-origin';
+        document.body.append(frame);
+        window.RTKUI.pagePreview(frame, '<html><head></head><body><script>var x = 1;</script><p>text</p></body></html>');
+        return [frame.srcdoc.includes('<script'), frame.srcdoc.includes('<p>text</p>')];
+        """,
+        hash=D,
+    )
+    assert got == [False, True]

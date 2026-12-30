@@ -207,4 +207,15 @@
     list: function (prefix) { load(); return Object.keys(store.files).filter(function (f) { return f.indexOf(prefix || "") === 0; }).sort(); },
     reset: function () { store = {files: {}, dirs: {}, seeded: false}; seeding = null; seededHere = false; persist(); }
   };
+
+  // The demo's folder is pretend, so connect it up front: saving, backups and Restore work without a visit to Files.
+  // Once only, so that Disconnect stays disconnected.
+  var AUTO = "jobwatch.demo.autoconnected";
+  addEventListener("DOMContentLoaded", function () {
+    var done = true;
+    try { done = !!localStorage.getItem(AUTO); localStorage.setItem(AUTO, "true"); } catch (e) { /* storage blocked */ }
+    if (done || !window.idbPut) return;
+    seed().then(function () { return window.idbPut("handles", "home", dirHandle("", "demo-home")); })
+      .then(function () { if (window.restoreConnections) return window.restoreConnections(); });
+  });
 })();

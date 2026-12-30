@@ -93,7 +93,7 @@
   function describe(key) {
     var run = RUNS.runs[key];
     return key === "all"
-      ? ["Not a profile: ", run.blurb]
+      ? [run.blurb]
       : ["Profile ", el("code", {}, key), ": ", run.blurb];
   }
 
@@ -258,6 +258,7 @@
       {sel: "#datebtn", title: "Days", text: "Choose a day, a range or several days. Jobs are grouped by the day they were posted (or found). The days here are samples that always end today."},
       {sel: "#tiles", title: "Quick filters", text: "Click a pill to narrow the list: new this run, scored 70+, fully remote, not applied yet."},
       {sel: "#openfilters", title: "Filters", text: "More ways to narrow it down: a minimum score, the top of the pay range (with or without a listed salary), remote only, level and more. The demo's salaries are samples, marked on each card."},
+      {sel: "#editprof", title: "Edit profile", text: "The pencil turns on edit mode. Click a skill, a location or a title's words on any job to say where you stand. Warnings and rejected jobs have their own Change buttons. It changes what matches, never your resume."},
       {sel: "#main .card.job .scorebadge", title: "The score", text: "A 0 to 100 fit score for this profile. It rewards the stack you have and the level you want, and docks roles you wouldn't take."},
       {sel: "#main .card.job .why", title: "Why this score", text: "Every point is explained. “why this score” lists each reason, so you can see what moved a job up or down."},
       {sel: "#main .card.job .acts", title: "Actions", text: "Open the posting, read its Description, Prepare an application (questions, resume, cover letter), or add a Note. Mark it Interested or Applied on the right."},
@@ -273,7 +274,7 @@
     files: [
       {sel: "#main", title: "Files", text: "Every file the pages read or write: your application log, company ratings and settings. Connect a folder (or one file) and marking a job Applied can add the row for you, with a backup of the file first."},
       {sel: "#main .ftable", title: "Status and backups", text: "Each file shows whether it is connected, when it was last read and written, and the versions kept for undo. Restore brings one back, after backing up the current text."},
-      {sel: "#main", title: "A made-up folder", text: "In the demo, connecting uses a pretend home folder kept in this browser, with the sample user's files. In the real toolkit it is a folder on your own computer, and nothing is uploaded."}
+      {sel: "#main", title: "A made-up folder", text: "The demo connects a pretend home folder for you, kept in this browser, with the sample user's files. In the real toolkit it is a folder on your own computer, and nothing is uploaded."}
     ],
     answers: [
       {sel: "nav.tabs", title: "Answers", text: "This page is where the toolkit keeps what it answers application questions with, and the files it starts from. It reads and writes the toolkit's own files (here, a pretend home folder in your browser)."},
@@ -289,6 +290,7 @@
     settings: [
       {sel: "[data-set='appearance']", title: "Theme", text: "Light, dark, or follow your device. The theme switch used to be on every page; it lives here now, behind the gear button."},
       {sel: "[data-set='welcome']", title: "Welcome", text: "Play the first-visit walkthrough again, or open the engineering page."},
+      {sel: "[data-set='whatsnew']", title: "What's new", text: "A short slideshow of what the latest version added."},
       {sel: "[data-set='next']", title: "What to do next", text: "Hide the Next steps button, or reset its list to start over: what is done, set aside and visited is forgotten, and the tour comes back."},
       {sel: "[data-set='data']", title: "Start over", text: "Everything you change in the demo (answers, files, marks, notes) is kept in this browser only. This clears it all and takes you back to the start."}
     ],
