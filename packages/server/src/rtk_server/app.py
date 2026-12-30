@@ -256,7 +256,9 @@ class Handler(BaseHTTPRequestHandler):
             kind = "text/plain"
         if kind.startswith("text/") or kind.endswith(("javascript", "json")):
             kind += "; charset=utf-8"
-        self.send(HTTPStatus.OK, path.read_bytes(), kind)
+        # a rendered document is shown on the server's own address: sandboxed, so nothing in it can use the key
+        extra = {"Content_Security_Policy": "sandbox allow-scripts allow-modals"} if path.suffix == ".html" else {}
+        self.send(HTTPStatus.OK, path.read_bytes(), kind, **extra)
 
     def under(self, root: Path, name: str) -> Path | None:
         path = (root / name).resolve()

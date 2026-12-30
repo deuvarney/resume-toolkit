@@ -1,0 +1,1 @@
+- **Chrome gets a second go** (#99): when a PDF or PNG render produces nothing in time on a busy machine, it is tried once more.

@@ -1146,7 +1146,9 @@ const usd = n => "$" + n.toLocaleString("en-US");
 const payText = m => m.salary_low && m.salary_high ? `${usd(m.salary_low)}-${usd(m.salary_high)}` : m.salary_high ? usd(m.salary_high) : "";
 // One row for reference/applications.csv: company,role,salary,applied,updated,status,url
 const csvLine = vals => vals.map(x => { const s = String(x ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(",");
-function csvRow(m) { return csvLine([m.company, m.title, payText(m), m.at, "", "Pending", m.url || ""]); }
+// Text from a job feed must not start like a spreadsheet formula when the log is opened in one.
+const notFormula = s => String(s ?? "").replace(/^[\s=+\-@]+/, "");
+function csvRow(m) { return csvLine([notFormula(m.company), notFormula(m.title), payText(m), m.at, "", "Pending", m.url || ""]); }
 
 // ---- ratings, layoffs, research
 // Employee ratings (reference/company-ratings.csv) and recent layoffs

@@ -18,8 +18,18 @@ from rtk_core.plugins import PluginError
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 
-def chrome(binary, args, wait_for, timeout=45):
-    """Run headless Chrome; it can linger after finishing, so wait for the output then stop it."""
+def chrome(binary, args, wait_for, timeout=45, tries=2):
+    """Run headless Chrome; it can linger after finishing, so wait for the output then stop it. On a busy
+    machine Chrome sometimes produces nothing in time, so it gets one more go."""
+    for left in range(tries - 1, -1, -1):
+        run_chrome(binary, args, wait_for, timeout)
+        if wait_for.exists():
+            return
+        if not left:
+            raise PluginError(f"Chrome did not produce {wait_for}")
+
+
+def run_chrome(binary, args, wait_for, timeout):
     profile = tempfile.mkdtemp(prefix="resume-render-")  # throwaway Chrome profile, removed below
     p = subprocess.Popen(
         [binary, "--headless=new", "--disable-gpu", "--no-first-run", f"--user-data-dir={profile}"] + args,
@@ -39,8 +49,6 @@ def chrome(binary, args, wait_for, timeout=45):
     p.kill()
     p.wait()
     shutil.rmtree(profile, ignore_errors=True)
-    if not wait_for.exists():
-        raise PluginError(f"Chrome did not produce {wait_for}")
 
 
 def page_count(pdf):
