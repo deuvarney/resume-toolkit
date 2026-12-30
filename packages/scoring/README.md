@@ -36,6 +36,7 @@ employer" chip instead, read from your applicant profile.
 | `scorer.applied` | "Applied" chip from your application log and folders, and points off for a past application |
 | `scorer.required_section` | Points off when the posting has no clear required section |
 | `scorer.backend_focus` | A few points off when the job is mainly or only backend engineering |
+| `scorer.role_focus` | Points for or against the kinds of role you name, in any field |
 
 #### `scorer.salary`
 
@@ -186,6 +187,16 @@ mixed_frontend_mentions = 6
 min_backend_mentions = 3
 backend_only_penalty = 6
 mainly_backend_penalty = 3
+```
+
+#### `scorer.role_focus`
+
+Settings, with their defaults, in `user/toolkit.toml`:
+
+```toml
+[plugins.role_focus]
+focuses = []
+min_mentions = 3
 ```
 
 ### Commands

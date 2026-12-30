@@ -57,7 +57,7 @@ description = "Company job boards; every check and scorer; results page + report
 sources = ["boards"]
 checks = ["title", "us_location", "stack", "eligibility", "labor_cert"]
 scorers = ["salary", "skills", "level", "title_bonus", "industry", "remote", "freshness",
-           "warnings", "applied", "required_section", "company_signals", "backend_focus"]
+           "warnings", "applied", "required_section", "company_signals", "backend_focus", "role_focus"]
 outputs = ["viewer", "report"]
 
 [profiles.feeds]
@@ -300,6 +300,18 @@ mixed_frontend_mentions = 6
 min_backend_mentions = 3
 backend_only_penalty = 6
 mainly_backend_penalty = 3
+
+# Role focus: kinds of role you want more or less of, in your own words, for any field.
+# Nothing is scored until you add an entry. A job matches when its title has one of the
+# words (and none of the offset words), or the posting mentions them min_mentions times
+# or more, and more often than the offset words. points: positive favors, negative avoids.
+#   focuses = [
+#     { name = "Backend", words = ["backend", "server side"], offset = ["full stack", "frontend"], points = -6 },
+#     { name = "Data", words = ["data engineer", "analytics"], points = 5 },
+#   ]
+[plugins.role_focus]
+focuses = []
+min_mentions = 3
 
 [plugins.industry]
 pattern = '(?i)fintech|payments|education'

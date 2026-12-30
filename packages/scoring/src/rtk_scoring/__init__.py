@@ -7,6 +7,7 @@ import re
 from typing import Any
 
 from rtk_core.api import Scorer
+from rtk_core.plugins import PluginError
 
 from .applied import Applied  # noqa: F401
 
@@ -554,3 +555,63 @@ class BackendFocus(Scorer):
             p = s["mainly_backend_penalty"]
             return -p, [f"−{p} mainly backend posting ({be} backend, {fe} frontend mentions)"]
         return 0, []
+
+
+def phrase_rx(words):
+    """Whole words in any case; a space or hyphen in one matches either, or neither ("full stack")."""
+    alts = [r"[\s-]?".join(re.escape(x) for x in re.split(r"[\s-]+", w.strip()) if x) for w in words]
+    alts = sorted((a for a in alts if a), key=len, reverse=True)
+    return re.compile(r"(?<![\w.#+])(?:" + "|".join(alts) + r")(?![\w#+])", re.I) if alts else re.compile(r"(?!x)x")
+
+
+class RoleFocus(Scorer):
+    """Kinds of role you want more or less of, in your own words, for any field (#17)."""
+
+    name = "role_focus"
+    description = "Points for or against the kinds of role you name, in any field"
+    settings_help = {
+        "focuses": "One entry per kind of role: a name, the words that signal it, words showing a role is wider "
+        "than that (offset, optional), and points: positive to favor it, negative to avoid it.",
+        "min_mentions": "Without one of the words in the title, a posting needs at least this many mentions of them, "
+        "and more of them than of the offset words.",
+    }
+    settings_schema = {
+        "focuses": {"type": "list", "advanced": True, "label": "Kinds of role to favor or avoid"},
+        "min_mentions": {"type": "int", "min": 1, "max": 50, "advanced": True},
+    }
+    defaults: dict[str, Any] = {"focuses": [], "min_mentions": 3}
+
+    def setup(self):
+        self.focuses = []
+        for entry in self.settings["focuses"]:
+            entry = entry if isinstance(entry, dict) else {}
+            name, words, points = entry.get("name"), entry.get("words"), entry.get("points")
+            offset = entry.get("offset", [])
+            lists = all(isinstance(x, list) and all(isinstance(w, str) for w in x) for x in (words, offset))
+            if not (isinstance(name, str) and name and lists and words and type(points) is int and -50 <= points <= 50):
+                raise PluginError(
+                    "[plugins.role_focus] each entry needs a name, a list of words, points from -50 to 50, "
+                    "and optionally a list of offset words"
+                )
+            self.focuses.append((name, phrase_rx(words), phrase_rx(offset), points))
+
+    def signal(self, view, words, offset):
+        """Why the job is of this kind, or "" when it isn't."""
+        title = view.get("title") or ""
+        if offset.search(title):
+            return ""
+        if said := words.search(title):
+            return f"title says “{said.group(0)}”"
+        text = view.get("description") or ""
+        mine, other = len(words.findall(text)), len(offset.findall(text))
+        if mine >= self.settings["min_mentions"] and mine > other:
+            return f"posting mentions it {mine} times"
+        return ""
+
+    def score(self, view, job):
+        total, why = 0, []
+        for name, words, offset, points in self.focuses:
+            if points and (said := self.signal(view, words, offset)):
+                total += points
+                why.append(f"{'+' if points > 0 else '−'}{abs(points)} {name} focus ({said})")
+        return total, why
