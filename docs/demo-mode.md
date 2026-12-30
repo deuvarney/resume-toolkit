@@ -168,6 +168,7 @@ and a step whose area isn't on the page is skipped.
 | Editor: Compare, Posting, Mark as sent, Word copy | Compare is **real** on the sample documents. Posting is **simulated** with one made-up posting. Marks stay in this browser. The Word copy is **simulated**: nothing is rendered |
 | Running commands from the pages (the local server's Run, Toolkit tab, form reading) | Not in the demo |
 | Resume and cover letter rendering (PDF/Word), fetching a real application form | Not in the demo; the toolkit does them locally |
+| Prepare's posting comparison, question tabs and editing answers in place | Simulated: the comparison always agrees, and an edit lasts only while the window is open |
 
 The hook is `window.JOBWATCH_DEMO` (`prepare`, `tip`), read in `viewer.html`. When the real
 features get a demo version, replace the generation in `demo-prepare.js` with real output from a

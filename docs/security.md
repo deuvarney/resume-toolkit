@@ -26,7 +26,7 @@ for your own details only works where your private files are, so it runs in the 
   loads. Treat the address like a password.
 - Browsers share cookies across ports, so another server running on your machine, if you open it in the same
   browser, is sent the server's key cookie.
-- The server lets the pages read and write your private files, the applicant profile among them.
+- The server lets the pages read and write your private files, the applicant profile among them, and shows answers from\n  your answer bank in Prepare, where an answer can also be edited and saved back (with a backup).
 - `tests/test_privacy.py` skips two vendored files (checked by hash) and picture data.
 
 ## Reviews

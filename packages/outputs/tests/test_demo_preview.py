@@ -203,6 +203,7 @@ def test_the_servers_prepare_dialog_previews_a_document_with_any_rules(run_page)
         + f"(0, eval)({json.dumps(SCRIPTS['controls.js'])});(0, eval)({json.dumps(server_js)});"
         + """
         window.RTK_SERVER.prepare({title: 'Staff Engineer', company: 'Acme', url: '', posting: '', request: 'x'});
+        T.click('#rtk-prepare-documents');
         const frame = () => T.$('#rtk-prepare iframe') && T.$('#rtk-prepare iframe').contentDocument;
         const head = () => frame() && frame().querySelector('h2') && frame().querySelector('h2').textContent;
         await T.wait(() => head() === 'none');

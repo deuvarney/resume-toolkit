@@ -334,23 +334,107 @@
     var waiting = A && demo.files && demo.files.list ? A.queue().filter(function (r) {
       try { return (JSON.parse(localStorage.getItem("jobwatch.answers.skipped")) || []).indexOf(r.type) < 0; } catch (e) { return true; }
     }) : [];
+    var copier = function (question, text) {
+      var b = el("button", {type: "button", class: "btn sm", "aria-label": "Copy the answer to: " + question}, "Copy");
+      b.addEventListener("click", function () {
+        navigator.clipboard.writeText(text).then(function () { b.textContent = "Copied"; }, function () { b.textContent = "Couldn't copy"; });
+      });
+      return b;
+    };
+    // the same groups the local server shows; editing here lasts only while the window is open
+    var GROUPS = [["todo", "To answer"], ["check", "To check"], ["ready", "Ready"], ["yours", "Demographics & consent"], ["all", "All"]];
+    var row = function (group, label, required, body, tag, text) {
+      var head = el("div", {class: "dp-qhead"}, el("strong", {}, label), el("span", {class: "dp-tag " + (required ? "req" : "opt")}, required ? "Required" : "Optional"));
+      var foot = el("div", {class: "dp-qfoot"}, tag);
+      var node = el("div", {class: "dp-q" + (group === "yours" ? " noanswer" : "")}, head, body, foot);
+      if (text != null) {
+        var copy = copier(label, text);
+        var edit = el("button", {type: "button", class: "btn sm", "aria-label": "Edit the answer to: " + label}, "Edit");
+        edit.addEventListener("click", function () {
+          var field = el("textarea", {rows: "3", "aria-label": "Your answer to: " + label}), keep = el("button", {type: "button", class: "btn sm primary"}, "Save answer");
+          field.value = text;
+          var box = el("div", {class: "dp-edit"}, field, keep, el("span", {class: "dp-small"}, "In the demo this stays only while the window is open."));
+          keep.addEventListener("click", function () {
+            text = field.value.trim() || text;
+            var said = el("p", {}, text);
+            while (head.nextSibling !== foot) head.nextSibling.remove();
+            node.insertBefore(said, foot);
+            var fresh = copier(label, text);
+            copy.replaceWith(fresh);
+            copy = fresh;
+            foot.hidden = false;
+          });
+          foot.hidden = true;
+          node.append(box);
+          field.focus();
+        });
+        foot.append(copy, edit);
+      }
+      return {group: group, node: node};
+    };
+    var tagOf = function (t) { return el("span", {class: "dp-tag " + t[1]}, t[0]); };
+    var listed = rows.map(function (r, i) {
+      var group = r[1].tag[1] === "ok" && i !== 3 ? "ready" : "check";  // a pay rule is worked out per job
+      return row(group, r[0], i !== 2 && i !== 4, el("p", {}, r[1].text), tagOf(r[1].tag), r[1].text);
+    });
+    var essayTag = essay.querySelector(".dp-tag");
+    essayTag.remove();
+    var essayText = [].slice.call(essay.querySelectorAll("p")).map(function (x) { return x.textContent; }).join("\n\n");
+    listed.push(row("check", "Why " + j.company + "?", true, [].slice.call(essay.querySelectorAll("p")), essayTag, essayText));
+    if (waiting.length) listed.push(row("todo", "Waiting for your answer (" + waiting.length + ")", false,
+      el("p", {}, waiting.slice(0, 5).map(function (r) { return r.type; }).join(", ") + (waiting.length > 5 ? " and more" : "") + ". Forms ask these too, and the toolkit won't guess."),
+      el("a", {class: "dp-tag ask", href: "answers.html#queue"}, "Answer them in the queue")));
+    listed.push(row("yours", "Voluntary self-identification (gender, race, veteran status, disability)", false,
+      el("p", {}, "Left blank on purpose."), el("span", {class: "dp-tag skip"}, "Never filled")));
+    var order = GROUPS.map(function (g) { return g[0]; });
+    listed.sort(function (a, b) { return order.indexOf(a.group) - order.indexOf(b.group); });
+
+    var mine = function (key) { return listed.filter(function (x) { return key === "all" || x.group === key; }); };
+    var bar = el("div", {class: "dp-groups", role: "group", "aria-label": "Show questions"});
+    var show = function (key) {
+      listed.forEach(function (x) { x.node.hidden = !(key === "all" || x.group === key); });
+      [].forEach.call(bar.children, function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-key") === key)); });
+    };
+    GROUPS.forEach(function (g) {
+      var b = el("button", {type: "button", class: "btn sm", "data-key": g[0]}, g[1] + " (" + mine(g[0]).length + ")");
+      b.addEventListener("click", function () { show(g[0]); });
+      bar.append(b);
+    });
+    show(listed[0].group);
+
+    var facts = [["Location", j.location], ["Posted", String(j.posted_at || "").slice(0, 10)], ["Salary", j.salary]].filter(function (f) { return f[1]; });
     return el("div", {class: "dp-qs"},
-      el("p", {class: "dp-intro"}, "Questions read from the company's application form and matched to your answer bank" + (j.profile ? " (answers from the " + j.profile + " profile where it has its own)" : "") + ". You review every answer and submit the form yourself; the toolkit never submits."),
-      rows.map(function (r) {
-        return el("div", {class: "dp-q"}, el("strong", {}, r[0]), el("p", {}, r[1].text), el("span", {class: "dp-tag " + r[1].tag[1]}, r[1].tag[0]));
-      }),
-      essay,
-      waiting.length ? el("div", {class: "dp-q"}, el("strong", {}, "Waiting for your answer (" + waiting.length + ")"),
-        el("p", {}, waiting.slice(0, 5).map(function (r) { return r.type; }).join(", ") + (waiting.length > 5 ? " and more" : "") + ". Forms ask these too, and the toolkit won't guess."),
-        el("a", {class: "dp-tag ask", href: "answers.html#queue"}, "Answer them in the queue")) : null,
-      el("div", {class: "dp-q"}, el("strong", {}, "Voluntary self-identification (gender, race, veteran status, disability)"),
-        el("p", {}, "Left blank on purpose."), el("span", {class: "dp-tag skip"}, "Never filled")));
+      el("p", {class: "dp-intro"}, "Simulated match: " + j.title + " at " + j.company + ". In the toolkit, you ask for one job's form and it picks the best match on the company's board; nothing is asked of any board here."),
+      el("section", {class: "dp-match", "aria-label": "The posting matched"},
+        el("p", {}, el("strong", {}, "Compared with the job's card (simulated)")),
+        el("ul", {}, facts.map(function (f) { return el("li", {}, el("span", {"aria-hidden": "true"}, "✓ "), el("strong", {}, f[0] + " "), f[1]); }))),
+      el("section", {class: "dp-questions", "aria-label": "Application questions"},
+        el("h3", {}, "Application questions"),
+        el("p", {class: "dp-intro"}, "Questions read from the company's application form and matched to your answer bank" + (j.profile ? " (answers from the " + j.profile + " profile where it has its own)" : "") + ". You review every answer and submit the form yourself; the toolkit never submits."),
+        bar, listed.map(function (x) { return x.node; })));
   }
 
   function card(title) {
     var kids = Array.prototype.slice.call(arguments, 1);
     return el("section", {class: "dp-card"}, title ? el("h3", {}, title) : null, kids);
   }
+  // the score as a ring that fills while the number counts up, as the local server draws it
+  function scoreRing(score) {
+    var n = Math.max(0, Math.min(100, Math.round(score))), ns = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 120 120");
+    ["dp-track", "dp-arc"].forEach(function (cls) {
+      var c = document.createElementNS(ns, "circle");
+      [["cx", 60], ["cy", 60], ["r", 50], ["class", cls]].forEach(function (a) { c.setAttribute(a[0], a[1]); });
+      svg.append(c);
+    });
+    svg.lastChild.style.strokeDashoffset = String(314 * (1 - n / 100));
+    var count = el("div", {class: "dp-ring-n"});
+    count.style.setProperty("--dp-count", String(n));
+    var level = n >= 70 ? "high" : n >= 40 ? "mid" : "low";
+    return el("div", {class: "dp-ring " + level, "aria-hidden": "true"}, svg, el("div", {class: "dp-ring-in"}, count, el("small", {}, "fit score")));
+  }
+
   function fitTab(j) {
     var why = (j.score_why || []).slice(0, 8), mine = j.my_skills || [], lacking = j.lacking_skills || [];
     var chips = function (a, cls) { return a.length ? el("p", {class: "dp-chips"}, a.map(function (s) { return el("span", {class: "dp-chip " + cls}, s); })) : el("p", {}, "None."); };
@@ -358,7 +442,7 @@
     var named = mine.length + lacking.length;
     return el("div", {class: "dp-fit"},
       el("div", {class: "dp-score"},
-        j.score != null ? el("span", {class: "dp-num", "aria-hidden": "true"}, String(j.score)) : null,
+        j.score != null ? scoreRing(j.score) : null,
         el("div", {}, el("h3", {}, "Why it was recommended" + (j.score != null ? " (score " + j.score + ")" : "")),
           el("p", {}, named ? "You have " + mine.length + " of the " + named + " skills this posting names." : "The posting names no skills the scorer tracks."))),
       card("Reasons", why.length ? el("ul", {class: "dp-reasons"}, why.map(function (t) { return el("li", {}, t); })) : el("p", {}, "No scoring notes on this card.")),

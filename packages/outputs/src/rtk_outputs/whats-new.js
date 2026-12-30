@@ -7,10 +7,11 @@
     {version: "0.0.3", items: [
       {title: "Edit your profile from a job", text: "Click the pencil, then a skill, a location or a title. Say where you stand once, for every profile or just one.", shot: "profile"},
       {title: "Read a posting against your profile", text: "Open a description: your skills, deal breakers and places are coloured in. Select any words to file them.", shot: "description"},
-      {title: "Fix a warning where you see it", text: "While editing, warnings, less preferred notes and rejected jobs get a Change button that opens the setting behind them.", shot: "warnings"},
+      {title: "Application questions in Prepare", text: "With the local server: find a job's application form, check it is the same role, and copy, add or edit your answers.", shot: "questions"},
       {title: "Write documents beside the page", text: "Edit a resume or cover letter and watch the printed page change as you type.", shot: "editor"},
-      {title: "Layouts and rules of your own", text: "Pick a layout, tune the design, and keep a set of rules for each kind of job.", shot: "layouts"},
       {title: "Check before you send", text: "Length and wording checks, compare with your base resume, see what a posting asks for and mark as sent.", shot: "compare"},
+      {title: "Fix a warning where you see it", text: "While editing, warnings, less preferred notes and rejected jobs get a Change button that opens the setting behind them.", shot: "warnings"},
+      {title: "Layouts and rules of your own", text: "Pick a layout, tune the design, and keep a set of rules for each kind of job.", shot: "layouts"},
       {title: "Watch a run fill in", text: "With the local server or the demo, start the job watcher and see results arrive.", shot: "run"},
     ]},
     {version: "0.0.2", items: [
@@ -45,6 +46,11 @@
   function slideOf(item) {
     return el("div", {"class": "wn-slide"}, [picture(item), el("h3", {}, item.title), el("p", {}, item.text)].filter(Boolean));
   }
+  function folded(item) {
+    var slide = slideOf(item);
+    slide.querySelector("h3").remove();
+    return el("details", {"class": "wn-fold"}, [el("summary", {}, el("h3", {}, item.title)), slide]);
+  }
   var CSS_TEXT = "details.settingsmenu{position:relative;display:inline-block}details.settingsmenu>summary{list-style:none;cursor:pointer}details.settingsmenu>summary::-webkit-details-marker{display:none}details.settingsmenu .pop{position:absolute;z-index:8;top:calc(100% + 4px);right:0;left:auto;width:max-content;min-width:220px;padding:var(--s2,8px);background:var(--card);border:1px solid var(--line);border-radius:var(--r,8px);box-shadow:var(--shadow)}" +
     "#whatsnew{width:min(640px,94vw)}#whatsnew .wn-stage{overflow:hidden;min-height:300px}" +
     ".wn-slide h3{margin:var(--s3,12px) 0 4px}.wn-slide p{margin:0 0 var(--s2,8px)}" +
@@ -54,6 +60,8 @@
     ".wn-dot::after{content:'';width:8px;height:8px;border-radius:99px;background:var(--line);transition:width .3s,background .3s}" +
     ".wn-dot[aria-current=true]::after{width:20px;background:var(--accent)}" +
     "#releases .wn-slide{margin:0 0 var(--s4,24px)}" +
+    "#releases .wn-fold{border-bottom:1px solid var(--line)}#releases .wn-fold summary{cursor:pointer;padding:var(--s3,12px) 0}" +
+    "#releases .wn-fold summary h3{display:inline;margin:0}#releases .wn-fold .wn-slide{margin:0 0 var(--s3,12px)}" +
     "@media (prefers-reduced-motion:no-preference){" +
     "#whatsnew[open]{animation:wn-pop .35s cubic-bezier(.2,.9,.3,1.2)}" +
     ".wn-slide.from-right{animation:wn-right .4s ease both}.wn-slide.from-left{animation:wn-left .4s ease both}" +
@@ -148,7 +156,8 @@
     var page = document.getElementById("releases");
     if (page) {
       style();
-      RELEASES.forEach(function (r) { page.append.apply(page, [el("h2", {}, "Version " + r.version)].concat(r.items.map(slideOf))); });
+      // the newest version's items are folded, so the page can be skimmed
+      RELEASES.forEach(function (r, i) { page.append.apply(page, [el("h2", {}, "Version " + r.version)].concat(r.items.map(i ? slideOf : folded))); });
       page.append(changelog());
       return;
     }
