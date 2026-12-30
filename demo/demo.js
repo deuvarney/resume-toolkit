@@ -64,6 +64,7 @@
   if (prefsTab && !tabsNav.querySelector("a[href='answers.html']")) prefsTab.before(el("a", {class: "tab", href: "answers.html"}, "Answers"));
   // the document editor (the local server's page, simulated here)
   if (prefsTab && !tabsNav.querySelector("a[href='editor.html']")) prefsTab.before(el("a", {class: "tab", href: "editor.html"}, "Documents"));
+  if (page === "editor" && tabsNav) tabsNav.querySelector("a[href='editor.html']").setAttribute("aria-current", "page");
   if (page === "editor" && !tabsNav.querySelector("a[href='index.html#files']")) {
     tabsNav.querySelector("a[href='answers.html']").before(el("a", {class: "tab", href: "index.html#files"}, "Files"));
   }

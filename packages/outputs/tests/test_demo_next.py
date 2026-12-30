@@ -246,3 +246,14 @@ def test_opening_any_step_finishes_it_and_an_open_panel_follows_the_state(run_pa
     assert "prepare" in got["rows0"] and "prepare" not in got["rows1"]
     assert int(got["badge1"]) == int(got["badge0"]) - 1 and got["done1"] == "Done (1)"
     assert got["visited"] is True and "queue" not in got["open"]
+
+
+def test_the_documents_tab_is_marked_on_the_documents_page(run_page, job):
+    got = next_steps(
+        run_page,
+        job,
+        "return T.$$('nav.tabs [aria-current=page]').map(a => a.textContent);",
+        setup="""document.body.setAttribute('data-page', 'editor');
+        T.$$('nav.tabs [aria-current]').forEach(a => a.removeAttribute('aria-current'));""",
+    )
+    assert got == ["Documents"]
