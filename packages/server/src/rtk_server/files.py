@@ -30,12 +30,14 @@ class Files:
         try:
             cfg = Config.load(self.paths.config)
             applied, signals = cfg.plugin_settings("applied"), cfg.plugin_settings("company_signals")
+            eligibility = cfg.plugin_settings("eligibility")
         except (ConfigError, OSError, ValueError):
-            applied, signals = {}, {}  # a broken config must stay editable
+            applied, signals, eligibility = {}, {}, {}  # a broken config must stay editable
         chosen = {
             "applications": applied.get("table") or "reference/applications.csv",
             "rating": signals.get("ratings_file") or "reference/company-ratings.csv",
             "layoff": str(Path(signals.get("layoffs_dir") or "reference/layoffs") / "manual.csv"),
+            "profile": eligibility.get("profile") or "reference/applicant-profile.toml",
         }
         out = {kind: self.shown(self.paths.resolve(p)) for kind, p in chosen.items()}
         return {**out, "config": "toolkit.toml", "pagedata": "jobs/marks.json"}

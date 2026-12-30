@@ -1,0 +1,1 @@
+- **What's new** (#166): an animated slideshow with a picture per feature, opened from a settings menu (in the demo, the Settings page) and shown once per browser to someone who has used the pages and again when the highlights change; a releases page lists earlier versions.

@@ -273,7 +273,7 @@ def test_switching_run_type_shows_that_runs_results_on_every_day(run_page, job):
         hash=D,
         timeout=120,
     )
-    assert got["radios"] == ["all", "fin"] and got["blurb0"] == "Not a profile: About All boards."
+    assert got["radios"] == ["all", "fin"] and got["blurb0"] == "About All boards."
     assert got["head0"] == "All matches (2)" and got["head1"] == "Fintech, strict stack matches (3)"
     assert got["all"] == ["Alpha Engineer", "Beta Engineer"]
     assert got["fin"] == ["Delta Engineer", "Epsilon Engineer", "Gamma Engineer"]

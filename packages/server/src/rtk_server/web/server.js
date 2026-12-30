@@ -19,6 +19,7 @@
     });
   }
   var ok = function (res) { return res.ok ? res : failed(res); };
+  var notThere = function (path) { var e = new Error(path + " isn't there"); e.name = "NotFoundError"; return e; };
   
 
   var q = encodeURIComponent;
@@ -58,15 +59,17 @@
       kind: "directory", name: path ? path.split("/").pop() : cfg.home, __serverdir: path,
       getFileHandle: function (name, opts) {
         var full = join(path, name);
-        return api("GET", "/api/file?path=" + q(full)).then(function (res) {
-          if (res.ok) return fileHandle(full);
-          if (res.status === 404 && opts && opts.create) return api("PUT", "/api/file?path=" + q(full), "").then(ok).then(function () { return fileHandle(full); });
-          return failed(res);
+        return api("GET", "/api/file?probe=1&path=" + q(full)).then(ok).then(function (res) { return res.json(); }).then(function (r) {
+          if (r.exists) return fileHandle(full);
+          if (opts && opts.create) return api("PUT", "/api/file?path=" + q(full), "").then(ok).then(function () { return fileHandle(full); });
+          throw notThere(full);
         });
       },
       getDirectoryHandle: function (name, opts) {
         var full = join(path, name);
-        var make = opts && opts.create ? api("POST", "/api/folder?path=" + q(full)).then(ok) : list(full);
+        var make = opts && opts.create ? api("POST", "/api/folder?path=" + q(full)).then(ok) :
+          api("GET", "/api/list?probe=1&dir=" + q(full)).then(ok).then(function (res) { return res.json(); })
+            .then(function (r) { if (r.missing) throw notThere(full); });
         return make.then(function () { return dirHandle(full); });
       },
       entries: function () {

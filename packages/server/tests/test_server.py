@@ -105,7 +105,8 @@ def test_the_pages_files_can_be_read_written_and_backed_up(server, paths):
     assert call(server, "PUT", f"/api/file?path={LOG}.bak-20260105", b"old")[0] == 200
     listed = json.loads(call(server, "GET", "/api/list?dir=reference")[2])
     assert "applications.csv" in listed and "applications.csv.bak-20260105" in listed
-    assert "applicant-profile.toml" not in listed
+    assert "applicant-profile.toml" in listed  # the results page edits home states and commute places
+    assert "confirmed-skills.md" not in listed
     assert call(server, "GET", "/api/file?path=jobs/marks.json")[0] == 404  # not made yet
     assert call(server, "PUT", "/api/file?path=jobs/marks.json", b"{}")[0] == 200
 
@@ -113,7 +114,7 @@ def test_the_pages_files_can_be_read_written_and_backed_up(server, paths):
 @pytest.mark.parametrize(
     "name",
     [
-        "reference/applicant-profile.toml",
+        "reference/confirmed-skills.md",
         "base/Resume_Base.txt",
         "../secrets.txt",
         "/etc/passwd",
@@ -589,3 +590,12 @@ def test_a_run_shows_on_the_button_and_the_results_page_fills_in(server, tmp_pat
         server.runner.stop()
         server.runner.wait(20)
     assert got == {"closed": True, "label": "Running…", "progress": [2, 5], "log": "checking"}
+
+
+def test_asking_for_optional_files_is_not_an_error(server):
+    assert call(server, "GET", "/favicon.ico")[0] == 204
+    status, _, body = call(server, "GET", "/api/file?probe=1&path=jobs/marks.json")
+    assert status == 200 and json.loads(body) == {"exists": False}
+    status, _, body = call(server, "GET", "/api/list?probe=1&dir=reference/nowhere")
+    assert status == 200 and json.loads(body) == {"missing": True}
+    assert call(server, "GET", "/api/file?probe=1&path=CLAUDE.md")[0] != 200  # only the pages' own files

@@ -71,6 +71,11 @@ PAGES = {
     "shared.js": "shared.js",
     "shared.css": "shared.css",
     "controls.js": "controls.js",
+    "toml.js": "toml.js",
+    "profile-edit.js": "profile-edit.js",
+    "whats-new.js": "whats-new.js",
+    "whats-new-shots.js": "whats-new-shots.js",
+    "releases.html": "releases.html",
     "terms.js": "terms.js",
 }
 EDITOR = ROOT / "packages" / "server" / "src" / "rtk_server" / "web" / "editor.html"
@@ -440,6 +445,11 @@ REQUIRED = (
     "data/vfs.js",
     "data/rules.js",
     "controls.js",
+    "toml.js",
+    "profile-edit.js",
+    "whats-new.js",
+    "whats-new-shots.js",
+    "releases.html",
     "preview-click.js",
     "data/index.js",
     "data/settings.js",

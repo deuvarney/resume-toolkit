@@ -386,6 +386,7 @@
   // `done` gets {pages, spare} in points, or null when the html isn't a page.
   function pagePreview(frame, html, done) {
     var isPage = html.indexOf("class=\"page\"") >= 0;
+    html = html.replace(/<script\b[\s\S]*?<\/script>/gi, "");  // the frame blocks them, and logs that it did
     var zoom = isPage ? Math.min(1, Math.max(0.2, (frame.clientWidth - 24) / 840)) : 1;
     if (isPage && window.ResizeObserver && !frame.rtkSized) {
       frame.rtkSized = new ResizeObserver(function () {

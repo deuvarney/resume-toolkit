@@ -24,6 +24,23 @@ def main() -> None:
         "letter": (base / "CoverLetter_Base.txt").read_text(),
     }
     (out / "book.json").write_text(json.dumps(data, ensure_ascii=False) + "\n")
+    results_site(out / "site")
+
+
+def results_site(site: Path) -> None:
+    """The real results page with a few made-up jobs, for the stories that show it."""
+    pages = ROOT / "packages" / "outputs" / "src" / "rtk_outputs"
+    spec = importlib.util.spec_from_file_location("sample_jobs", ROOT / "storybook" / "sample_jobs.py")
+    assert spec and spec.loader
+    sample = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sample)
+    (site / "data").mkdir(parents=True, exist_ok=True)
+    (site / "results.html").write_text((pages / "viewer.html").read_text())
+    for path in pages.iterdir():
+        if path.suffix in (".js", ".css") or path.name in ("preferences.html", "releases.html"):
+            (site / path.name).write_text(path.read_text())
+    for name, text in sample.files().items():
+        (site / "data" / name).write_text(text)
 
 
 if __name__ == "__main__":

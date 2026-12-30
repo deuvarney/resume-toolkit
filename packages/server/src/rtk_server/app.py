@@ -36,6 +36,11 @@ STATIC = {
     "shared.js": PAGES / "shared.js",
     "shared.css": PAGES / "shared.css",
     "controls.js": PAGES / "controls.js",
+    "toml.js": PAGES / "toml.js",
+    "profile-edit.js": PAGES / "profile-edit.js",
+    "whats-new.js": PAGES / "whats-new.js",
+    "whats-new-shots.js": PAGES / "whats-new-shots.js",
+    "releases.html": PAGES / "releases.html",
     "terms.js": PAGES / "terms.js",
     "toolkit.html": WEB / "toolkit.html",
     "server.js": WEB / "server.js",
@@ -318,6 +323,8 @@ class Handler(BaseHTTPRequestHandler):
     def get(self, path: str, query: dict[str, str]) -> None:
         server = self.server
         name = path.lstrip("/") or "index.html"
+        if name == "favicon.ico":  # none: say so without an error in the console
+            return self.send(HTTPStatus.NO_CONTENT)
         if name in STATIC:
             if name.endswith(".html"):
                 return self.send(HTTPStatus.OK, server.page(name), "text/html; charset=utf-8")
@@ -337,10 +344,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/list":
             folder = query.get("dir", "")
             if folder and not server.files.is_dir(folder):
+                if query.get("probe"):  # "is it there?" is not an error, so the browser doesn't log one
+                    return self.send_json({"missing": True})
                 return self.fail(HTTPStatus.NOT_FOUND, "no such folder")
             return self.send_json(server.files.listing(folder))
         if path == "/api/file":
             found = server.files.read(query.get("path", ""))
+            if query.get("probe"):
+                return self.send_json({"exists": found is not None})
             if found is None:
                 return self.fail(HTTPStatus.NOT_FOUND, "not found")
             return self.send(HTTPStatus.OK, found[0], "text/plain; charset=utf-8", X_Modified=str(found[1]))
