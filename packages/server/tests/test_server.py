@@ -316,6 +316,35 @@ def test_the_toolkit_page_shows_a_command_and_starts_the_next(server, tmp_path, 
     assert server.runner.status()["name"] == "version" and server.runner.status()["code"] == 0
 
 
+@pytest.mark.slow
+def test_a_long_document_list_scrolls_and_jumps_by_letter(server, tmp_path, monkeypatch):
+    for company in ("Zeta", "Acme", "Mango", "Beta", "Delta", "Kilo", "9lives", "Omega"):
+        folder = server.paths.home / "tailored" / company
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"Resume_{company}.txt").write_text("Jane Doe\n")
+    got = in_chrome(
+        server,
+        tmp_path,
+        monkeypatch,
+        "toolkit.html",
+        """
+        await T.wait(() => T.$$('#docs .company').length >= 8, 15000);
+        const box = T.$('#docs');
+        const out = {names: T.texts('#docs h3'), letters: T.texts('#az button'), scrolls: box.scrollHeight > box.clientHeight,
+                     axe: await T.axe(document)};
+        T.$$('#az button').find(b => b.textContent === 'M').click();
+        out.moved = box.scrollTop > 0;
+        out.current = T.text('#az [aria-current=true]');
+        return out;
+        """,
+        "#docs",
+        axe=True,
+    )
+    assert got["names"][0].startswith("Base documents") and got["names"][1:3] == ["9lives", "Acme"]
+    assert got["letters"] == ["#", "A", "B", "D", "K", "M", "O", "Z"]
+    assert got["scrolls"] and got["moved"] and got["current"] == "M" and got["axe"] == []
+
+
 DOC = "base/Resume_Base.txt"
 
 
