@@ -541,6 +541,7 @@ def test_a_dot_says_when_your_files_need_you(run_page, job):
         await T.wait(() => !T.$('#tab-files .attn'));
         T.key("j"); T.key("a");
         await T.wait(() => FAKE.writes > 0);
+        await T.wait(() => !T.$('#tab-files .attn'));
         return {before, after: !!T.$('#tab-files .attn')};
         """,
         before=fake_fs({"reference/applications.csv": f"{HEADER}\n{GLOBEX}\n"}),

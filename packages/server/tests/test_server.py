@@ -519,6 +519,8 @@ def test_prepare_and_run_open_on_the_results_page(server, tmp_path, monkeypatch)
         const out = {run: await T.axe(T.$('#rtk-run'))};
         T.$('#rtk-run').close();
         window.RTK_SERVER.prepare({title: 'Engineer', company: 'Acme', url: 'https://example.com/1', posting: '', request: 'x'});
+        out.fit = T.text('#rtk-prepare-fit-p');
+        T.click('#rtk-prepare-form');
         out.prepare = T.text('#rtk-prepare');
         out.axe = await T.axe(T.$('#rtk-prepare'));
         return out;
@@ -526,7 +528,12 @@ def test_prepare_and_run_open_on_the_results_page(server, tmp_path, monkeypatch)
         "#rtk-runbtn",
         axe=True,
     )
-    assert got["run"] == [] and got["axe"] == [] and "Read the application form" in got["prepare"]
+    assert (
+        got["run"] == []
+        and got["axe"] == []
+        and "Find the application form" in got["prepare"]
+        and "Your stack" in got["fit"]
+    )
 
 
 def test_rules_can_be_chosen_changed_and_saved_from_the_editor(server, paths):
@@ -641,3 +648,67 @@ def test_web_addresses_and_the_companys_own_name_are_not_skills():
     posting = "Datadog uses HTTPS and Kafka at Datadog."
     mine = "https://example.com Kafka"
     assert coverage.compare(posting, mine, ["Datadog", "Kafka"], "Datadog") == (["Kafka"], [])
+
+
+@pytest.mark.slow
+def test_prepare_shows_a_form_already_read(server, tmp_path, monkeypatch):
+    folder = server.paths.jobs / "applications" / "acme_1234567"
+    folder.mkdir(parents=True)
+    (folder / "form.json").write_text(
+        json.dumps(
+            {"id": "1234567", "board": "acme", "platform": "greenhouse", "title": "Engineer", "url": "",
+             "questions": [{"label": "Gender", "required": False, "options": [], "section": "demographic"},
+                           {"label": "Email", "required": True, "options": [], "section": "application"}]}
+        )
+    )  # fmt: skip
+    got = in_chrome(
+        server,
+        tmp_path,
+        monkeypatch,
+        "index.html",
+        """
+        await T.wait(() => window.RTK_SERVER && window.RTK_SERVER.prepare);
+        window.RTK_SERVER.prepare({title: 'Engineer', company: 'Acme', url: '', posting: '', request: ''});
+        T.click('#rtk-prepare-form');
+        await T.wait('.rtk-q', 8000);
+        const head = T.text('.rtk-formbox');
+        T.click('#rtk-questions-yours');
+        const text = T.text('#rtk-questions-yours-p');
+        T.click('#rtk-questions-todo');
+        T.click('[aria-label="Add an answer to: Email"]');
+        T.$('.rtk-edit textarea').value = 'jane@example.com';
+        const axe = await T.axe(T.$('#rtk-prepare'));
+        T.click('.rtk-edit .primary');
+        await T.wait(() => T.text('#rtk-questions-todo').includes('(0)'), 8000);
+        T.click('#rtk-questions-ready');
+        return {text, head, axe, saved: T.text('.rtk-formbox [role=tabpanel]:not([hidden])')};
+        """,
+        "h1",
+        axe=True,
+    )
+    assert "Gender" in got["text"] and "Yours to answer" in got["text"] and "Matched:" in got["head"]
+    assert got["axe"] == [] and "jane@example.com" in got["saved"]
+
+
+@pytest.mark.slow
+def test_the_cards_own_prepare_button_passes_its_score_and_skills(server, tmp_path, monkeypatch):
+    got = in_chrome(
+        server,
+        tmp_path,
+        monkeypatch,
+        "index.html",
+        """
+        await T.wait(() => window.RTK_SERVER && window.RTK_SERVER.prepare);
+        let job = null;
+        const open = window.RTK_SERVER.prepare;
+        window.RTK_SERVER.prepare = j => { job = j; open(j); };
+        await prepareApplication({id: 'x', title: 'Engineer', company: 'Acme', url: 'https://example.com/1', score: 81,
+          score_why: ['+30 your stack'], my_skills: ['React'], lacking_skills: ['Elixir'], location: 'Remote', salary: '150K'});
+        return {score: job.score, fit: T.text('#rtk-prepare-fit-p')};
+        """,
+        "h1",
+    )
+    assert got["score"] == 81
+    assert (
+        "Score 81 out of 100" in got["fit"] and "React" in got["fit"] and "Elixir" in got["fit"] and "+30" in got["fit"]
+    )

@@ -21,7 +21,7 @@ from rtk_documents import rules as profiles
 from rtk_outputs.settings_data import settings_data
 from rtk_outputs.viewer import application_forms, application_log
 
-from . import documents
+from . import documents, forms
 from .commands import BadRequest, Busy, Runner, document
 from .files import MAX_BYTES, Files, NotAllowed
 
@@ -339,6 +339,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(server.documents())
         if path == "/api/problems":
             return self.send_json(server.problems())
+        if path == "/api/form":
+            url, company, title = (query.get(k, "") for k in ("url", "company", "title"))
+            card = {k: query.get(k, "") for k in ("location", "posted", "salary_low", "salary_high")}
+            return self.send_json(forms.find(server.paths, url, company, title, card))
         if path == "/api/document":
             return self.send_json(documents.read(server.paths, query.get("path", "")))
         if path == "/api/rules":
@@ -440,6 +444,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(documents.preview(server.context(), name, text, chosen, asked.get("changes")))
             except Exception as e:  # half-typed text the parser can't read yet
                 raise BadRequest(f"can't preview this yet: {e}") from None
+        if self.command == "POST" and path in ("/api/form/answer", "/api/form/links"):
+            save = forms.save_answer if path.endswith("answer") else forms.keep_links
+            try:
+                asked = json.loads(body or b"{}")
+                return self.send_json(save(server.paths, asked))
+            except forms.Refused as e:
+                raise BadRequest(str(e)) from None
+            except (ValueError, TypeError, AttributeError):
+                raise BadRequest("expected a JSON object") from None
         if self.command == "POST" and path == "/api/folder":
             server.files.make_dir(query.get("path", ""))
             return self.send_json({"ok": True})

@@ -1062,7 +1062,11 @@ const companySite = j => httpsUrl(j.apply_url) && j.apply_url !== j.url ? j.appl
 const shellQuote = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
 function fetchCommand(j) {
   const u = companySite(j) || httpsUrl(j.url);
-  return u ? `uv run ats fetch ${shellQuote(u)}` : "No https link to fetch for this job.";
+  if (!u) return "No https link to fetch for this job.";
+  // if the link doesn't lead to the form, these let it pick the best match on the company's board
+  const more = [["company", j.company], ["title", j.title], ["location", j.location], ["posted", (j.posted_at || "").slice(0, 10)]]
+    .filter(([, v]) => v).map(([k, v]) => ` --${k}=${shellQuote(v)}`).join("");
+  return `uv run ats fetch ${shellQuote(u)}${j.company && j.title ? more : ""}`;
 }
 function prepareText(j) {
   const path = postingPath(j) || (j.posting ? "jobs/" + j.posting : "");
@@ -1076,7 +1080,11 @@ async function prepareApplication(j) {
   // toolkit-server (server.js) can read the form itself, for this one job
   if (window.RTK_SERVER && window.RTK_SERVER.prepare) {
     return window.RTK_SERVER.prepare({title: j.title, company: j.company, url: companySite(j) || httpsUrl(j.url),
-      posting: j.posting || "", request: prepareText(j)});
+      posting: j.posting || "", request: prepareText(j), location: j.location || "", posted: j.posted_at || "",
+      salary_low: j.salary_low || 0, salary_high: j.salary_high || 0, salary: j.salary || "", workplace: j.workplace || "",
+      score: j.score ?? null, score_why: j.score_why || [], my_skills: mySkills(j), lacking_skills: j.lacking_skills || [],
+      links: [{label: j.source || "Listing", url: httpsUrl(j.url)}, {label: "Company's site", url: companySite(j)},
+        ...(j.also_on || []).map(a => ({label: a.source, url: httpsUrl(a.url)}))].filter(x => x.url)});
   }
   toast(await copyText(prepareText(j))
     ? "Copied: the fetch command, the saved posting and a tailoring request. Nothing was fetched."

@@ -130,6 +130,10 @@ def argv_for(paths: Paths, body: dict[str, Any]) -> list[str]:
         argv = ["ats", "fetch"] + ([url] if url else [])
         if company and title:  # "=" keeps a value that starts with "-" from reading as an option
             argv += [f"--company={company[:120]}", f"--title={title[:200]}"]
+        if isinstance(body.get("location"), str) and body["location"].strip():
+            argv.append(f"--location={body['location'].strip()[:120]}")
+        if re.fullmatch(r"\d{4}-\d\d-\d\d.{0,20}", str(body.get("posted") or "")):
+            argv.append(f"--posted={str(body['posted'])[:10]}")
         return argv
     if name == "eligibility":
         postings = sorted(str(p) for p in (paths.jobs / "postings").glob("*.md"))

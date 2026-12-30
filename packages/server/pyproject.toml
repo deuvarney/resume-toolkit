@@ -5,12 +5,13 @@ description = "Optional local server: the toolkit's pages with their files conne
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-dependencies = ["rtk-core", "rtk-documents", "rtk-outputs"]
+dependencies = ["rtk-apply", "rtk-core", "rtk-documents", "rtk-outputs"]
 
 [project.scripts]
 toolkit-server = "rtk_server.cli:main"
 
 [tool.uv.sources]
+rtk-apply = { workspace = true }
 rtk-core = { workspace = true }
 rtk-documents = { workspace = true }
 rtk-outputs = { workspace = true }

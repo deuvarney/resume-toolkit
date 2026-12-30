@@ -54,6 +54,27 @@ CHROME = next((p for p in CHROME_PATHS if p and Path(p).exists()), None)
 
 HARNESS = r"""
 window.RTK_NO_WHATSNEW = true;
+// Browser storage kept in memory. The test clock runs ahead of real time, so the real IndexedDB can lose to the
+// page's own 1.5 s "storage timed out" and a test then fails on a busy machine (#99). This answers at once, and
+// refuses what the real one refuses (a handle with functions).
+(() => {
+  const stores = new Map();
+  const store = name => {
+    const m = stores.get(name) || stores.set(name, new Map()).get(name);
+    const keys = () => [...m.keys()].sort();
+    return {put: (v, k) => (m.set(k, structuredClone(v)), {result: k}), delete: k => (m.delete(k), {}),
+      get: k => ({result: m.get(k)}), getAllKeys: () => ({result: keys()}),
+      getAll: () => ({result: keys().map(k => structuredClone(m.get(k)))})};
+  };
+  const db = {createObjectStore: store, close() {}, transaction: () => {
+    const tx = {objectStore: store};
+    setTimeout(() => tx.oncomplete && tx.oncomplete());  // after the caller has made its request and set handlers
+    return tx;
+  }};
+  Object.defineProperty(window, "indexedDB", {configurable: true, value: {
+    open: () => { const r = {result: db}; queueMicrotask(() => r.onsuccess && r.onsuccess()); return r; },
+    deleteDatabase: () => (stores.clear(), {})}});
+})();
 window.T = {
   clipboard: [],
   sleep: ms => new Promise(r => setTimeout(r, ms)),

@@ -205,7 +205,8 @@ def test_base_documents_download_edit_and_export(run_page):
     got = answers_page(
         run_page,
         """
-        const saved = [];
+        const saved = [], RealBlob = Blob;
+        window.Blob = function (parts, options) { const b = new RealBlob(parts, options); b.made = parts.join(''); return b; };
         URL.createObjectURL = blob => { saved.push({blob}); return 'blob:demo'; };
         HTMLAnchorElement.prototype.click = function () { if (this.download) saved.at(-1).name = this.download; };
         T.click('#ans-tab-documents');
@@ -219,7 +220,7 @@ def test_base_documents_download_edit_and_export(run_page):
         T.click(T.$('[data-save="Resume_Base.txt"]'));
         await T.sleep(50);
         const files = [];
-        for (const s of saved) files.push({name: s.name, text: await s.blob.text()});
+        for (const s of saved) files.push({name: s.name, text: s.blob.made});
         return {docs, files, measure: T.text('[data-doc="Resume_Base.txt"] .ans-note'), toast: T.text('#ans-toast'),
                 resume: JOBWATCH_DEMO.files.read('base/Resume_Base.txt'),
                 backups: JOBWATCH_DEMO.files.list('base/').filter(p => p.includes('.bak-'))};

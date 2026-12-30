@@ -261,21 +261,59 @@ def title_key(title):
     return " ".join(re.findall(r"[a-z0-9+#]+", re.sub(r"\(.*?\)", " ", title.lower())))
 
 
-def find_posting(http, company, title):
-    """(platform, board, job or None, close titles) from the company's public board."""
+def board_link(platform, board, job):
+    host = {"ashby": "jobs.ashbyhq.com", "lever": "jobs.lever.co"}.get(platform)
+    return job.get("url") or (f"https://{host}/{board}/{job['id']}" if host else "")
+
+
+def place_words(text):
+    return set(re.findall(r"[a-z]+", text.lower())) - {"united", "states", "us", "usa", "or"}
+
+
+def days_apart(one, other):
+    try:
+        return abs((dt.date.fromisoformat(str(one)[:10]) - dt.date.fromisoformat(str(other)[:10])).days)
+    except ValueError:
+        return 100_000
+
+
+def fit(job, wanted, posted):
+    """How well a board's posting fits your card: a shared place counts for more than a date within two weeks."""
+    return (2 if wanted & place_words(job.get("location", "")) else 0) + (
+        1 if days_apart(posted, job.get("updated", "")) <= 14 else 0
+    )
+
+
+def find_posting(http, company, title, location="", posted=""):
+    """(platform, board, job or None, close titles, the other postings it was picked from).
+    Of several, the best fit by location and posting date is taken. With no posting of exactly this title, a
+    close title is taken only if it is the only one, or fits clearly better than the rest."""
     platform, board, jobs = find_board(http, company)
     if not platform:
-        return None, None, None, []
+        return None, None, None, [], []
     want = title_key(title)
+    wanted = place_words(location)
     same = [j for j in jobs if title_key(j["title"]) == want]
+
+    def rank(j):  # stable: the board's own order on a tie
+        return -fit(j, wanted, posted), days_apart(posted, j.get("updated", ""))
+
+    same.sort(key=rank)
     near = [j for j in jobs if want and (want in title_key(j["title"]) or title_key(j["title"]) in want)]
-    picks = same or (near if len(near) == 1 else [])
-    return platform, board, picks[0] if picks else None, [j["title"] for j in near[:5]]
+    near.sort(key=rank)
+    clear = len(near) == 1 or (len(near) > 1 and fit(near[0], wanted, posted) > fit(near[1], wanted, posted))
+    picks = same or (near if clear else [])
+    others = [
+        {"title": j["title"], "location": j.get("location", ""), "url": board_link(platform, board, j)}
+        for j in (same or (near if picks else []))[1:6]
+    ]
+    return platform, board, picks[0] if picks else None, [j["title"] for j in near[:5]], others
 
 
 def cmd_fetch(args):
     http = Http(args.max_requests, CACHE)
     job, why, jid = None, "no link to a job was given", ""
+    others = []
     if args.url:
         try:
             platform, board, jid = parse_url(args.url, args.board)
@@ -286,7 +324,9 @@ def cmd_fetch(args):
     if not job and args.company and args.title:
         print(f"Looking for this role on {args.company}'s public job board...")
         try:
-            platform, board, found, near = find_posting(http, args.company, args.title)
+            platform, board, found, near, others = find_posting(
+                http, args.company, args.title, args.location or "", args.posted or ""
+            )
         except Budget as e:
             sys.exit(f"stopped: {e}")
         if not platform:
@@ -301,10 +341,15 @@ def cmd_fetch(args):
             else get_job(http, platform, board, jid)
         )
         print(f"Found on {platform}/{board}. Check that it is the same company and role before using it.")
+        if others:
+            print(f"Best match by location and date. {len(others)} other posting(s) it could be:")
+            print("".join(f"  {o['location']}  {o['url']}\n" for o in others), end="")
     if not job:
         sys.exit(why)
     out = APPS / f"{board}_{jid[:8]}"
     out.mkdir(parents=True, exist_ok=True)
+    if others:
+        job["others"] = others
     md, elig = describe(job, profile())
     (out / "form.json").write_text(json.dumps(job, indent=1))
     (out / "posting.md").write_text(
@@ -440,6 +485,8 @@ def main(argv=None):
     f.add_argument("url", nargs="?")
     f.add_argument("--company", help="with --title: look on the company's public board if the link doesn't work")
     f.add_argument("--title")
+    f.add_argument("--location", help="with --title: of several postings with that title, take the closest to this")
+    f.add_argument("--posted", help="with --title: then the one posted closest to this date (YYYY-MM-DD)")
     f.add_argument("--board", help="Greenhouse board name, for company-site links with ?gh_jid=")
     f.add_argument("--max-requests", type=int, default=10)
     h = sub.add_parser("harvest", help="build the question catalog")
