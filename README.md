@@ -21,8 +21,8 @@ about you lives there and never in git; see `examples/README.md` for each file.
 
 Two ways, on the same files: **pages only** (static pages you open from disk, nothing running) or
 **with the local server**, which connects your files in any browser and adds buttons for the commands
-([packages/server](packages/server/README.md)). New to the pages? Read
-[Using the pages](docs/using-the-pages.md).
+([packages/server](packages/server/README.md)). What it does, feature by feature:
+[Features](docs/using-the-pages.md).
 
 ```
 uv run toolkit-server                     # the pages plus a Toolkit tab, on this machine only

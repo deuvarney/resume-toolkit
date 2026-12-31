@@ -29,4 +29,4 @@ uv run pytest packages/outputs/tests/test_viewer_whats_new.py tests/test_release
 
 - Whether the pictures still match the pages: look at them.
 
-[All testing guides](../testing.md)
+[What it does](../features/whats-new.md) · [All testing guides](../new-version-testing.md)

@@ -1,4 +1,4 @@
-# Using the pages
+# Features, and using the pages
 
 A short guide to the results page and what sits around it. Screenshots show the made-up user from the demo.
 
@@ -7,52 +7,43 @@ need you to connect your files before they can save anything, and they show comm
 **Served** by `uv run toolkit-server`, your files are already connected and the buttons run things for you
 ([what differs](../packages/server/README.md)).
 
-## Read your matches
+## All features
 
-![The results page](testing/jobs.png)
+| Feature | How to use it | How to test it |
+|---|---|---|
+| Read your matches | [Results page](features/results.md) | [steps](testing/results.md) |
+| Teach it from what you see | [Edit your profile from a job](features/profile-editing.md) | [steps](testing/profile-editing.md) |
+| Change your settings | [Profiles page](features/profiles.md) | [steps](testing/profiles.md) |
+| Prepare to apply | [Prepare: fit, application form and your documents](features/prepare.md) | [steps](testing/prepare.md) |
+| Write your documents | [Resumes and cover letters](features/documents.md) | [steps](testing/documents.md) |
+| Keep track | [Applications](features/applications.md) | [steps](testing/applications.md) |
+| Your files | [Files and page data](features/files.md) | [steps](testing/files.md) |
+| Find jobs | [Job watcher](features/job-watcher.md) | [steps](testing/job-watcher.md) |
+| Why a job scores as it does | [Scoring, filtering and company signals](features/scoring.md) | [steps](testing/scoring.md) |
+| The local server | [Server and Toolkit page](features/toolkit-page.md) | [steps](testing/toolkit-page.md) |
+| Set up and settings | [Setup, settings and privacy](features/setup.md) | [steps](testing/setup.md) |
+| The demo | [Demo site](features/demo.md) | [steps](testing/demo.md) |
+| What's new | [What's new](features/whats-new.md) | [steps](testing/whats-new.md) |
+| Look and keyboard | [Look, keyboard and accessibility](features/look-and-access.md) | [steps](testing/look-and-access.md) |
 
-- Jobs are grouped by the day they were posted, each with a fit score. **Why this score** lists every part of it.
-- The pills above the list narrow it (new, high scores, fully remote); the date button picks a day or a range.
-- On a card: **Description** shows the posting, **Note** keeps your own text, **Interested** marks it, and
-  **Applied** adds it to your application log.
-- Press `?` for the keyboard shortcuts.
+## A look at the main pages
 
-## Teach it from what you see
+**[Read your matches](features/results.md)**
 
-![Choosing what to say about a skill](testing/edit-profile.png)
+![Read your matches](testing/jobs.png)
 
-The pencil (**Edit profile**) turns the cards into controls:
+**[Teach it from what you see](features/profile-editing.md)**
 
-- Click a skill and say **I have this**, **Deal breaker**, **Less preferred** or nothing, for every profile or
-  only some.
-- **Title words…** marks words in a job title as wanted or excluded.
-- A card's location opens your home states and commute places.
-- In a description, select words and choose **Use selected text…** to add them as a skill, title word or place.
+![Teach it from what you see](testing/edit-profile.png)
 
-Only claim skills you have: they are what your matches and documents are built from. Every save can be undone.
-For everything else (scoring, sources, profiles), use **Profiles**.
+**[Change your settings](features/profiles.md)**
 
-![The Profiles page](testing/profiles.png)
+![Change your settings](testing/profiles.png)
 
-## Apply
+**[Write your documents](features/documents.md)**
 
-![The document editor](testing/editor.png)
+![Write your documents](testing/editor.png)
 
-**Prepare** on a card gathers the application's questions, your resume and your cover letter for that job.
-**Documents** is where you edit them, with a preview, length checks and the fit on one page. **Mark as sent**
-locks a document so that what you sent stays as it was. Editing and rendering need the server (or, from disk,
-your own editor and `uv run resume-render`). You submit applications yourself.
+**[Keep track](features/applications.md)**
 
-## Keep track
-
-![Applications](testing/applications.png)
-
-**Applications** holds each role's status, follow-up date and stages, and offers a calendar file.
-
-## Your files
-
-Everything saves to your home folder. **Files** shows what is connected and restores the dated backups a save
-leaves. Those backups sit beside the originals, so
-[keep a second copy of the folder](../README.md#backing-up-your-home-folder).
-
-The gear menu has the theme and **What's new**.
+![Keep track](testing/applications.png)

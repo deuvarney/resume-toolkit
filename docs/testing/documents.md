@@ -42,4 +42,4 @@ uv run pytest packages/documents/tests packages/format-classic/tests packages/re
 
 - How the page looks with Proxima Nova and without it: compare line breaks by eye.
 
-[All testing guides](../testing.md)
+[What it does](../features/documents.md) · [All testing guides](../new-version-testing.md)

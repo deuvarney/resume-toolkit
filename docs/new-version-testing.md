@@ -1,4 +1,4 @@
-# Testing, and what to check before cutting a version
+# New version testing, and what to check before a release
 
 The toolkit has three ways in, and a change can work in one and break in another:
 
@@ -12,7 +12,7 @@ The toolkit has three ways in, and a change can work in one and break in another
 
 Each has the code it covers, its automated tests, the manual steps with their expected results, and what the tests
 miss. **When you add or change a feature, update its guide in the same change.** A new feature gets a new file and a
-line here. `tests/test_testing_guide.py` fails if a test file is in no guide, or a guide names something that is gone.
+line here, with a matching page in [features/](using-the-pages.md) saying what it does. `tests/test_testing_guide.py` fails if a test file is in no guide, or a guide names something that is gone.
 
 | Guide | What it covers |
 |---|---|

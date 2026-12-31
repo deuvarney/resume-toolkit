@@ -7,7 +7,7 @@
 #   full-tests   also run the whole suite on macOS, which includes the PDF and one-page tests
 #   skip-tests   no tests: lint, format, types, changelog and dependency audit only (full-tests wins)
 #   automerge    squash-merge once every job here has passed, then run ci and pages on main
-# docs/testing.md, "Pull request labels".
+# docs/new-version-testing.md, "Pull request labels".
 name: ci
 
 on:

@@ -216,7 +216,8 @@ Every change to `packages/` adds a changelog fragment, `changes/<issue-or-slug>.
 
 `make check` (lint, format, types, READMEs, all tests; 10 to 20 minutes) before and after any
 code or config change; `make fix` formats and auto-fixes. Each feature has a testing guide in
-`docs/testing/` (index: `docs/testing.md`): a feature change updates its guide in the same change. The pre-commit hook
+`docs/testing/` (index: `docs/new-version-testing.md`) and a description in `docs/features/` (index:
+`docs/using-the-pages.md`): a feature change updates both in the same change. The pre-commit hook
 (`make hooks`, already on here; `FULL_TESTS=1 git commit` runs every test) runs the privacy guard, lint, types, READMEs and the
 fast tests on every commit; never bypass it with `--no-verify` unless the user says so.
 

@@ -43,4 +43,4 @@ Use a sample home ([setup](setup.md)). The public feeds limit how often they may
 - The real sites: the source tests use saved responses. The `feeds` run above is the only live check.
 - Rate limiting (429/503 backoff) against a real site. Never provoke it on purpose.
 
-[All testing guides](../testing.md)
+[What it does](../features/job-watcher.md) · [All testing guides](../new-version-testing.md)

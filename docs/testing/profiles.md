@@ -32,4 +32,4 @@ uv run pytest packages/outputs/tests/test_settings_data.py packages/outputs/test
 
 - Deleting a profile isn't offered yet (#209); neither is a `role_focus` editor (#107).
 
-[All testing guides](../testing.md)
+[What it does](../features/profiles.md) · [All testing guides](../new-version-testing.md)

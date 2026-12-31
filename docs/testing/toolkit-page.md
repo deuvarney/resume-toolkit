@@ -30,4 +30,4 @@ uv run pytest packages/server/tests
 
 - Several browsers or tabs writing at once.
 
-[All testing guides](../testing.md)
+[What it does](../features/toolkit-page.md) · [All testing guides](../new-version-testing.md)

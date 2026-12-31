@@ -37,4 +37,4 @@ uv run pytest packages/outputs/tests/test_viewer_pagedata.py packages/outputs/te
 - Chrome's real pickers and permission prompts: the tests use a stand-in (#96).
 - Screen reader behaviour (#216).
 
-[All testing guides](../testing.md)
+[What it does](../features/files.md) · [All testing guides](../new-version-testing.md)

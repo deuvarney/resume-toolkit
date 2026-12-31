@@ -46,4 +46,4 @@ uv run pytest packages/server/tests/test_forms.py packages/apply/tests packages/
 - The real hiring platforms: the tests use saved responses. Fetch only jobs you chose, one at a time.
 - Nothing submits a form; you do that on the company's site.
 
-[All testing guides](../testing.md)
+[What it does](../features/prepare.md) · [All testing guides](../new-version-testing.md)

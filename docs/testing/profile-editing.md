@@ -34,4 +34,4 @@ uv run pytest packages/outputs/tests/test_viewer_profile_edit.py packages/output
 
 - Writing to your real `toolkit.toml` through Chrome's file picker: see [files](files.md).
 
-[All testing guides](../testing.md)
+[What it does](../features/profile-editing.md) · [All testing guides](../new-version-testing.md)

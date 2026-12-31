@@ -36,4 +36,4 @@ uv run pytest packages/outputs/tests/test_viewer_applications.py packages/output
 
 - Status counts are only as good as the log; nothing checks them against email.
 
-[All testing guides](../testing.md)
+[What it does](../features/applications.md) · [All testing guides](../new-version-testing.md)

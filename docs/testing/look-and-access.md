@@ -25,4 +25,4 @@ uv run pytest packages/outputs/tests/test_viewer_a11y.py
 
 - Screen readers (#216).
 
-[All testing guides](../testing.md)
+[What it does](../features/look-and-access.md) · [All testing guides](../new-version-testing.md)

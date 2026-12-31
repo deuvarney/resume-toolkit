@@ -35,4 +35,4 @@ uv run pytest packages/core/tests/test_cli.py packages/core/tests/test_core.py p
 
 - A clone on a machine without Chrome or without Python 3.12 installed.
 
-[All testing guides](../testing.md)
+[What it does](../features/setup.md) · [All testing guides](../new-version-testing.md)

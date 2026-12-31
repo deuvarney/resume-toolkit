@@ -1,9 +1,12 @@
-"""The testing guide (docs/testing.md and docs/testing/) keeps up with the code."""
+"""The testing guide (docs/new-version-testing.md, docs/testing/) and the feature docs (docs/features/) keep up
+with the code."""
 
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+INDEX = ROOT / "docs" / "new-version-testing.md"
+FEATURES = sorted((ROOT / "docs" / "features").glob("*.md"))
 GUIDES = sorted((ROOT / "docs" / "testing").glob("*.md"))
 NAMED = re.compile(r"(?:packages|tests|scripts|demo|examples)/[A-Za-z0-9_./*-]*")
 
@@ -29,9 +32,16 @@ def test_every_path_a_guide_names_exists():
 
 
 def test_every_guide_is_listed_and_its_links_work():
-    index = (ROOT / "docs" / "testing.md").read_text()
+    index = INDEX.read_text()
     for guide in GUIDES:
-        assert f"(testing/{guide.name})" in index, f"{guide.name} is not listed in docs/testing.md"
-    for page in [ROOT / "docs" / "testing.md", *GUIDES]:
+        assert f"(testing/{guide.name})" in index, f"{guide.name} is not listed in docs/new-version-testing.md"
+    for page in [INDEX, ROOT / "docs" / "using-the-pages.md", *GUIDES, *FEATURES]:
         for link in re.findall(r"\]\((?!https?:)([^)#]+)", page.read_text()):
             assert (page.parent / link).exists(), f"{page.name}: broken link {link}"
+
+
+def test_every_feature_has_a_description_and_a_testing_guide():
+    assert {p.name for p in FEATURES} == {p.name for p in GUIDES}
+    index = (ROOT / "docs" / "using-the-pages.md").read_text()
+    for feature in FEATURES:
+        assert f"(features/{feature.name})" in index, f"{feature.name} is not listed in docs/using-the-pages.md"

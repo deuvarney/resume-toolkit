@@ -38,4 +38,4 @@ uv run pytest packages/scoring/tests packages/signals/tests packages/eligibility
 
 - Whether a score is *useful*: skim the top and bottom of a real day.
 
-[All testing guides](../testing.md)
+[What it does](../features/scoring.md) · [All testing guides](../new-version-testing.md)

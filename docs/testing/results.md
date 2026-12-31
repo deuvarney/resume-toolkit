@@ -41,4 +41,4 @@ uv run pytest packages/outputs/tests/test_viewer.py packages/outputs/tests/test_
 
 - Very large days (performance, #125).
 
-[All testing guides](../testing.md)
+[What it does](../features/results.md) · [All testing guides](../new-version-testing.md)

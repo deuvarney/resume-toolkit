@@ -33,4 +33,4 @@ uv run pytest tests/test_demo.py packages/outputs/tests/test_viewer_demo.py pack
 
 - GitHub Pages itself: check the deployed site after a merge.
 
-[All testing guides](../testing.md)
+[What it does](../features/demo.md) · [All testing guides](../new-version-testing.md)
