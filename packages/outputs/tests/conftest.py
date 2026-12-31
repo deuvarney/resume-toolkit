@@ -253,6 +253,9 @@ def chrome_dom(url, profile, timeout=120, window=None, scheme=None, tries=2):
     cmd = [
         CHROME,
         "--headless=new",
+        # a machine set to reduce motion (GitHub's Mac runners are) changes what the pages do; a test that wants
+        # reduced motion stubs matchMedia
+        "--force-prefers-no-reduced-motion",
         "--disable-gpu",
         "--no-sandbox" if os.environ.get("CI") else "--no-first-run",
         "--no-first-run",
