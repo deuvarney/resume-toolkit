@@ -1,0 +1,10 @@
+# A job source used only by the visual walkthrough (scripts/walkthrough): made-up jobs, no network.
+[project]
+name = "rtk-source-walkthrough"
+version = "0.1.0"
+description = "Made-up jobs for the visual walkthrough."
+requires-python = ">=3.11"
+dependencies = ["rtk-core"]
+
+[project.entry-points."rtk.plugins"]
+"source.walkthrough" = "walkthrough_source:Walkthrough"

@@ -45,3 +45,18 @@ def test_every_feature_has_a_description_and_a_testing_guide():
     index = (ROOT / "docs" / "using-the-pages.md").read_text()
     for feature in FEATURES:
         assert f"(features/{feature.name})" in index, f"{feature.name} is not listed in docs/using-the-pages.md"
+
+
+def test_every_step_says_what_automates_it_and_those_tests_exist():
+    tests = {}
+    for path in [*ROOT.glob("tests/test_*.py"), *ROOT.glob("packages/*/tests/test_*.py")]:
+        tests.setdefault(path.stem.removeprefix("test_"), set()).update(
+            re.findall(r"(?m)^def test_(\w+)", path.read_text())
+        )
+    for guide in GUIDES:
+        for row in re.findall(r"(?m)^\| \d+ \|.*\|$", guide.read_text()):
+            by = row.rstrip(" |").rsplit("|", 1)[1].strip()
+            named = re.findall(r"`(\w+)::(\w+)`", by)
+            assert by == "manual" or named, f"{guide.name}: say what automates this step, or manual: {row}"
+            for module, test in named:
+                assert test in tests.get(module, ()), f"{guide.name}: no test {module}::{test}"

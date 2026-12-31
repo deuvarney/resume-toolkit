@@ -3,10 +3,13 @@
 UV := uv run --quiet
 PY_PATHS := packages tests
 
-.PHONY: help sync check fix lint format types test test-fast cov audit readmes readmes-check privacy hooks ci serve
+.PHONY: walkthrough help sync check fix lint format types test test-fast cov audit readmes readmes-check privacy hooks ci serve
 
 help:  ## list the commands
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
+
+walkthrough:  ## visual check: do the testing guide's steps in real Chrome, screenshot each (opt-in)
+	node --experimental-websocket scripts/walkthrough/run.mjs
 
 serve:  ## the pages with your files connected, on this machine (toolkit-server)
 	$(UV) toolkit-server

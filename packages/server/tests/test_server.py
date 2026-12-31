@@ -13,7 +13,7 @@ import pytest
 
 from rtk_core.paths import Paths
 from rtk_documents.cli import render_main
-from rtk_server import commands, coverage
+from rtk_server import commands, coverage, documents
 from rtk_server.app import Server
 from rtk_server.commands import BadRequest, argv_for
 from rtk_server.files import Files, NotAllowed
@@ -505,9 +505,12 @@ def test_the_new_commands_take_checked_values_and_problems_are_listed(server, pa
             argv_for(paths, bad)
     (paths.jobs / "logs").mkdir(parents=True)
     (paths.jobs / "logs" / "errors.log").write_text("boom\n")
-    (paths.jobs / "retry.json").write_text(json.dumps({"j1": {"source": "boards", "attempts": 2}}))
+    (paths.jobs / "retry.json").write_text(json.dumps({"jobs": {"j1": {"source": "boards", "attempts": 2}}}))
     got = json.loads(call(server, "GET", "/api/problems")[2])
-    assert got["errors"] == ["boom"] and got["retry"][0]["source"] == "boards"
+    assert got["errors"] == ["boom"]
+    assert got["retry"] == [{"source": "boards", "error": "", "attempts": "2"}]
+    (paths.jobs / "retry.json").write_text(json.dumps({"jobs": {}}))  # what a clean run leaves behind
+    assert json.loads(call(server, "GET", "/api/problems")[2])["retry"] == []
     info = json.loads(call(server, "GET", "/api/info")[2])
     assert info["profile_sources"]["default"] == ["boards"] and "remotive" in info["sources"]
 
@@ -741,3 +744,26 @@ def test_the_cards_own_prepare_button_passes_its_score_and_skills(server, tmp_pa
     assert (
         "Score 81 out of 100" in got["fit"] and "React" in got["fit"] and "Elixir" in got["fit"] and "+30" in got["fit"]
     )
+
+
+@pytest.mark.parametrize("linked", ["home", "base"])
+def test_documents_work_when_the_home_or_a_folder_in_it_is_a_link(paths, tmp_path, linked):
+    """A home folder reached through a link (a synced folder, macOS's /var) used to break every document page."""
+    if linked == "home":
+        link = tmp_path / "link"
+        link.symlink_to(paths.home, target_is_directory=True)
+        paths = Paths(home=link, repo=paths.repo)
+    else:
+        (paths.home / "base").rename(tmp_path / "elsewhere")
+        (paths.home / "base").symlink_to(tmp_path / "elsewhere", target_is_directory=True)
+    srv = Server(paths, 0)
+    try:
+        assert "base/Resume_Base.txt" in [d["path"] for d in srv.documents()]
+        found = commands.document(paths, "base/Resume_Base.txt")
+        assert documents.describe(paths, found, {})["path"] == "base/Resume_Base.txt"
+        found.with_suffix(".pdf").write_bytes(b"%PDF")
+        assert documents.set_mark(paths, "base/Resume_Base.txt", True)["marked"]
+        with pytest.raises(commands.BadRequest):
+            commands.document(paths, "base/../toolkit.toml")
+    finally:
+        srv.server_close()

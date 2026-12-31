@@ -19,7 +19,7 @@ from rtk_documents.linters import lengths
 from rtk_documents.parse import is_cover_letter, parse_letter, parse_resume
 
 from . import coverage
-from .commands import BadRequest, document
+from .commands import BadRequest, document, under_home
 
 
 class Frozen(BadRequest):
@@ -189,10 +189,10 @@ def save(
     if not text.strip():
         raise BadRequest("the document is empty")
     if new:
-        path = (paths.home / name).resolve()
-        inside = any(path.is_relative_to(f.resolve()) for f in (paths.tailored, paths.base))
-        if not name.endswith(".txt") or not inside:
+        found = under_home(paths, name)
+        if not name.endswith(".txt") or found is None:
             raise BadRequest("save the copy as a .txt under tailored/ or base/")
+        path = found
         if path.exists() or path.with_suffix(".pdf").exists():
             raise BadRequest(f"{name} already exists")
         path.parent.mkdir(parents=True, exist_ok=True)

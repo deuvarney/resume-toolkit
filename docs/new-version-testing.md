@@ -31,6 +31,11 @@ line here, with a matching page in [features/](using-the-pages.md) saying what i
 | [What's new](testing/whats-new.md) | The highlights dialog |
 | [Look, keyboard and accessibility](testing/look-and-access.md) | Every page |
 
+**The "Automated by" column** names the tests behind each step, as `file::test` without the `test_` prefixes
+(`viewer_views::compare_two_jobs_side_by_side` is in `test_viewer_views.py`). A test uses made-up data and clicks
+from inside the page, so a named step can still be worth a look. **partly** means the test covers only some of the
+step; **manual** means nothing does. Short of time, do the `manual` and `partly` steps first.
+
 ## Automated tests
 
 | When | Run | Expected |
@@ -49,6 +54,7 @@ line here, with a matching page in [features/](using-the-pages.md) saying what i
 | (none) | CI on Linux: every test but the PDF and one-page ones, plus Storybook | `check` and `storybook` pass |
 | `full-tests` | Also the whole suite on macOS | A `full` job passes too. Use it for document, rendering or font changes, and before a version |
 | `skip-tests` | No tests and no Storybook build; lint, types, changelog and audit still run | For changes that can't break anything, such as prose. `full-tests` wins over it |
+| `visual-check` | Also runs the visual walkthrough on macOS and attaches the report to the run | A `visual` job; download `walkthrough` and open `report.html` |
 | `automerge` | Squash-merges once the jobs pass, then runs CI and publishes the demo from `main` | The pull request is merged with no click |
 
 Only people with triage access can add labels. `automerge` leaves forks and drafts alone. It can't merge a change to
@@ -63,6 +69,22 @@ Rules for writing them:
   resize, an animation or a lazy redraw. Call the handler instead.
 - A test that fails only now and then is a bug: note it on the flaky-test issue, don't only rerun it.
 - Never put real details in a test.
+
+## Visual walkthrough (opt-in)
+
+```
+make walkthrough                                                    # every step; several minutes
+node --experimental-websocket scripts/walkthrough/run.mjs --only prepare,results#2   # some of them
+```
+
+It does the browser steps of the guides on a throwaway home folder with made-up jobs, using real mouse and keyboard
+events, so a button covered by something else fails. It screenshots each step, records console errors and writes
+`walkthrough-out/report.html`. Nothing else runs it: ask with the command or the `visual-check` label. A step named
+`results#6` is the sixth step of [testing/results.md](testing/results.md), counted across its tables. **Look through
+the screenshots:** a step can pass and still look wrong. It does not cover the demo, a page opened from disk, or
+Chrome's file pickers.
+
+Needs Node 20.10 or later.
 
 ## Manual tests
 

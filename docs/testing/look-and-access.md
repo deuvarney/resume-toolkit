@@ -14,12 +14,12 @@ uv run pytest packages/outputs/tests/test_viewer_a11y.py
 
 ### Every page
 
-| # | Do this | Expected result |
-|---|---|---|
-| 1 | Look at each page at desktop and tablet width | Nothing overlaps, is cut off or scrolls sideways |
-| 2 | Switch the theme between System, Light and Dark | Text stays readable, dialogs included |
-| 3 | Tab through a page, open a dialog, press Escape | Focus is always visible; the dialog closes and focus returns |
-| 4 | Keep the console open | No errors |
+| # | Do this | Expected result | Automated by |
+|---|---|---|---|
+| 1 | Look at each page at desktop and tablet width | Nothing overlaps, is cut off or scrolls sideways | partly: `viewer_redesign::nothing_is_wider_than_a_narrow_screen` |
+| 2 | Switch the theme between System, Light and Dark | Text stays readable, dialogs included | `viewer_a11y::theme_switch_sets_and_keeps_the_choice`, `viewer_a11y::axe_passes_with_each_forced_theme` |
+| 3 | Tab through a page, open a dialog, press Escape | Focus is always visible; the dialog closes and focus returns | `viewer_a11y::dialog_takes_focus_and_gives_it_back_to_its_opener` |
+| 4 | Keep the console open | No errors | manual |
 
 ## Not covered by the automated tests
 

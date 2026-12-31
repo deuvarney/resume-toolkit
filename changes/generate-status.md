@@ -1,0 +1,1 @@
+- **Server**: the status line after **Generate PDF** says so, instead of "render finished".

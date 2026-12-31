@@ -28,6 +28,7 @@ htmlcov/
 .ruff_cache/
 /demo-site/
 /demo-homes/
+/walkthrough-out/
 
 # --- Storybook (storybook/) ---------------------------------------------------
 node_modules/

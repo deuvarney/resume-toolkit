@@ -6,6 +6,7 @@
 # Pull request labels (only people with triage access can add them):
 #   full-tests   also run the whole suite on macOS, which includes the PDF and one-page tests
 #   skip-tests   no tests: lint, format, types, changelog and dependency audit only (full-tests wins)
+#   visual-check also run the visual walkthrough and attach its screenshots and report to the run
 #   automerge    squash-merge once every job here has passed, then run ci and pages on main
 # docs/new-version-testing.md, "Pull request labels".
 name: ci
@@ -105,10 +106,31 @@ jobs:
         env:
           REQUIRE_CHROME: "1"
 
+  # The testing guide's steps in a real browser, with screenshots to look at (scripts/walkthrough). Opt-in: slow.
+  visual:
+    if: contains(github.event.pull_request.labels.*.name, 'visual-check')
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: make walkthrough
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: walkthrough
+          path: walkthrough-out
+
   # Not GitHub's own auto-merge: that needs branch protection. Never for a fork or a draft. A pull request that
   # changes a workflow file can't be merged with this token: merge it by hand.
   automerge:
-    needs: [check, storybook, full]
+    needs: [check, storybook, full, visual]
     if: >-
       always() && github.event_name == 'pull_request' &&
       contains(github.event.pull_request.labels.*.name, 'automerge') &&

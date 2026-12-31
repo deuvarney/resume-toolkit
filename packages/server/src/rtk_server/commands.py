@@ -34,12 +34,21 @@ class Busy(BadRequest):
     """Another command is still running."""
 
 
+def under_home(paths: Paths, name: str) -> Path | None:
+    """`name` as a path under tailored/ or base/, or None if it leads anywhere else. It keeps the home folder
+    as written: a home reached through a link would otherwise no longer look like it holds its own files."""
+    path = Path(os.path.normpath(paths.home / name))
+    real = path.resolve()
+    inside = any(real.is_relative_to(folder.resolve()) for folder in (paths.tailored, paths.base))
+    return path if inside and path.is_relative_to(os.path.normpath(paths.home)) else None
+
+
 def document(paths: Paths, name: Any) -> Path:
     """A resume or letter .txt under tailored/ or base/."""
     if not isinstance(name, str) or not name.endswith(".txt"):
         raise BadRequest("pick a .txt document")
-    path = (paths.home / name).resolve()
-    if not any(path.is_relative_to(folder.resolve()) for folder in (paths.tailored, paths.base)) or not path.is_file():
+    path = under_home(paths, name)
+    if path is None or not path.is_file():
         raise BadRequest(f"{name} isn't a document under tailored/ or base/")
     return path
 

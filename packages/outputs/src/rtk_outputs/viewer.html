@@ -2463,12 +2463,14 @@ async function loadLog() {
       if (!headerProblem("applications", text)) {
         const header = recs.length ? recs[0].fields.map(x => x.trim()) : LOG_COLS;
         LOG = {rows: recs.slice(1).map((r, i) => ({...rowObj(header, r.fields), _n: i + 1})), from: "file"};
+        appsMenuOption();
         return LOG;
       }
     }
   } catch (e) { /* fall back to the snapshot */ }
   const d = LOGDATA();
   LOG = d && d.exists ? {rows: d.rows.map(r => ({...r})), from: "snapshot", generated: d.generated} : {rows: [], from: "none"};
+  appsMenuOption();
   return LOG;
 }
 const normCo = s => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ")
