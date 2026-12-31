@@ -380,3 +380,27 @@ def test_the_posting_tab_compares_a_base_document_with_a_listed_job(run_page):
     )
     assert "Choose one of the demo's jobs" in got["note"]
     assert got["named"] == ["React"] and got["unnamed"] == ["Cobol"] and got["sum"].startswith("1 of 2 ")
+
+
+def test_the_documents_page_has_its_own_tour_that_points_at_what_is_seen(run_page):
+    got = run_page_editor(
+        run_page,
+        f"""
+        (0, eval)({json.dumps((DEMO_DIR / "demo.js").read_text())});
+        T.click('#demo-tour-go');
+        const card = await T.wait('#demo-tour-card'), seen = [], small = [];
+        for (let i = 0; i < 15; i++) {{
+          await T.sleep(50);
+          const title = card.querySelector('h2').textContent, r = T.$('#demo-tour-spot').getBoundingClientRect();
+          seen.push(title);
+          if (r.width < 20 || r.height < 20) small.push(title);
+          const next = [...card.querySelectorAll('button')].find(x => /^(Next|Done)$/.test(x.textContent));
+          if (next.textContent === 'Done') break;
+          next.click();
+        }}
+        return {{seen, small}};
+        """,
+        {},
+    )
+    assert got["seen"][:2] == ["Documents", "Pick a document"] and got["seen"][-1] == "The printed page"
+    assert {"Checks", "Compare", "Posting"} <= set(got["seen"]) and got["small"] == []
