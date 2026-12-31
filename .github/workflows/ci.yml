@@ -2,15 +2,32 @@
 # data exists there (user/ and CLAUDE.local.md are git-ignored), so the baseline
 # and privacy tests skip themselves. Chrome is installed for the results-page
 # tests; the PDF tests (macOS Quick Look) still skip on Linux.
+#
+# Pull request labels (only people with triage access can add them):
+#   full-tests   also run the whole suite on macOS, which includes the PDF and one-page tests
+#   skip-tests   no tests: lint, format, types, changelog and dependency audit only (full-tests wins)
+#   automerge    squash-merge once every job here has passed, then run ci and pages on main
+# docs/testing.md, "Pull request labels".
 name: ci
 
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  workflow_dispatch:   # automerge starts this on main: its own merge doesn't
 
 permissions:
   contents: read
+
+concurrency:   # a new push or label replaces the run it makes stale; runs on main are never cancelled
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  SKIP_TESTS: >-
+    ${{ contains(github.event.pull_request.labels.*.name, 'skip-tests')
+    && !contains(github.event.pull_request.labels.*.name, 'full-tests') }}
 
 jobs:
   check:
@@ -26,11 +43,16 @@ jobs:
       - name: Install (exactly what uv.lock says)
         run: uv sync --locked
       - name: Chrome for the results-page tests
+        if: env.SKIP_TESTS != 'true'
         id: chrome
         uses: browser-actions/setup-chrome@c785b87e244131f27c9f19c1a33e2ead956ab7ce # v1
         with:
           chrome-version: stable
+      - name: Lint, format, types (tests skipped by label)
+        if: env.SKIP_TESTS == 'true'
+        run: make lint types
       - name: Lint, format, types, tests
+        if: env.SKIP_TESTS != 'true'
         run: make ci
         env:
           CHROME: ${{ steps.chrome.outputs.chrome-path }}
@@ -44,7 +66,10 @@ jobs:
   # Storybook imports the pages' own files, so a change there can break a story. The demo's own build is
   # covered by tests/test_demo.py (the real one reads public job boards, so it only runs in pages.yml).
   storybook:
-    if: github.event_name == 'pull_request'
+    if: >-
+      github.event_name == 'pull_request' &&
+      (!contains(github.event.pull_request.labels.*.name, 'skip-tests') ||
+      contains(github.event.pull_request.labels.*.name, 'full-tests'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -63,3 +88,49 @@ jobs:
         run: |
           npm ci --no-fund --no-audit
           npm run build
+
+  # The whole suite where the documents render as they do for users: Chrome with Quick Look and Avenir Next (#10).
+  full:
+    if: contains(github.event.pull_request.labels.*.name, 'full-tests')
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Every test, the PDF and one-page ones included
+        run: uv run pytest -m "not baseline" -rs
+        env:
+          REQUIRE_CHROME: "1"
+
+  # Not GitHub's own auto-merge: that needs branch protection. Never for a fork or a draft. A pull request that
+  # changes a workflow file can't be merged with this token: merge it by hand.
+  automerge:
+    needs: [check, storybook, full]
+    if: >-
+      always() && github.event_name == 'pull_request' &&
+      contains(github.event.pull_request.labels.*.name, 'automerge') &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft && github.event.pull_request.base.ref == 'main' &&
+      needs.check.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write   # to start ci and pages on main
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Merge exactly the commit that was checked
+        run: >
+          gh pr merge ${{ github.event.pull_request.number }} --squash
+          --match-head-commit ${{ github.event.pull_request.head.sha }}
+      - name: Check and publish main
+        run: |
+          gh workflow run ci.yml --ref main
+          gh workflow run pages.yml --ref main

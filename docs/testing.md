@@ -37,9 +37,23 @@ line here. `tests/test_testing_guide.py` fails if a test file is in no guide, or
 |---|---|---|
 | While working | the command at the top of the feature's guide | All pass |
 | Every commit | the pre-commit hook (`make hooks`, once) | Privacy guard, lint, format, types, READMEs and fast tests pass |
+| A commit that needs every test | `FULL_TESTS=1 git commit` | The hook runs the whole suite instead |
 | Before a pull request | `make check` (10 to 20 minutes) | All pass, including headless Chrome and your own baselines |
 | Pull requests and `main` | CI (`make ci`) | Green, including the changelog fragment and dependency audit |
 | Before a version | `make check`, `make audit` | All pass, and CI is green on `main` |
+
+### Pull request labels
+
+| Label | What happens on GitHub | Expected result |
+|---|---|---|
+| (none) | CI on Linux: every test but the PDF and one-page ones, plus Storybook | `check` and `storybook` pass |
+| `full-tests` | Also the whole suite on macOS | A `full` job passes too. Use it for document, rendering or font changes, and before a version |
+| `skip-tests` | No tests and no Storybook build; lint, types, changelog and audit still run | For changes that can't break anything, such as prose. `full-tests` wins over it |
+| `automerge` | Squash-merges once the jobs pass, then runs CI and publishes the demo from `main` | The pull request is merged with no click |
+
+Only people with triage access can add labels. `automerge` leaves forks and drafts alone. It can't merge a change to
+`.github/workflows/`: merge that one by hand. With `skip-tests` as well, untested code reaches `main` and the demo;
+the run on `main` still tests it, but only after the merge.
 
 Rules for writing them:
 
