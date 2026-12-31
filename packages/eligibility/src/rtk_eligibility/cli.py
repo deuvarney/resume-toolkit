@@ -13,6 +13,9 @@ from .rules import check, load_profile, posting_file
 def main(argv=None):
     """Report the location verdict for saved postings, using your applicant profile."""
     argv = sys.argv[1:] if argv is None else argv
+    if "-h" in argv or "--help" in argv:
+        print(__doc__)
+        return 0
     only = None
     if argv[:1] == ["--only"]:
         only, argv = set(argv[1].split(",")), argv[2:]

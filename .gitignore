@@ -6,6 +6,8 @@
 /user/
 # Bio, contact block, employers, known issues (CLAUDE.md is the shareable part).
 CLAUDE.local.md
+# the sample `toolkit init` copies is a fictional user's, and must be tracked
+!examples/CLAUDE.local.md
 # Test baselines: built from private job data (see tests/test_baseline.py).
 /tests/baselines/
 

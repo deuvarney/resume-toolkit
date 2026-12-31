@@ -106,3 +106,11 @@ def test_links_are_kept_beside_the_form(tmp_path):
     links = [{"label": "Board", "url": "https://jobs.example/9"}, {"label": "Bad", "url": "javascript:alert(1)"}]
     forms.keep_links(paths, {**ids, "links": links})
     assert forms.find(paths, ids["url"], "", "")["links"] == [{"label": "Board", "url": "https://jobs.example/9"}]
+
+
+@pytest.mark.parametrize("answer", ["x\r## Email", "x\rStatus: used", "x\r\nSeen as: y"])
+def test_an_answer_cannot_add_lines_to_the_bank_with_a_carriage_return(tmp_path, answer):
+    paths = made(tmp_path, "Email")
+    ids = {"url": "https://boards.example/acme/jobs/1234567"}
+    with pytest.raises(forms.Refused):
+        forms.save_answer(paths, {**ids, "label": "Email", "answer": answer})

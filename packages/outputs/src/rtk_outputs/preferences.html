@@ -711,7 +711,7 @@ const SECTIONS = [
   {id: "scoring", title: "Scoring", hint: "Points for pay, workplace and fresh postings, and points off for warnings.",
     blocks: [["salary"], ["remote"], ["freshness"], ["warnings"], ["required_section"]]},
   {id: "focus", title: "Role focus", hint: "Which kinds of roles score higher or lower: title bonuses, seniority, industries, and an optional deduction " +
-    "for roles that are mainly backend (0 turns it off). Favouring or avoiding any focus both ways is planned (#17).",
+    "for roles that are mainly backend (0 turns it off). To favor or avoid any other kind of role, add it under role_focus in toolkit.toml.",
     blocks: [["title_bonus"], ["level"], ["industry"], ["backend_focus"]]},
   {id: "sources", title: "Sources", hint: "How much each of this profile's sources asks for per run. Every source keeps its own pacing floor and request cap " +
     "whatever is set here, and follows its site's terms."},
