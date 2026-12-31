@@ -300,6 +300,17 @@
       {sel: "#eng-workflows", title: "Workflows", text: "What happens during a run, and while preparing an application."},
       {sel: "#eng-roadmap", title: "What is coming", text: "Work that is planned but not built yet."}
     ],
+    editor: [
+      {sel: "nav.tabs", title: "Documents", text: "This page edits your resumes and cover letters, with the printed page beside the text. The documents here are a made-up user's, and stay in this browser."},
+      {sel: "#doc", title: "Pick a document", text: "Your base resume and letter, and the ones tailored for each company."},
+      {sel: ".head div:has(> #save)", title: "Save, copy and print", text: "Save keeps a dated backup first. A copy starts a variant, Generate PDF makes the file you send, and Mark as sent freezes it."},
+      {sel: "#text", title: "Text", text: "Plain text in the toolkit's layout. The preview follows as you type.", before: function () { click("#t-text"); }},
+      {sel: ".panel [role=tablist]", title: "Rules, layout and design", text: "Pick a set of rules for this kind of job and a page layout, tune the design, and keep the changes as rules of your own."},
+      {sel: "#p-checks", title: "Checks", text: "Length budgets and wording checks for this document, under the rules you chose.", before: function () { click("#t-checks"); }},
+      {sel: "#p-compare", title: "Compare", text: "What this document changes against your base resume or another version.", before: function () { click("#t-compare"); }},
+      {sel: "#p-posting", title: "Posting", text: "What the job posting asks for that the document names, and what it doesn't. Add only what is true.", before: function () { click("#t-posting"); }},
+      {sel: "#preview", title: "The printed page", text: "What the PDF will look like, with whether it fits.", before: function () { click("#t-text"); }}
+    ],
     prefs: [
       {sel: "nav.tabs", title: "Pages", text: "The same tabs as the results page. Jobs takes you back to the results."},
       {sel: "#demo-profilenote", title: "The demo's profiles", text: "Each choice on the results page is one of these profiles. This table says which, and what is different about each."},
@@ -367,6 +378,8 @@
       if (s.before) s.before();
       var found = document.querySelector(s.sel);
       if (!found) { go(k + (dir || 1), dir); return; }  // not on the page now: skip it
+      // a dropdown drawn by the page hides the native one: light up what is seen around it
+      while (found.parentElement && !found.closest("[hidden]") && (found.getBoundingClientRect().width < 8 || found.getBoundingClientRect().height < 8)) found = found.parentElement;
       i = k; target = found;
       title.textContent = s.title; text.textContent = s.text;
       count.textContent = "Step " + (i + 1) + " of " + steps.length;
@@ -397,6 +410,7 @@
   // The banner's button tours whatever the visitor is looking at.
   function tourForView() {
     if (page === "answers") return TOURS.answers;
+    if (page === "editor") return TOURS.editor;
     if (page === "settings") return TOURS.settings;
     if (page === "engineering") return TOURS.engineering;
     if (!isResults) return TOURS.prefs;
