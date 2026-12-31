@@ -141,7 +141,7 @@ document can be **downloaded** as plain text in the toolkit's own format (`Resum
 the browser). It is a labeled sample for a made-up user.
 
 There is a **tour for every page**: the banner's button tours what you are looking at (Jobs, Applications,
-Files, Profiles, where it also opens each settings section), and the Prepare dialog has its own
+Files, Documents, where it opens each tab, and Profiles, where it opens each settings section), and the Prepare dialog has its own
 ("Tour this"). One engine runs them all (`startTour` in `demo.js`); a step can open a tab or section first,
 and a step whose area isn't on the page is skipped.
 
