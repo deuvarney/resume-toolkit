@@ -28,6 +28,8 @@ avoids a compatibility matrix. Bump it with every change worth noting in
 Changelog entries are written as fragments in `changes/` (see `changes/README.md`),
 one file per change, and collected into `CHANGELOG.md` at release time with
 `uv run toolkit changelog --collect`.
+The release commit removes the fragments it collected, so its message needs `[skip changelog]` to pass CI's
+fragment check.
 
 Independent per-package versions only become worth it if packages are
 published separately (e.g. one plugin on PyPI). Until then, lockstep.
