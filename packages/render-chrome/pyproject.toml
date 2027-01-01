@@ -1,6 +1,6 @@
 [project]
 name = "rtk-render-chrome"
-version = "0.0.2"
+version = "0.0.3"
 description = "Renderers: PDF and PNG preview via headless Google Chrome (macOS)."
 readme = "README.md"
 requires-python = ">=3.11"

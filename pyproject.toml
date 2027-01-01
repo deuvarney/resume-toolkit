@@ -5,7 +5,7 @@
 # private config, user/toolkit.toml.
 [project]
 name = "resume-toolkit"
-version = "0.0.2"
+version = "0.0.3"
 description = "Resume tailoring, document rendering, and a pluggable job watcher."
 requires-python = ">=3.11"  # tomllib
 license = "MIT"

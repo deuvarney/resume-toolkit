@@ -1,6 +1,6 @@
 [project]
 name = "rtk-rules-default"
-version = "0.0.2"
+version = "0.0.3"
 description = "Resume and cover letter profiles: a range of rules and designs to start from."
 readme = "README.md"
 requires-python = ">=3.11"

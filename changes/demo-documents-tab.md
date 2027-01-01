@@ -1,1 +1,0 @@
-- **Demo:** the Documents tab is highlighted on the Documents page.

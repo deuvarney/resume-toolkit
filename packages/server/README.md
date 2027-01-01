@@ -61,7 +61,7 @@ layoffs_dir = "~/Documents/job-search/layoffs"
 
 ## Reference
 
-- **Distribution:** `rtk-server` 0.0.2 · import `rtk_server` · Python >=3.11
+- **Distribution:** `rtk-server` 0.0.3 · import `rtk_server` · Python >=3.11
 - **Depends on:** `rtk-apply`, `rtk-core`, `rtk-documents`, `rtk-outputs`
 - **Tests:** `uv run pytest packages/server`
 

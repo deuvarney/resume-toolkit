@@ -1,1 +1,0 @@
-- Demo: a welcome dialog with an animated walkthrough on the first visit (replay it from Settings), and an engineering page with architecture and workflow diagrams.

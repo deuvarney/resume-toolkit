@@ -21,7 +21,7 @@ Guide: [docs/writing-a-source.md](../../docs/writing-a-source.md).
 
 ## Reference
 
-- **Distribution:** `rtk-source-kit` 0.0.2 · import `rtk_source_kit` · Python >=3.11
+- **Distribution:** `rtk-source-kit` 0.0.3 · import `rtk_source_kit` · Python >=3.11
 - **Depends on:** `rtk-core`, `rtk-ats`, `rtk-eligibility`
 - **Tests:** `uv run pytest packages/source-kit`
 

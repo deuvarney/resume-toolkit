@@ -4,6 +4,183 @@ All packages share one version (see VERSIONING.md).
 
 ## Unreleased
 
+## 0.0.3 (2027-01-01)
+
+**Highlights.** A local server (`uv run toolkit-server`) with your files already connected; a document editor with
+resume and cover letter rules and layouts; application forms and answers in Prepare; editing your profile from a job
+card; role focus scoring for any kind of role; a Storybook and a fuller demo; a testing guide, a visual walkthrough
+and security reviews.
+
+**Upgrading from 0.0.2**
+
+- Run `uv sync` after pulling, and restart `toolkit-server` if it is running.
+- Your `toolkit.toml` still works (config version and plugin API are unchanged). To use role focus, add
+  `"role_focus"` to your profiles' `scorers`.
+- Some scores can drop: one tool written two ways ("Node" and "Node.js") now counts once.
+- If you set up a fresh clone of 0.0.2 and `toolkit init` crashed, that is fixed here.
+
+**All changes**
+
+- Every shipped setting explains what it does and what changing it does; tooltips set the toml key, section and default apart (#113).
+- The welcome dialog fits a tablet in landscape; dialogs size to the visible screen (#123).
+- Demo: the "Run type" picker is called "Profile" (#118).
+- Resume and cover letter profiles: a `rules` plugin kind, a default plugin with 22 to start from, your own saved from the document editor, `resume-rules`, and a checker and renderer that follow the one chosen (#124). The demo's editor offers the default profiles too. The editor has its own dropdowns, dialogs, switches, steppers, sliders, color picking and removable values, with changed settings marked.
+- **Page preview** (#124): the editor says whether the page fits, and the server's Prepare dialog previews your documents with any profile. A cover letter profile's bullet mark and name size now apply to the letter's own elements. The demo's preview uses the classic format's stylesheet and shows what each rule changes.
+- **Layouts** (#124, #130): a Layout tab with 21 resume layouts, including skills in a right or left column, header styles, heading decorations, dates on the right and a timeline line. Each is a set of design settings you can keep adjusting and save as your own; rules plugins can supply their own with `layouts()`. Prepare can preview a document in any of them.
+- **Cover letter layouts** (#135): the Layout tab offers 12 for letters too, named like the resume ones so the pair can match. **Prepare** has a clearer Fit tab, and a panel for previewing with rules and a layout, with each choice described.
+- **Editor** (#139): click a part of the page preview (or Tab to it and press Enter) to open the setting that controls it, or its line in the text.
+- **Editor** (#141, #144): asks before dropping unsaved rule, layout or design changes; the page preview rescales with the window.
+- **Dropdowns** (#145): the results and Profiles pages use the toolkit's own, like the editor. `controls.js` moved to `rtk-outputs` and is written next to the pages.
+- Tests compare the demo's preview with the real format's markup (#142), and the fits-on-one-page readout with rendered PDFs (#143).
+- **Editor: Compare and Posting tabs** (#150, #149): what a document changed against its base, and which skills a saved posting names that the document mentions or doesn't. They only report.
+- **Editor: Mark as sent** (#151): a marked document can't be saved over or rendered again (`resume-render` refuses too); Save as a copy still works. Marks are kept in `reference/sent.json`.
+- **Editor: Word copy** (#152): makes and downloads the `.docx` of the open document.
+- **Ratings and layoff notices** added on the results page are written to their file at once when it is connected (as marking a job Applied already does), with Undo; unconnected, they still wait in To save. So does a re-application added with "Add anyway". With the local server the To save button only appears if something could not be written.
+- **Local server** (#15): `uv run toolkit-server` serves the same pages from your machine with your files already connected (in any browser), and a Toolkit tab to run the watcher, redraw a day, check and render documents, read one application form and run the config and file checks. The static pages work as before without it. It listens on 127.0.0.1 only, needs the key it prints at start, and writes only the files the pages already write.
+- **Pull request labels** (#154): `full-tests` runs the whole suite on macOS, PDF and one-page tests included;
+  `skip-tests` runs no tests; `automerge` merges once checks pass. Locally, `FULL_TESTS=1 git commit` runs every test.
+- **Running the job watcher from the server** (#158): the results page moves to today and fills in as the run goes, with a progress bar and cards sliding in. The Run button spins while a run is going and reopens the log; the dialog shows no form until it ends, so a second run can't be started.
+- **Clean consoles** (#162, #163): asking the server for an optional file is no longer an error, and previews are given no scripts to block.
+- **Demo** (#164): the combined view of the profiles says what it is.
+- **Tighter job cards**: score and salary share a line, status chips sit with location and dates, and rows are closer together.
+- **Storybook** shows the results page in each state (cards, edit mode, the dialogs, description highlights, What's new), with made-up jobs.
+- **Edit your profile from the results page** (#165): a pencil turns on edit mode, where a skill, a location or a title's words open what you can say about them, for every profile or chosen ones. While editing, warnings, "less preferred" notes and rejected or outside-the-US jobs have their own "Change…" buttons. An open description colours in what your profile says about, and selected words can be filed as a skill, a title phrase or a place. Changes go to toolkit.toml (home states to the applicant profile) with a backup and undo. The server now lets the pages read and write the applicant profile.
+- **What's new** (#166): an animated slideshow with a picture per feature, opened from a settings menu (in the demo, the Settings page) and shown once per browser to someone who has used the pages and again when the highlights change; a releases page lists earlier versions.
+- A new `role_focus` scorer (#17, #107): name the kinds of role you want more or less of, in your own words,
+  for any field. It starts empty, and `backend_focus` is unchanged.
+- **Security review** (#170): a checklist in `docs/security.md`, part of cutting a version. Fixed: a feed's company or title
+  can't start like a spreadsheet formula in the application log; the server sandboxes rendered documents; third-party
+  CI actions are pinned.
+- **Prepare shows the application form** (#196): after you ask for one job's form, its questions appear in Prepare with\n  your saved answers and what is left to you. A form already read shows without asking again.\n
+- The posting is matched by best fit (title, location, posting date), with what differs from the job's card
+  marked (salary included) and the other candidates linked. Every place the job is listed is linked and saved
+  beside the form. Answers can be added or edited in place; questions that are yours alone (demographic,
+  consent) are never saved.
+- Prepare has a Fit tab, as the demo does, and the demo shows the same matching panel and question groups. Without
+  a server, the copied fetch command carries the company, title, location and date for the same best match.
+- **New setups**: the privacy check no longer fails after `toolkit init` on the sample files' made-up names. It looks for what you have changed in them (#217).
+- **Accessibility pass** (#26): axe-core runs in the page tests (tests only, vendored
+  under `packages/outputs/tests/vendor/`) on every page, dialog, menu and the calendar
+  in both themes, with no serious or critical findings left. Fixed: muted-text and
+  count contrast in both themes, the calendar as a real grid (rows, column headers,
+  day labels that match what's shown), labels that hid visible text (snooze, follow-up
+  chips), focusable scroll areas, a "No rating" icon role. Added: a skip link on each
+  page, keyboard Up/Down/Home/End/Escape in menus, skill-chip meanings in text (✗ / ⚑
+  and screen-reader words), live runs announced by phase instead of every count, a
+  switch to turn single-key shortcuts off, and reduced motion for every animation.
+- **Theme switch**: System / Light / Dark in the top bar of every page, kept per
+  browser (`rtk.theme`), applied before the first paint; native controls follow it.
+- **Fix: backups and connections made right after opening a page** were overwritten
+  when the browser's storage answered late (common on `file://` pages): stored backups
+  are now merged in by time, and a connection made in the meantime is kept.
+- **Results page redesign** (#92): one shared stylesheet, `shared.css` (type scale,
+  spacing tokens, buttons, inputs, badges, ⓘ tooltips, dialogs), now used by the
+  results, Applications, Files and preferences pages; the viewer output writes it next
+  to `shared.js`.
+  - Page tabs: Jobs · Applications · Files · Preferences (`#applications`, `#files`).
+    One toolbar row: dates, Group by, search, sort, Filters, Views, Companies; the counts
+    are one row of small chips (still quick filters); run details fold.
+  - A **date calendar** replaces the Day menu: a month view with a dot under each date
+    that has data (found days, or posting days from `data/dates.json` when grouping by
+    posting date), sized and counted by jobs, the newest run's days marked; click a day,
+    click another for the range, Cmd/Ctrl-click to add or remove days, or drag; presets
+    Today, Last 7 days, This week, ★ Marked; full keyboard support. The pick goes in the
+    URL: a day, `from..to`, or a list `#2026-12-19,2026-12-21` (the range loader accepts
+    lists; each job once). Old links keep working; a day without data shows as empty.
+  - Cards: score badge and salary on the side; status chips (new, applied, warnings)
+    apart from quieter facts (workplace, location, level, dates); the score's main
+    reasons in whole words with "why this score" for the full list; three labeled
+    actions (Open, Prepare, Note) and a More menu (description, saved posting, company
+    site, compare, tailoring request, research links, snooze); marks set apart.
+    Shortcuts unchanged.
+  - Dialogs: focus starts on the first control (not Close, no highlight), a one-line
+    intro with ⓘ for the rest, the main action disabled when there's nothing to do,
+    Filters in foldable sections that say what each is set to, a footer that's always
+    visible, and the page behind doesn't scroll.
+  - Applications page: statuses grouped (Active · Interviewing · Closed, from the log's
+    own spellings) plus "need a follow-up" and "due"; the status is a coloured pill
+    you click to change; the follow-up is a small chip that opens its date, suggestion,
+    reminder and Clear; Applied and Updated share a column.
+  - **Files page** (`#files`, replacing the "Your files" dialog): the home folder
+    connection, then the application log, company ratings, layoffs file, page data
+    (`marks.json`) and `toolkit.toml`, each with its path, status (via the folder, via
+    its own file, not connected, permission needed, missing), when this browser last
+    read and wrote it, the header check, its backups (dated copies beside it; versions
+    in this browser with Download and Restore, which asks first and backs up the
+    current text) and Choose / Allow / Disconnect. To save's "Connect your files", the
+    Applications page and the preferences page ("All files…") open it. One handle store
+    for both pages (`shared.js`).
+  - Narrow screens: no horizontal scrolling; header, tabs, toolbar, cards, tables and the
+    calendar reflow.
+- **Preferences page**: each plugin's settings are a block of their own, with clearer
+  section and block headings and more room between them.
+- **Using the pages** (#97): a short guide in `docs/using-the-pages.md`, and backup notes in the README (#98).
+- **Storybook is built on pull requests** (#146).
+- **Chrome gets a second go** (#99): when a PDF or PNG render produces nothing in time on a busy machine, it is tried once more.
+- The Applications tab count now updates as soon as a job is added to the log.
+- **Answers page, document views and Next steps in the demo** (#105, #110): a prototype of viewing and editing the answer bank per profile, a queue of questions waiting for an answer (four wait, the rest are already answered), and the base resume and cover letter shown as documents with an editor that previews as you type, a rendered-markdown skills export, a resume import with a drop zone, and downloads, all on the demo's pretend disk and in the toolkit's own answer-file format. Prepare answers from that bank (using the profile a job came from) and tailors from the base resume on the disk. A "Next steps" panel guides a visitor one step at a time. The demo opens in the light theme. The page-test harness can now serve a page's own HTML. Fixes a demo helper that set `disabled="null"` for a null attribute. The demo gets a Settings page behind a gear button (theme switch, Next steps options, reset the list or the whole demo), and the Next steps panel keeps a collapsed list of finished steps with "Do it again".
+- **Description button** (demo site): a job card's description toggle is now its own labeled button beside Prepare and Note, no longer the first item of the More menu. The `d` shortcut is unchanged.
+- **Demo:** the Documents tab is highlighted on the Documents page.
+- Demo: a Documents page, the local server's editor on sample documents with a simplified preview and checks.
+- **Preferences page tabs** (demo site): the preferences page now has the same page tabs as the results page (Jobs, Applications, Files, Preferences), replacing the "Results" button, so navigation stays in one place. The tab styles moved into `shared.css`.
+- **Results toolbar** (demo site): the count line ("Showing all N jobs…") moved beside the quick filters and was shortened, the run-details summary lists only what was dropped (rejected on stack, outside the US), and its details open as a small popover instead of pushing the page down.
+- Demo: the Documents page has its own tour, and a tour step on a dropdown now lights up the dropdown
+  (the Profiles tour's third step pointed at nothing).
+- Demo: a welcome dialog with an animated walkthrough on the first visit (replay it from Settings), and an engineering page with architecture and workflow diagrams.
+- **Dropdowns**: the list opens over the page, so one near the bottom of a table or dialog is no longer cut off or scrolled inside it.
+- **Results page**: the latest day is no longer empty when a run found jobs but none were posted that day, as just after midnight. It shows what the run found and says so.
+- **Server**: the status line after **Generate PDF** says so, instead of "render finished".
+- **Server**: documents work again when the home folder, or `base/` or `tailored/` in it, is reached through a
+  link (a synced folder, say). The document list failed with an error, so the editor and Toolkit page were empty.
+- **A stray "null" on the results page** (#103): the Views dialog showed the word "null" under "No saved views yet", and the "your filters hide all jobs" message ended with "null" when there was no search term. `replaceChildren()` writes the word for a `null` argument; both calls now pass nothing instead.
+- **Scoring**: one tool written two ways ("Node" and "Node.js", "Postgres" and "PostgreSQL") counts once, so a single mention no longer earns points twice.
+- **Posting tab**: a base document, or a company with no saved posting, can be checked against a recent saved job;\n  a loading spinner and clearer empty and result states. In the demo it works with the listed jobs.\n
+- **Preferences page, redesigned**: sections with a side navigation (tabs on narrow
+  screens), a settings search and a "Changed only" filter; a coloured, labelled badge
+  and legend for where each value comes from (default, your `[plugins]`, a profile,
+  unsaved, a problem); help in ⓘ tooltips; plumbing (URLs, files, caches, back-off)
+  under Advanced; a type scale, spacing scale and one button system in light and dark.
+  A **regex tester** behind every pattern setting (Python syntax translated where it
+  can be, what JavaScript can't run the same way said; highlights your own text and
+  counts matches in saved titles or postings; "Use this pattern"). A **save bar** and
+  **Review & save** dialog (Cmd/Ctrl+S) listing each change with its target table and
+  what it adds or removes, an editable changelog line, Save / Copy snippet / Copy
+  command. Generic role **templates** for new profiles: Blank, Frontend-leaning,
+  Full-stack balanced, Backend-leaning, Platform / DevOps, Data / ML, Mobile.
+- **Settings schema**: a type a plugin declares now overrides the "advanced" flag
+  inferred from a bare default (`[]`), so "Skills you have" and "Common skills" show up
+  front instead of under Advanced.
+- **Results page wording and the Prepare button**: the Prepare button on a job card is now a filled primary button, so the most useful action stands out. Texts that said "Claude Code" (copy-request buttons, toasts, tips and dialog notes) now say "your agent". In the demo's Next steps panel, opening a step's page finishes that step, and an open panel and its count follow the state instead of going stale.
+- **Preferences page renamed "Profiles" and scoring groups collapsed**: the page's visible name (title, heading and tab on the results and settings pages) is now "Profiles" (the file is still `preferences.html`). Each scoring group is a collapsed card whose summary shows "All defaults" or the values you set, with Expand all / Collapse all; searching opens the groups that match.
+- **Releases from tags**: pushing a `vX.Y.Z` tag publishes the GitHub release with that version's changelog section.
+- **Toolkit page**: **Run problems** no longer reports a waiting job page when none is waiting, and names the source and try count when one is.
+- **Run banner**: says how many new jobs are matches and how many were rejected, so it agrees with the pills.
+- **Saved answers**: a pasted answer can no longer add headings or fields to the answer bank by using a carriage
+  return in place of a new line.
+- Local server: a document editor with live preview, lengths and checks; Prepare reads a job's application form; run the watcher from the results page; the config is checked after saving Profiles; run problems, log tidying, catalog growth and first-time setup on the Toolkit tab.
+- Local server: a clearer run form with sources to tick, documents listed by company, colored output in a panel that stays in view, and no replace question unless a document was probably sent (the old PDF is kept in previous/). `ats fetch --company --title` finds a role on the company's public board when the link doesn't work.
+- **Edit profile**: a choice's explanation wraps inside the dialog instead of running off the screen.
+- **Storybook**: the controls, shared styles and page layouts on their own (`storybook/`). The demo site publishes it and links to it from the page footer.
+- **Browse terms** (#103): the preferences page's write-in lists get a "Browse terms…" button beside Add, so you don't have to type everything: skills (yours, common, counted tools), unwanted and flagged stacks, title words (unwanted, area, role) and title bonus words, the wording check's banned words and shared-credit phrases, and the application statuses that count as stale. It opens a dialog with a catalog for that kind of list (800+ technologies, 140+ title words, filler words, credit phrases, statuses), a search box that also takes a new term, a letter rail that follows the list, and filters for the terms your other profiles use, the skills seen in saved postings, and what you have selected. Several terms are added at once; ones already in the list show as added. The dealbreakers that reject a job from its title can only name an existing dealbreaker, so that list offers just those. The catalogs are `terms.js`, copied next to the pages.
+- **Testing guide**: one file per feature in `docs/testing/`, with manual steps, expected results and the
+  automated tests, and a test that keeps it current.
+- **Feature docs**: `docs/features/` describes each feature, indexed by `docs/using-the-pages.md`.
+- **Profiles page**: the Role focus text no longer calls two-way focus "planned"; it points to `role_focus`.
+- Toolkit page: the list of resumes and cover letters scrolls within its own box, companies run from A to Z,
+  and letters down the side jump to them.
+- **New users**: `toolkit init` no longer crashes on a fresh clone. The sample `CLAUDE.local.md` it copies was
+  never committed.
+- **Help**: `eligibility --help` prints help instead of failing, and `resume-render --help` names the config section.
+- **Toolkit page**: two columns, checks and upkeep as a described list, and run problems set apart when there are any.
+  "Render" is now "Generate PDF".
+- **Attention dot**: the Files tab (Toolkit on the server) shows a pulsing dot when a file needs you or rows wait to be saved.
+- **Command output** lines up in columns, counts errors and warnings, can be copied, and can be resized. Each check and upkeep
+  item has an explanation.
+- **Edit profile** dialogs name what is being edited: skill, title, location or setting.
+- **Demo tour**: the curtain covers the whole page however far you scroll, and the tour card stays on screen.
+- **Visual walkthrough** (opt-in): `make walkthrough`, or the `visual-check` label, does the testing guide's browser
+  steps with real clicks, screenshots each one and writes a report.
+
 ## 0.0.2 (2026-12-27)
 
 - **Changelog fragments** (#21): each change adds `changes/<issue-or-slug>.md`

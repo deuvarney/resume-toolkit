@@ -13,7 +13,7 @@ check on the company's own text, and maps every question to your answer bank
 
 ## Reference
 
-- **Distribution:** `rtk-apply` 0.0.2 · import `rtk_apply` · Python >=3.11
+- **Distribution:** `rtk-apply` 0.0.3 · import `rtk_apply` · Python >=3.11
 - **Depends on:** `rtk-core`, `rtk-ats`, `rtk-eligibility`, `rtk-checks`
 - **Tests:** `uv run pytest packages/apply`
 

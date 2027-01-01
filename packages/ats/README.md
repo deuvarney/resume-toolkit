@@ -12,7 +12,7 @@ reruns cost nothing.
 
 ## Reference
 
-- **Distribution:** `rtk-ats` 0.0.2 · import `rtk_ats` · Python >=3.11
+- **Distribution:** `rtk-ats` 0.0.3 · import `rtk_ats` · Python >=3.11
 - **Depends on:** `rtk-core`
 - **Tests:** `uv run pytest packages/ats`
 

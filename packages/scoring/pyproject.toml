@@ -1,6 +1,6 @@
 [project]
 name = "rtk-scoring"
-version = "0.0.2"
+version = "0.0.3"
 description = "Fit-score components: salary, skills, level, remote, freshness, warnings, past applications."
 readme = "README.md"
 requires-python = ">=3.11"

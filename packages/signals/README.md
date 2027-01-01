@@ -13,7 +13,7 @@ download into `user/reference/layoffs/`. Ratings expire after `stale_after_days`
 
 ## Reference
 
-- **Distribution:** `rtk-signals` 0.0.2 · import `rtk_signals` · Python >=3.11
+- **Distribution:** `rtk-signals` 0.0.3 · import `rtk_signals` · Python >=3.11
 - **Depends on:** `rtk-core`
 - **Tests:** `uv run pytest packages/signals`
 

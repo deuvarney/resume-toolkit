@@ -4,7 +4,7 @@ Four things carry a version. Each answers a different question.
 
 | What | Where | Question it answers | Today |
 |---|---|---|---|
-| **Package version** | every `packages/*/pyproject.toml`, `rtk_core.__version__` | which code is this? | `0.0.1`, all packages together |
+| **Package version** | every `packages/*/pyproject.toml`, `rtk_core.__version__` | which code is this? | `0.0.3`, all packages together |
 | **Plugin API** | `rtk_core.PLUGIN_API`; each plugin's `api = N` | will this plugin work with this core? | `1` |
 | **Config version** | `config_version` in `user/toolkit.toml`; `rtk_core.CONFIG_VERSION` | can this code read my config? | `1` |
 | **Python** | `requires-python` in each `pyproject.toml` | which interpreters are supported? | `>=3.11` (3.12 tested) |
@@ -28,6 +28,8 @@ avoids a compatibility matrix. Bump it with every change worth noting in
 Changelog entries are written as fragments in `changes/` (see `changes/README.md`),
 one file per change, and collected into `CHANGELOG.md` at release time with
 `uv run toolkit changelog --collect`.
+The release commit removes the fragments it collected, so its message needs `[skip changelog]` to pass CI's
+fragment check.
 
 Independent per-package versions only become worth it if packages are
 published separately (e.g. one plugin on PyPI). Until then, lockstep.

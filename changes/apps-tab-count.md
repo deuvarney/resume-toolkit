@@ -1,1 +1,0 @@
-- The Applications tab count now updates as soon as a job is added to the log.

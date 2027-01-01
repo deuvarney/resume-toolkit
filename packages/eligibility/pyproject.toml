@@ -1,6 +1,6 @@
 [project]
 name = "rtk-eligibility"
-version = "0.0.2"
+version = "0.0.3"
 description = "Job check: can you be hired from one of your home states?"
 readme = "README.md"
 requires-python = ">=3.11"

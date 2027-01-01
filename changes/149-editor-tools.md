@@ -1,3 +1,0 @@
-- **Editor: Compare and Posting tabs** (#150, #149): what a document changed against its base, and which skills a saved posting names that the document mentions or doesn't. They only report.
-- **Editor: Mark as sent** (#151): a marked document can't be saved over or rendered again (`resume-render` refuses too); Save as a copy still works. Marks are kept in `reference/sent.json`.
-- **Editor: Word copy** (#152): makes and downloads the `.docx` of the open document.

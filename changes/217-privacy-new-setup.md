@@ -1,1 +1,0 @@
-- **New setups**: the privacy check no longer fails after `toolkit init` on the sample files' made-up names. It looks for what you have changed in them (#217).

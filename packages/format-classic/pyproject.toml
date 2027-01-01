@@ -1,6 +1,6 @@
 [project]
 name = "rtk-format-classic"
-version = "0.0.2"
+version = "0.0.3"
 description = "Document format: the classic one-page resume and cover letter (Google Docs style)."
 readme = "README.md"
 requires-python = ">=3.11"

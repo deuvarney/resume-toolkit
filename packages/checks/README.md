@@ -14,7 +14,7 @@ All patterns are settings in `user/toolkit.toml`; this package holds only the lo
 
 ## Reference
 
-- **Distribution:** `rtk-checks` 0.0.2 · import `rtk_checks` · Python >=3.11
+- **Distribution:** `rtk-checks` 0.0.3 · import `rtk_checks` · Python >=3.11
 - **Depends on:** `rtk-core`
 - **Tests:** `uv run pytest packages/checks`
 

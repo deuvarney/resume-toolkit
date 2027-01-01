@@ -7,7 +7,7 @@ Versions (see VERSIONING.md):
   CONFIG_VERSION  the layout of user/toolkit.toml; older files get a clear message
 """
 
-__version__ = "0.0.2"
+__version__ = "0.0.3"
 PLUGIN_API = 1
 SUPPORTED_PLUGIN_APIS = frozenset({1})
 CONFIG_VERSION = 1

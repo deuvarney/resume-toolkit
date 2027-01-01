@@ -19,7 +19,7 @@ See VERSIONING.md at the repo root for how the three version numbers here are us
 
 ## Reference
 
-- **Distribution:** `rtk-core` 0.0.2 · import `rtk_core` · Python >=3.11
+- **Distribution:** `rtk-core` 0.0.3 · import `rtk_core` · Python >=3.11
 - **Depends on:** `rich-argparse`
 - **Tests:** `uv run pytest packages/core`
 
