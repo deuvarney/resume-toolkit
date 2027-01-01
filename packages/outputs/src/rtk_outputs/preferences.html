@@ -1443,8 +1443,10 @@ function previewContent() {
     if (!line || /barely named/.test(line)) continue;
     const old = Number((/^\+(\d+)/.exec(line) || [0, 0])[1]);
     const names = [...new Set([...(j.my_skills || []), ...(j.skills || [])])].filter(s => mine.has(String(s).toLowerCase()));
-    const counted = names.filter(s => !common.has(s.toLowerCase())).length;
-    const pts = Math.min(cap, each * counted + cp * (names.length - counted));
+    // one tool however it is written, as the skills scorer counts it (Node and Node.js)
+    const tools = list => new Set(list.map(s => s.toLowerCase().replace(/\.js$/, "").replace(/^postgres$/, "postgresql"))).size;
+    const counted = tools(names.filter(s => !common.has(s.toLowerCase())));
+    const pts = Math.min(cap, each * counted + cp * tools(names.filter(s => common.has(s.toLowerCase()))));
     const to = Math.max(0, Math.min(100, (j.score || 0) - old + pts));
     if (to !== j.score) moves.push({j, from: j.score, to});
   }

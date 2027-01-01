@@ -16,7 +16,8 @@ Every job is first checked, then scored from 0 to 100. **Why this score** on a c
 
 Points come from pay, the skills you have, level, title and industry bonuses, remote work and freshness, less
 points for warnings, a past application and a missing requirements section. Each has its own section in
-`toolkit.toml`, and most are on the [Profiles page](profiles.md).
+`toolkit.toml`, and most are on the [Profiles page](profiles.md). One tool written two ways ("Node" and "Node.js",
+"Postgres" and "PostgreSQL") counts once.
 
 ## Role focus
 
