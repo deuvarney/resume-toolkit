@@ -38,7 +38,7 @@ class Walkthrough(Source):
         for n, (title, company, location, salary, _) in enumerate(JOBS):
             jobs.append({"id": f"walkthrough:{n}", "source": self.name, "title": title, "company": company,
                          "url": f"https://example.com/jobs/{n}", "location": location,
-                         "workplace": "Remote", "level": "", "salary": salary, "posted": "2 Hours Ago",
+                         "workplace": "Remote", "level": "", "salary": salary, "posted": "0 Minutes Ago",  # on the run's own day: two hours old is yesterday, just after midnight
                          "top_skills": "", "industries": [], "is_us": "United States" in location})
         yield Page(1, 1, jobs)
 

@@ -3324,7 +3324,13 @@ function composeFrom(key, from, to) {
       jobs.push(fd === home ? j : {...j, is_new: false});
     }
   }
-  const by = F.by === "posted" ? "by posting date" : "by day found";
+  // Just after midnight, or when a run only turns up older postings, nothing was posted on the day
+  // it ran. The latest day then shows what that run found, not an empty page.
+  let by = F.by === "posted" ? "by posting date" : "by day found";
+  if (F.by === "posted" && !range && !jobs.length && key === latestDay() && ((JOBWATCH[key] || {}).jobs || []).length) {
+    jobs.push(...prepDay(JOBWATCH[key]).jobs);
+    by = "found that day (none posted on it)";
+  }
   const H = home && JOBWATCH[home];
   return {day: key, label: list ? `${dayLabel(key)} · ${by}` : range ? `${shortDay(from)} – ${shortDay(to)} · ${by}` : `${key} · ${by}`, composite: true,
     jobs, runs: H ? H.runs : [], errors: H ? H.errors : [], error_jobs: H ? H.error_jobs || [] : [],

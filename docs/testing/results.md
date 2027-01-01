@@ -36,6 +36,7 @@ uv run pytest packages/outputs/tests/test_viewer.py packages/outputs/tests/test_
 | 4 | Choose **Compare** on two cards | They are shown side by side with differing rows highlighted | `viewer_views::compare_two_jobs_side_by_side` |
 | 5 | **Snooze company…** | Its jobs are hidden for the time chosen | `viewer_cardtools::snooze_from_the_card_and_unsnooze_in_companies` |
 | 6 | Press `?`, then `j`, `k`, `n` and `Esc` | The shortcut list; the next and previous job; a note box; it closes | partly: `viewer_cardtools::shortcut_list_and_no_shortcuts_while_typing` |
+| 7 | Open the page after a run whose jobs were all posted before today (just after midnight) | Today shows them, and the heading says none were posted on it | `viewer_dates::the_latest_day_shows_its_finds_when_none_were_posted_that_day` |
 
 ## Not covered by the automated tests
 

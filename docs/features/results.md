@@ -4,7 +4,8 @@ The list of jobs, at `jobs/index.html` in your home folder or at the server's ad
 
 ## Find your way
 
-- Jobs are grouped by the day they were posted (change it with **Group by**).
+- Jobs are grouped by the day they were posted (change it with **Group by**). When nothing was posted on the latest
+  day, as just after midnight, that day shows what its run found and the heading says so.
 - The pills above the list narrow it: new this run, high scores, fully remote, not applied yet, marked.
 - The date button picks a day or a range, or everything you marked.
 - **Sort**, the search box, **Filters** (score, salary, level, rating, recency) and **Views** (saved filters).
