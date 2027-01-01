@@ -61,7 +61,7 @@ jobs:
             echo "- Days: $(ls demo-site/data | grep -c '^20.*\.js$')"
             echo "- Size: $(du -sh demo-site | cut -f1)"
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: demo-site
 
