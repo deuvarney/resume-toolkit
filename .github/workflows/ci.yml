@@ -123,7 +123,7 @@ jobs:
         with:
           node-version: 22
       - run: make walkthrough
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: walkthrough
