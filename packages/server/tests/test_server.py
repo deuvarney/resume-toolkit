@@ -767,3 +767,14 @@ def test_documents_work_when_the_home_or_a_folder_in_it_is_a_link(paths, tmp_pat
             commands.document(paths, "base/../toolkit.toml")
     finally:
         srv.server_close()
+
+
+def test_a_link_in_base_that_leads_outside_is_still_not_a_document(paths, tmp_path):
+    secret = tmp_path / "elsewhere.txt"
+    secret.write_text("not yours")
+    paths.base.mkdir(parents=True, exist_ok=True)
+    (paths.base / "Linked.txt").symlink_to(secret)
+    (paths.base / "Folder").symlink_to(tmp_path)
+    for name in ("base/Linked.txt", "base/Folder/elsewhere.txt", "base/../../elsewhere.txt", str(secret)):
+        with pytest.raises(commands.BadRequest):
+            commands.document(paths, name)

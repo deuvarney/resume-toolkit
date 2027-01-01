@@ -249,6 +249,14 @@ async function step(worker, [id, title, action]) {
 }
 
 const results = [], workers = [], began = Date.now();
+// The servers are in their own process groups, so stopping this script would leave them running.
+const stop = () => {
+  for (const {chrome, server} of workers) {
+    chrome.kill();
+    try { process.kill(-server.pid); } catch (e) { /* already gone */ }
+  }
+};
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => { stop(); process.exit(130); });
 try {
   await Promise.all(Array.from({length: Math.min(JOBS, wanted.length)}, async (_, n) => {
     const worker = await start(n);

@@ -60,7 +60,9 @@ jobs:
           REQUIRE_CHROME: "1"   # the results-page tests fail instead of skipping
       - name: Changelog fragment (pull requests)
         if: github.event_name == 'pull_request'
-        run: uv run --quiet toolkit changelog --check "origin/${{ github.base_ref }}"
+        env:
+          BASE: origin/${{ github.base_ref }}   # through the environment, never pasted into the script
+        run: uv run --quiet toolkit changelog --check "$BASE"
       - name: Dependency audit
         run: make audit
 

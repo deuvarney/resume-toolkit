@@ -32,6 +32,25 @@ for your own details only works where your private files are, so it runs in the 
 
 ## Reviews
 
+### 2026-12-31 (before 0.0.3, what changed since the review below)
+
+The visual walkthrough and its CI job, the pull request labels, how the server resolves document paths, and the
+fixes made alongside them. Checked by reading the changes, with `make audit`, `npm audit` in `storybook/`, the
+privacy guard and GitHub secret scanning.
+
+| Finding | Severity | Handled |
+|---|---|---|
+| Stopping the walkthrough left its local servers running, on made-up data, each with its own key | Low | Fixed: they are stopped with it |
+| The base branch's name was pasted into a shell line in CI | Low (needs write access to name a branch) | Fixed: passed through the environment |
+| The `skip-tests` and `automerge` labels together merge without tests | Low (only people with triage access can label) | Accepted: it is what was asked for |
+| Moderate advisories in Storybook's development packages | Low | Still open (#182) |
+| Automatic dependency update alerts are off for the repository | Low | Still open: a repository setting for the owner |
+
+No findings elsewhere: a document must still really be inside `base/` or `tailored/`, whatever links lead to it,
+with a test; the workflows that run for a pull request from a fork get a read-only token; the walkthrough uses only
+the sample files, and what it uploads shows nothing else. `make audit` was clean and there were no open secret
+scanning alerts.
+
 ### 2026-12-30 (before 0.0.3, what changed since the review below)
 
 The application form lookup and answer editing in Prepare, the listing links, the Posting tab, the Toolkit page,
