@@ -107,6 +107,20 @@ def word_rx(names, flags=re.I):
     return re.compile(r"(?<![\w.#+])(?:" + alts + r")(?![\w#+])", flags) if alts else re.compile(r"(?!x)x")
 
 
+def tool_key(name):
+    """One tool however it is written: "Node" and "Node.js", "Postgres" and "PostgreSQL"."""
+    low = name.lower().removesuffix(".js")
+    return {"postgres": "postgresql"}.get(low, low)
+
+
+def once(names):
+    """`names` with each tool once, under the first spelling given."""
+    found: dict[str, str] = {}
+    for name in names:
+        found.setdefault(tool_key(name), name)
+    return list(found.values())
+
+
 class Skills(Scorer):
     settings_help = {
         "my_skills": "The technologies you have. Each one a posting names adds points; they are matched as whole words in any case.",
@@ -176,22 +190,22 @@ class Skills(Scorer):
     def annotate(self, view, job):
         if not view["skills"] and self.settings["from_description"] and view.get("description"):
             text = view["description"]
-            view["skills"] = [name for name, rx in self.each if rx.search(text)]
+            view["skills"] = once(name for name, rx in self.each if rx.search(text))
             view["skills_from"] = "description"
         view["my_skills"] = [x for x in view["skills"] if self.rx.search(x)]
 
     def tools_named(self, view, mine):
         """Distinct technologies the posting names (yours and others), common skills left out."""
         text = view.get("description") or ""
-        named = {x.lower() for x in mine if x.lower() not in self.common}
-        named |= {x.lower() for x, rx in self.tools if x.lower() not in self.common and rx.search(text)}
+        named = {tool_key(x) for x in mine if x.lower() not in self.common}
+        named |= {tool_key(x) for x, rx in self.tools if x.lower() not in self.common and rx.search(text)}
         return named
 
     def score(self, view, job):
         s = self.settings
         mine = view.get("my_skills") or [x for x in view["skills"] if self.rx.search(x)]
-        counted = [x for x in mine if x.lower() not in self.common]
-        common = [x for x in mine if x.lower() in self.common]
+        counted = once(x for x in mine if x.lower() not in self.common)  # a source's own tags can repeat a tool
+        common = once(x for x in mine if x.lower() in self.common)
         raw = s["skill_points_each"] * len(counted) + s["common_points_each"] * len(common)
         pts = min(s["skill_points_max"], raw)
         where = "the posting" if view.get("skills_from") == "description" else "top skills"

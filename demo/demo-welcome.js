@@ -254,14 +254,18 @@
     dlg = box;
     x.addEventListener("click", function () { box.close(); });
     go.addEventListener("click", function () { box.close(); });
-    var wantTour = false;
-    tour.addEventListener("click", function () { wantTour = true; box.close(); });
-    box.addEventListener("close", function () {
+    function discard() {
       clearTimeout(timer);
       box.remove();
       if (dlg === box) dlg = null;
-      if (wantTour && demo.tourThisPage) demo.tourThisPage();
+    }
+    // not left to the close event: Chrome sends that with a frame, which a headless test browser may never draw
+    tour.addEventListener("click", function () {
+      box.close();
+      discard();
+      setTimeout(function () { if (demo.tourThisPage) demo.tourThisPage(); });
     });
+    box.addEventListener("close", discard);
     document.body.append(box);
     show(0);
     box.showModal();

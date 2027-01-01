@@ -361,7 +361,7 @@ def test_verification_names_what_is_wrong(tmp_path):
 
 def test_verification_catches_long_descriptions_saved_postings_and_local_paths(tmp_path):
     out = built_site(tmp_path)
-    day = next((out / "data").glob("2*.js"))
+    day = sorted((out / "data").glob("2*.js"))[-1]  # the latest day: it has the most jobs, and this needs two
     text = day.read_text()
     data = json.loads(text.split(" = ", 2)[2].rstrip(";\n"))
     data["jobs"][0]["description"] = "x" * 400

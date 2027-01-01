@@ -1,0 +1,1 @@
+- **Results page**: the latest day is no longer empty when a run found jobs but none were posted that day, as just after midnight. It shows what the run found and says so.

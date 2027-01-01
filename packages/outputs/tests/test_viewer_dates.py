@@ -66,6 +66,18 @@ def test_sort_posted_and_found_with_undated_last(run_page, job):
     assert got == {"posted": ["b", "a", "c"], "found": ["c", "a", "b"]}
 
 
+def test_the_latest_day_shows_its_finds_when_none_were_posted_that_day(run_page, job):
+    # a run just after midnight: everything it found went up the day before
+    def late(i, day):
+        return job(id=i, company=f"Co {i}", posted_at="2026-01-04T23:00:00", found_at=f"{day}T00:30:00")
+
+    days = {D1: [late("a", D1)], D2: [late("b", D2), late("c", D2)]}
+    got = run_page(days, GO + "return {ids: T.ids(), head: T.$('#title').textContent, older: await go('" + D1 + "')};")
+    assert sorted(got["ids"]) == ["b", "c"]  # no date in the link: the latest day, and not empty
+    assert "none posted on it" in got["head"]
+    assert got["older"] == []  # an older day stays what was posted on it
+
+
 def test_old_newest_links_mean_posted(run_page, job):
     got = run_page(
         {D1: [job(id="a", company="Co A")]},

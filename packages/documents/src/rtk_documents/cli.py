@@ -1,5 +1,5 @@
 """resume-render / resume-lint: render a resume or cover letter .txt with the
-format, renderers and linters set in [documents] of user/toolkit.toml.
+format, renderers and linters set in the documents section of user/toolkit.toml.
 
     uv run resume-render user/tailored/Acme/Resume_Acme.txt        # -> .html .pdf .png .md next to it
     uv run resume-render letter.txt -o /tmp/out --renderers html,pdf,docx

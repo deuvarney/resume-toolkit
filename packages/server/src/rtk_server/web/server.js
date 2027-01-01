@@ -267,7 +267,7 @@
     p.stop.addEventListener("click", function () { api("POST", "/api/stop").then(json); });
     var say = function (text, state) { p.status.textContent = text; p.status.dataset.state = state || ""; if (p.open) p.open(); };
     function show(s) {
-      say(s.running ? "⏳ Running " + (s.name === "run" ? "the job watcher" : s.name) + "…" : s.code === 0 ? "✓ " + s.name + " finished." :
+      say(s.running ? "⏳ Running " + ({run: "the job watcher", render: "Generate PDF"}[s.name] || s.name) + "…" : s.code === 0 ? "✓ " + (s.name === "render" ? "Generate PDF" : s.name) + " finished." :
         "✕ " + s.name + " ended with code " + s.code + ".", s.running ? "" : s.code === 0 ? "ok" : "bad");
       p.stop.hidden = !s.running;
       p.out.hidden = !s.output.length;

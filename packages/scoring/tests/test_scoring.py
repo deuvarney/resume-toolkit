@@ -100,6 +100,20 @@ def test_few_tools_floor_for_postings_that_barely_name_a_stack(tmp_path):
     )
 
 
+def test_one_tool_written_two_ways_counts_once(tmp_path):
+    sk = skills(tmp_path, my_skills=["Node.js", "Node", "PostgreSQL", "Postgres", "React"])
+    v = view(description="Node.js and PostgreSQL services. React.", skills=[])
+    sk.annotate(v, {})
+    assert v["skills"] == v["my_skills"] == ["Node.js", "PostgreSQL", "React"]
+    assert sk.score(v, {}) == (18, ["+18 your stack in the posting: Node.js, PostgreSQL, React"])
+    short = view(description="Node on Postgres.", skills=[])  # either spelling alone is still found
+    sk.annotate(short, {})
+    assert short["skills"] == ["Node", "Postgres"] and sk.score(short, {})[0] == 12
+    tags = view(skills=["Node", "Node.js"])  # a source's own tags stay on the card, and count once
+    sk.annotate(tags, {})
+    assert tags["my_skills"] == ["Node", "Node.js"] and sk.score(tags, {})[0] == 6
+
+
 def test_skills_marks_yours_on_the_card(tmp_path):
     v = view(skills=["React", "Go", "Typescript"])
     Skills(sandbox(tmp_path), settings("skills")).annotate(v, {})

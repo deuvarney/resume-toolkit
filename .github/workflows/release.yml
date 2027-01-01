@@ -1,5 +1,5 @@
 # Pushing a version tag publishes its GitHub release, with that version's section of CHANGELOG.md as the notes
-# (docs/testing.md, "Cutting the version"). Nothing is published unless the tagged commit is on main and the
+# (docs/new-version-testing.md, "Cutting the version"). Nothing is published unless the tagged commit is on main and the
 # tag, the package version and the changelog agree.
 name: release
 
@@ -17,7 +17,7 @@ jobs:
     permissions:
       contents: write   # to create the release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # to see whether the tag is on main
       - name: The tagged commit is on main

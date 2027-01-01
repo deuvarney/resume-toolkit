@@ -95,7 +95,7 @@ def test_marking_applied_writes_the_connected_log(run_page, job):
         await T.wait(() => T.ls("jobwatch.marks").a.logged);
         return {text: FAKE.files["reference/applications.csv"], backups: Object.keys(FAKE.files).filter(k => k.includes(".bak-")),
                 backup: FAKE.files["reference/applications.csv.bak-" + td.replace(/-/g, "")], toast: T.text("#toastmsg"),
-                count: T.text("#logcount"), td};
+                count: T.text("#logcount"), tab: T.text("#tab-apps-n"), td};
         """,
         before=fake_fs({"toolkit.toml": "", "reference/applications.csv": log}),
     )
@@ -105,6 +105,7 @@ def test_marking_applied_writes_the_connected_log(run_page, job):
     assert got["backup"] == log and len(got["backups"]) == 1
     assert "Added to reference/applications.csv" in got["toast"]
     assert got["count"] == "0"
+    assert got["tab"] == "(2)"  # the tab counts the new row at once
 
 
 def test_undo_restores_the_file(run_page, job):

@@ -85,6 +85,13 @@ def test_sample_documents_render_one_page(tmp_path, name):
     assert "(1 page)" in r.stdout
 
 
+def test_every_sample_init_copies_is_tracked():
+    """A file that only exists on one machine makes `toolkit init` crash on a fresh clone."""
+    needed = ["examples/CLAUDE.local.md", *(str(p.relative_to(ROOT)) for p in EX.rglob("*") if p.is_file())]
+    got = subprocess.run(["git", "ls-files", "--", "examples"], cwd=ROOT, capture_output=True, text=True, check=True)
+    assert set(needed) <= set(got.stdout.splitlines())
+
+
 @pytest.mark.skipif(not (ROOT / "CLAUDE.local.md").exists(), reason="init would create CLAUDE.local.md in the repo")
 def test_init_copies_without_overwriting(tmp_path, capsys):
     home = tmp_path / "home"

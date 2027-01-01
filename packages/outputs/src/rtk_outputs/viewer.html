@@ -2463,12 +2463,14 @@ async function loadLog() {
       if (!headerProblem("applications", text)) {
         const header = recs.length ? recs[0].fields.map(x => x.trim()) : LOG_COLS;
         LOG = {rows: recs.slice(1).map((r, i) => ({...rowObj(header, r.fields), _n: i + 1})), from: "file"};
+        appsMenuOption();
         return LOG;
       }
     }
   } catch (e) { /* fall back to the snapshot */ }
   const d = LOGDATA();
   LOG = d && d.exists ? {rows: d.rows.map(r => ({...r})), from: "snapshot", generated: d.generated} : {rows: [], from: "none"};
+  appsMenuOption();
   return LOG;
 }
 const normCo = s => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ")
@@ -3322,7 +3324,13 @@ function composeFrom(key, from, to) {
       jobs.push(fd === home ? j : {...j, is_new: false});
     }
   }
-  const by = F.by === "posted" ? "by posting date" : "by day found";
+  // Just after midnight, or when a run only turns up older postings, nothing was posted on the day
+  // it ran. The latest day then shows what that run found, not an empty page.
+  let by = F.by === "posted" ? "by posting date" : "by day found";
+  if (F.by === "posted" && !range && !jobs.length && key === latestDay() && ((JOBWATCH[key] || {}).jobs || []).length) {
+    jobs.push(...prepDay(JOBWATCH[key]).jobs);
+    by = "found that day (none posted on it)";
+  }
   const H = home && JOBWATCH[home];
   return {day: key, label: list ? `${dayLabel(key)} · ${by}` : range ? `${shortDay(from)} – ${shortDay(to)} · ${by}` : `${key} · ${by}`, composite: true,
     jobs, runs: H ? H.runs : [], errors: H ? H.errors : [], error_jobs: H ? H.error_jobs || [] : [],

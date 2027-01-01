@@ -50,12 +50,12 @@ PROFILE = PRIVATE / "user" / "reference" / "applicant-profile.toml"
 CONFIG = PRIVATE / "user" / "toolkit.toml"
 
 
-def identifying_strings():
+def identifying_strings(local=LOCAL, profile=PROFILE, config=CONFIG):
     """Strings that identify the user: name, nickname, contact details, employers,
     form location city, file prefix, and anything listed in [privacy]
     never_in_tracked of user/toolkit.toml (e.g. a private plugin's site)."""
     found = set()
-    text = LOCAL.read_text()
+    text = local.read_text()
     m = re.search(r"^- ([^,\n]+), goes by ([^.\n]+)\.", text, re.M)
     if m:
         found.add(m.group(1).strip())  # full name
@@ -69,12 +69,12 @@ def identifying_strings():
             if "linkedin.com/in/" in part:
                 found.add(part.rsplit("/in/", 1)[1].strip("/"))  # LinkedIn handle
     found.update(r.strip() for r in re.findall(r"^\| (?:current|previous|oldest) role \| ([^|]+) \|", text, re.M))
-    if PROFILE.exists():
-        p = tomllib.loads(PROFILE.read_text())
+    if profile.exists():
+        p = tomllib.loads(profile.read_text())
         found.add(p.get("work", {}).get("current_employer", ""))
         found.add(p.get("location", {}).get("form_location", "").split(",")[0])
-    if CONFIG.exists():
-        cfg = tomllib.loads(CONFIG.read_text())
+    if config.exists():
+        cfg = tomllib.loads(config.read_text())
         for prefix in (
             cfg.get("plugins", {}).get("applied", {}).get("file_prefix", ""),
             cfg.get("documents", {}).get("file_prefix", ""),
@@ -83,6 +83,17 @@ def identifying_strings():
                 found.add(prefix)
         found.update(cfg.get("privacy", {}).get("never_in_tracked", []))
     return {s for s in found if len(s) >= 2}
+
+
+def sample_strings():
+    """The same strings as the fictional user's files hold. `toolkit init` copies those in as a start, and
+    until they are edited their made-up names aren't anyone's details."""
+    sample = ROOT / "examples"
+    return identifying_strings(
+        sample / "CLAUDE.local.md",
+        sample / "user" / "reference" / "applicant-profile.toml",
+        sample / "user" / "toolkit.toml",
+    )
 
 
 # Unmodified third-party files whose minified code is full of two-letter names (which
@@ -138,8 +149,11 @@ def tracked_files():
 @pytest.mark.skipif(not LOCAL.exists(), reason="no CLAUDE.local.md (fresh clone): nothing private to look for")
 @pytest.mark.skipif(not shutil.which("git") or not (ROOT / ".git").exists(), reason="needs git")
 def test_no_personal_details_in_tracked_files():
-    needles = identifying_strings()
-    assert len(needles) >= 3, f"couldn't read enough identifying details from {LOCAL.name}"
+    found = identifying_strings()
+    assert len(found) >= 3, f"couldn't read enough identifying details from {LOCAL.name}"
+    needles = found - sample_strings()
+    if not needles:
+        pytest.skip(f"{LOCAL.name} and user/ are still the samples: nothing private to look for")
     pattern = re.compile(
         "|".join(rf"(?<![\w]){re.escape(n)}(?![\w])" for n in sorted(needles, key=len, reverse=True)), re.I
     )
@@ -198,3 +212,18 @@ def test_only_real_picture_data_is_left_out_of_the_scan():
     text = base64.b64encode(b"just text, not a picture").decode()
     got = without_pictures(f'a: "data:image/jpeg;base64,{jpeg}", b: "data:image/jpeg;base64,{text}", c: "name"')
     assert jpeg not in got and text in got and 'c: "name"' in got
+
+
+def test_the_samples_own_names_are_not_taken_for_yours(tmp_path):
+    sample = (ROOT / "examples" / "CLAUDE.local.md").read_text()
+    mine = tmp_path / "CLAUDE.local.md"
+    none = tmp_path / "none.toml"
+    mine.write_text(sample)  # as `toolkit init` leaves it
+    assert sample_strings() and not identifying_strings(mine, none, none) - sample_strings()
+    mine.write_text(sample.replace("Jane Doe, goes by Jane.", "Quilla Vantongeren, goes by QV."))  # partly edited
+    assert identifying_strings(mine, none, none) - sample_strings() == {
+        "Quilla Vantongeren",
+        "Quilla",
+        "Vantongeren",
+        "QV",
+    }

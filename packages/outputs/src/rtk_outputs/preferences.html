@@ -711,7 +711,7 @@ const SECTIONS = [
   {id: "scoring", title: "Scoring", hint: "Points for pay, workplace and fresh postings, and points off for warnings.",
     blocks: [["salary"], ["remote"], ["freshness"], ["warnings"], ["required_section"]]},
   {id: "focus", title: "Role focus", hint: "Which kinds of roles score higher or lower: title bonuses, seniority, industries, and an optional deduction " +
-    "for roles that are mainly backend (0 turns it off). Favouring or avoiding any focus both ways is planned (#17).",
+    "for roles that are mainly backend (0 turns it off). To favor or avoid any other kind of role, add it under role_focus in toolkit.toml.",
     blocks: [["title_bonus"], ["level"], ["industry"], ["backend_focus"]]},
   {id: "sources", title: "Sources", hint: "How much each of this profile's sources asks for per run. Every source keeps its own pacing floor and request cap " +
     "whatever is set here, and follows its site's terms."},
@@ -1443,8 +1443,10 @@ function previewContent() {
     if (!line || /barely named/.test(line)) continue;
     const old = Number((/^\+(\d+)/.exec(line) || [0, 0])[1]);
     const names = [...new Set([...(j.my_skills || []), ...(j.skills || [])])].filter(s => mine.has(String(s).toLowerCase()));
-    const counted = names.filter(s => !common.has(s.toLowerCase())).length;
-    const pts = Math.min(cap, each * counted + cp * (names.length - counted));
+    // one tool however it is written, as the skills scorer counts it (Node and Node.js)
+    const tools = list => new Set(list.map(s => s.toLowerCase().replace(/\.js$/, "").replace(/^postgres$/, "postgresql"))).size;
+    const counted = tools(names.filter(s => !common.has(s.toLowerCase())));
+    const pts = Math.min(cap, each * counted + cp * tools(names.filter(s => common.has(s.toLowerCase()))));
     const to = Math.max(0, Math.min(100, (j.score || 0) - old + pts));
     if (to !== j.score) moves.push({j, from: j.score, to});
   }

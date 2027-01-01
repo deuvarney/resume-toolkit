@@ -4,6 +4,7 @@
 #   - the code doesn't lint, isn't formatted, or doesn't type-check,
 #   - a package README's generated part is stale,
 #   - a fast test fails.
+# FULL_TESTS=1 git commit    runs every test instead, browser and baselines included (10 to 20 minutes)
 # Skip once, if you really must: git commit --no-verify
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -13,5 +14,9 @@ run "lint" uv run --quiet ruff check packages tests
 run "format" uv run --quiet ruff format --check packages tests
 run "types" uv run --quiet mypy
 run "READMEs" uv run --quiet pytest tests/test_readmes.py -q
-run "fast tests" uv run --quiet pytest -m "not baseline and not slow" -q -x
+if [ "${FULL_TESTS:-}" = "1" ]; then
+  run "all tests" uv run --quiet pytest -q
+else
+  run "fast tests" uv run --quiet pytest -m "not baseline and not slow" -q -x
+fi
 echo "pre-commit: all good"

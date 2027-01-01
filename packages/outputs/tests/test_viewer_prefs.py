@@ -408,9 +408,9 @@ def test_the_preview_rescores_stack_points_from_the_cards_skills(prefs, job):
             id="b",
             title="Platform",
             score=50,
-            my_skills=["React"],
-            skills=["React"],
-            score_why=["+6 your stack in the posting: React"],
+            my_skills=["React", "Node", "Node.js"],  # one tool twice: the preview counts it once
+            skills=["React", "Node", "Node.js"],
+            score_why=["+12 your stack in the posting: React, Node"],
         ),
         job(id="c", title="Prose", score=55, score_why=["+24 stack barely named (neutral; 1 tools named)"]),
     ]

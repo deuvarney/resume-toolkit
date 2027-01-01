@@ -255,7 +255,8 @@ def save_answer(paths: Paths, asked: dict[str, Any]) -> dict[str, Any]:
     name = bank_file(question)[1]
     if name is None:
         raise Refused("this one is yours to answer on the form itself; it isn't saved")
-    text = str(asked.get("answer") or "").replace("\r\n", "\n").strip()
+    # a lone "\r" is a new line once the file is read back, so it has to be checked as one
+    text = str(asked.get("answer") or "").replace("\r\n", "\n").replace("\r", "\n").strip()
     if not text or len(text) > MAX_ANSWER or RESERVED.search(text):
         raise Refused("write a plain answer: no headings or lines such as 'Status:', up to 4000 characters")
 

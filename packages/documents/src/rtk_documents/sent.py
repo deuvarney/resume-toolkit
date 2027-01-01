@@ -24,7 +24,11 @@ def marks(home: Path) -> dict[str, str]:
 
 def _key(home: Path, path: Path) -> str:
     resolved, root = path.resolve(), home.resolve()
-    return resolved.relative_to(root).as_posix() if resolved.is_relative_to(root) else ""
+    if resolved.is_relative_to(root):
+        return resolved.relative_to(root).as_posix()
+    # a folder of the home that is a link to somewhere else: the document is still the home's, under its own name
+    named, top = Path(os.path.normpath(path.absolute())), Path(os.path.normpath(home.absolute()))
+    return named.relative_to(top).as_posix() if named.is_relative_to(top) else ""
 
 
 def marked(home: Path, path: Path) -> str:

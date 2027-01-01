@@ -116,7 +116,7 @@ class Server(ThreadingHTTPServer):
     def documents(self) -> list[dict[str, Any]]:
         logged = self.logged()
         out = [
-            documents.describe(self.paths, txt.resolve(), logged)
+            documents.describe(self.paths, txt, logged)
             for folder in (self.paths.base, self.paths.tailored)
             if folder.is_dir()
             for txt in folder.rglob("*.txt")
@@ -149,9 +149,9 @@ class Server(ThreadingHTTPServer):
         except OSError:
             errors = []
         try:
-            waiting = json.loads((self.paths.jobs / "retry.json").read_text())
+            waiting = json.loads((self.paths.jobs / "retry.json").read_text())["jobs"]
             retry = [{k: str(v.get(k, "")) for k in ("source", "error", "attempts")} for v in waiting.values()]
-        except (OSError, ValueError, AttributeError):
+        except (OSError, ValueError, AttributeError, KeyError, TypeError):
             retry = []
         return {"errors": errors, "retry": retry}
 

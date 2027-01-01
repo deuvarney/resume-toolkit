@@ -214,9 +214,11 @@ public: no personal details, private source names, or copied posting text.
 Every change to `packages/` adds a changelog fragment, `changes/<issue-or-slug>.md`
 (see `changes/README.md`), never an edit to `CHANGELOG.md` itself.
 
-`make check` (lint, format, types, READMEs, all tests; about 30 s) before and after any
-code or config change; `make fix` formats and auto-fixes. The pre-commit hook
-(`make hooks`, already on here) runs the privacy guard, lint, types, READMEs and the
+`make check` (lint, format, types, READMEs, all tests; 10 to 20 minutes) before and after any
+code or config change; `make fix` formats and auto-fixes. Each feature has a testing guide in
+`docs/testing/` (index: `docs/new-version-testing.md`) and a description in `docs/features/` (index:
+`docs/using-the-pages.md`): a feature change updates both in the same change. The pre-commit hook
+(`make hooks`, already on here; `FULL_TESTS=1 git commit` runs every test) runs the privacy guard, lint, types, READMEs and the
 fast tests on every commit; never bypass it with `--no-verify` unless the user says so.
 
 - **Package tests** (`packages/*/tests/`, tracked): each package tested on its own
