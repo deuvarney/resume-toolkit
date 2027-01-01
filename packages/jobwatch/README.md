@@ -18,7 +18,7 @@ Run it with `scripts/jobwatch.sh` (same as `uv run jobwatch`); `--help` lists th
 
 ## Reference
 
-- **Distribution:** `rtk-jobwatch` 0.0.2 · import `rtk_jobwatch` · Python >=3.11
+- **Distribution:** `rtk-jobwatch` 0.0.3 · import `rtk_jobwatch` · Python >=3.11
 - **Depends on:** `rtk-core`
 - **Tests:** `uv run pytest packages/jobwatch`
 

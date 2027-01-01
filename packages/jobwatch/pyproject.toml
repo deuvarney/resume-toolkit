@@ -1,6 +1,6 @@
 [project]
 name = "rtk-jobwatch"
-version = "0.0.2"
+version = "0.0.3"
 description = "The job watcher engine: runs a profile's sources, checks, scorers and outputs."
 readme = "README.md"
 requires-python = ">=3.11"

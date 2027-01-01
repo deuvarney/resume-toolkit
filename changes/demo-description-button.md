@@ -1,1 +1,0 @@
-- **Description button** (demo site): a job card's description toggle is now its own labeled button beside Prepare and Note, no longer the first item of the More menu. The `d` shortcut is unchanged.

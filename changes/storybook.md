@@ -1,1 +1,0 @@
-- **Storybook**: the controls, shared styles and page layouts on their own (`storybook/`). The demo site publishes it and links to it from the page footer.

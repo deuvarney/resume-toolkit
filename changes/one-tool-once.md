@@ -1,1 +1,0 @@
-- **Scoring**: one tool written two ways ("Node" and "Node.js", "Postgres" and "PostgreSQL") counts once, so a single mention no longer earns points twice.

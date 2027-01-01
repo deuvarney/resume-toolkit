@@ -1,1 +1,0 @@
-- Local server: a document editor with live preview, lengths and checks; Prepare reads a job's application form; run the watcher from the results page; the config is checked after saving Profiles; run problems, log tidying, catalog growth and first-time setup on the Toolkit tab.

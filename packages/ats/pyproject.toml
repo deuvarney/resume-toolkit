@@ -1,6 +1,6 @@
 [project]
 name = "rtk-ats"
-version = "0.0.2"
+version = "0.0.3"
 description = "Clients for public job-board feeds: Greenhouse, Ashby, Lever."
 readme = "README.md"
 requires-python = ">=3.11"

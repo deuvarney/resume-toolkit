@@ -1,6 +1,6 @@
 [project]
 name = "rtk-source-boards"
-version = "0.0.2"
+version = "0.0.3"
 description = "Job source: company job boards on Greenhouse, Ashby and Lever (public feeds)."
 readme = "README.md"
 requires-python = ">=3.11"

@@ -1,1 +1,0 @@
-- Demo: a Documents page, the local server's editor on sample documents with a simplified preview and checks.

@@ -20,7 +20,7 @@ uv run resume-rules use tailored/Acme/Resume_Acme.txt default/senior-two-page
 
 ## Reference
 
-- **Distribution:** `rtk-rules-default` 0.0.2 · import `rtk_rules_default` · Python >=3.11
+- **Distribution:** `rtk-rules-default` 0.0.3 · import `rtk_rules_default` · Python >=3.11
 - **Depends on:** `rtk-core`
 - **Tests:** `uv run pytest packages/rules-default`
 

@@ -1,3 +1,0 @@
-- **Editor** (#141, #144): asks before dropping unsaved rule, layout or design changes; the page preview rescales with the window.
-- **Dropdowns** (#145): the results and Profiles pages use the toolkit's own, like the editor. `controls.js` moved to `rtk-outputs` and is written next to the pages.
-- Tests compare the demo's preview with the real format's markup (#142), and the fits-on-one-page readout with rendered PDFs (#143).

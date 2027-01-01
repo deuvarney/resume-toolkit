@@ -1,1 +1,0 @@
-- **Ratings and layoff notices** added on the results page are written to their file at once when it is connected (as marking a job Applied already does), with Undo; unconnected, they still wait in To save. So does a re-application added with "Add anyway". With the local server the To save button only appears if something could not be written.

@@ -1,1 +1,0 @@
-- **Posting tab**: a base document, or a company with no saved posting, can be checked against a recent saved job;\n  a loading spinner and clearer empty and result states. In the demo it works with the listed jobs.\n

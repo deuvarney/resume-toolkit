@@ -4,7 +4,7 @@ Four things carry a version. Each answers a different question.
 
 | What | Where | Question it answers | Today |
 |---|---|---|---|
-| **Package version** | every `packages/*/pyproject.toml`, `rtk_core.__version__` | which code is this? | `0.0.1`, all packages together |
+| **Package version** | every `packages/*/pyproject.toml`, `rtk_core.__version__` | which code is this? | `0.0.3`, all packages together |
 | **Plugin API** | `rtk_core.PLUGIN_API`; each plugin's `api = N` | will this plugin work with this core? | `1` |
 | **Config version** | `config_version` in `user/toolkit.toml`; `rtk_core.CONFIG_VERSION` | can this code read my config? | `1` |
 | **Python** | `requires-python` in each `pyproject.toml` | which interpreters are supported? | `>=3.11` (3.12 tested) |

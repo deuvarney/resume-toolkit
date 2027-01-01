@@ -16,7 +16,7 @@ source, `workplace` and `max_jobs` by the engine.
 
 ## Reference
 
-- **Distribution:** `rtk-source-remotive` 0.0.2 · import `rtk_source_remotive` · Python >=3.11
+- **Distribution:** `rtk-source-remotive` 0.0.3 · import `rtk_source_remotive` · Python >=3.11
 - **Depends on:** `rtk-core`, `rtk-source-kit`
 - **Tests:** `uv run pytest packages/source-remotive`
 

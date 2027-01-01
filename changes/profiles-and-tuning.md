@@ -1,1 +1,0 @@
-- **Preferences page renamed "Profiles" and scoring groups collapsed**: the page's visible name (title, heading and tab on the results and settings pages) is now "Profiles" (the file is still `preferences.html`). Each scoring group is a collapsed card whose summary shows "All defaults" or the values you set, with Expand all / Collapse all; searching opens the groups that match.

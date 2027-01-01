@@ -1,1 +1,0 @@
-- **Edit profile**: a choice's explanation wraps inside the dialog instead of running off the screen.

@@ -1,1 +1,0 @@
-- **Running the job watcher from the server** (#158): the results page moves to today and fills in as the run goes, with a progress bar and cards sliding in. The Run button spins while a run is going and reopens the log; the dialog shows no form until it ends, so a second run can't be started.

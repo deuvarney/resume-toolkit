@@ -1,2 +1,0 @@
-- **Tighter job cards**: score and salary share a line, status chips sit with location and dates, and rows are closer together.
-- **Storybook** shows the results page in each state (cards, edit mode, the dialogs, description highlights, What's new), with made-up jobs.

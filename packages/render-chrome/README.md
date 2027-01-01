@@ -9,7 +9,7 @@ is `[plugins.pdf] chrome`.
 
 ## Reference
 
-- **Distribution:** `rtk-render-chrome` 0.0.2 · import `rtk_render_chrome` · Python >=3.11
+- **Distribution:** `rtk-render-chrome` 0.0.3 · import `rtk_render_chrome` · Python >=3.11
 - **Depends on:** `rtk-core`
 - **Tests:** `uv run pytest packages/render-chrome`
 

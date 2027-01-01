@@ -1,1 +1,0 @@
-- **Demo tour**: the curtain covers the whole page however far you scroll, and the tour card stays on screen.

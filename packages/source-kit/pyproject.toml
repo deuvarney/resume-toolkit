@@ -1,6 +1,6 @@
 [project]
 name = "rtk-source-kit"
-version = "0.0.2"
+version = "0.0.3"
 description = "Building blocks for job sources: polite HTTP, the shared job and description format, a base for feed sources."
 readme = "README.md"
 requires-python = ">=3.11"

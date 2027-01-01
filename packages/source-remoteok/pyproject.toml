@@ -1,6 +1,6 @@
 [project]
 name = "rtk-source-remoteok"
-version = "0.0.2"
+version = "0.0.3"
 description = "Job source: Remote OK remote jobs through its public API."
 readme = "README.md"
 requires-python = ">=3.11"
