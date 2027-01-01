@@ -9,7 +9,7 @@ help:  ## list the commands
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
 
 walkthrough:  ## visual check: do the testing guide's steps in real Chrome, screenshot each (opt-in)
-	node --experimental-websocket scripts/walkthrough/run.mjs
+	node --experimental-websocket scripts/walkthrough/run.mjs $(ARGS)
 
 serve:  ## the pages with your files connected, on this machine (toolkit-server)
 	$(UV) toolkit-server

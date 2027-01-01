@@ -1,5 +1,6 @@
-// The walkthrough's steps, in the order they run (later ones build on what earlier ones saved). Each id is
-// "<guide>#<n>", the guide's nth step in docs/testing/ (counted across its tables); "extra" steps click around beyond the guides.
+// The walkthrough's steps. Each starts from the same fresh home folder and sets up what it needs: none may rely on
+// another having run. Each id is "<guide>#<n>", the guide's nth step in docs/testing/ (counted across its tables);
+// "extra" steps click around beyond the guides.
 
 const card = n => `#main .card[data-id="walkthrough:${n}"]`;
 const dialog = "dialog[open]";
@@ -17,10 +18,28 @@ const prepare = async (p, tab) => {
   await p.until("document.querySelector('.rtk-tabs, #prepbody, dialog[open] [role=tab]')", "the Prepare dialog");
   if (tab) await p.click({text: tab, in: dialog});
 };
+const addSkill = async p => {
+  await prefs(p, "skills");
+  await p.type("#main input[placeholder='Add a skill…']", "Svelte");
+  await p.click({text: /^＋ ?Add$/, in: "#main"});
+  await p.expect("document.querySelector('#review') && document.querySelector('#review').getClientRects().length", "Review & save");
+};
+const review = async p => {
+  await addSkill(p);
+  await p.click("#review");
+  await p.expect("/Svelte/.test(document.querySelector('#savedlg[open]').innerText)", "Svelte in the review");
+};
 const editor = async (p, tab) => {
   await p.go("editor.html?path=base/Resume_Base.txt");
   await p.until("document.querySelector('#text').value.length > 100", "the document text");
   if (tab) await p.click(`#t-${tab}`);
+};
+
+const generate = async p => {
+  await editor(p);
+  await p.click("#render");
+  await p.until("/Generate PDF finished/.test(document.body.innerText)", "the status", 40000);
+  await sleep(1500);
 };
 
 export const STEPS = [
@@ -152,18 +171,13 @@ export const STEPS = [
   // ---- profiles page
   ...["skills", "unwanted", "scoring", "focus", "sources", "tracking", "advanced"].map(s =>
     [`profiles#1-${s}`, `Profiles: ${s}`, async p => { await prefs(p, s); await p.expect("document.querySelector('#main').innerText.length > 100", "settings"); }]),
-  ["profiles#2", "Adding a skill brings up Review & save", async p => {
-    await prefs(p, "skills");
-    await p.type("#main input[placeholder='Add a skill…']", "Svelte");
-    await p.click({text: /^＋ ?Add$/, in: "#main"});
-    await p.expect("document.querySelector('#review') && document.querySelector('#review').getClientRects().length", "Review & save");
-  }],
+  ["profiles#2", "Adding a skill brings up Review & save", addSkill],
   ["profiles#3", "The review shows the change before writing", async p => {
-    await p.click("#review");
-    await p.expect("/Svelte/.test(document.querySelector('#savedlg[open]').innerText)", "Svelte in the review");
+    await review(p);
     p.check(!/Svelte/.test(p.file("toolkit.toml")), "it was written before saving");
   }],
   ["profiles#4", "Save writes it", async p => {
+    await review(p);
     await p.click("#save");
     await p.expect("document.querySelector('#toast') && /Saved|Undo/.test(document.body.innerText)", "a saved message");
     p.check(/Svelte/.test(p.file("toolkit.toml")), "Svelte is not in toolkit.toml");
@@ -279,14 +293,11 @@ export const STEPS = [
     await p.expect("document.querySelector('#posting, #postingpick').getClientRects().length", "posting");
   }],
   ["documents#13", "Generate PDF", async p => {
-    await editor(p);
-    await p.click("#render");
-    await p.until("/Generate PDF finished/.test(document.body.innerText)", "the status", 40000);
-    await sleep(1500);
+    await generate(p);
     p.check(p.exists("base/Resume_Base.pdf"), "no PDF was written");
   }],
   ["documents#14", "Mark as sent locks the document", async p => {
-    await editor(p);
+    await generate(p);  // only a document with a PDF can have been sent
     await p.click("#mark");
     await p.expect("/Marked as sent/.test(document.body.innerText)", "the mark");
     await p.expect("document.querySelector('#text').readOnly || document.querySelector('#text').disabled", "the text locked");
@@ -345,12 +356,12 @@ export const STEPS = [
 
   // ---- command line steps nothing else runs
   ["job-watcher#1", "jobwatch --profiles", async p => {
-    const r = p.cli("jobwatch", "--profiles");
+    const r = await p.cli("jobwatch", "--profiles");
     p.check(r.code === 0 && /walkthrough/.test(r.out), r.out.slice(-300));
   }],
   ["setup#7", "help texts", async p => {
     for (const c of ["eligibility", "resume-render"]) {
-      const r = p.cli(c, "--help");
+      const r = await p.cli(c, "--help");
       p.check(r.code === 0 && !/Traceback/.test(r.out), `${c}: ${r.out.slice(-300)}`);
     }
   }],
@@ -359,7 +370,7 @@ export const STEPS = [
     const at = text.indexOf("➢");
     const long = text.slice(0, at) + "➢ Shipped another thing that takes up a whole line of the printed page for the reader.\n".repeat(40) + text.slice(at);
     (await import("node:fs")).writeFileSync(`${p.home}/base/Spill.txt`, long);
-    const r = p.cli("resume-render", `${p.home}/base/Spill.txt`);
+    const r = await p.cli("resume-render", `${p.home}/base/Spill.txt`);
     p.check(r.code === 2, `exit ${r.code}`);
   }],
 ];

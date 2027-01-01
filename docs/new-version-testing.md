@@ -73,8 +73,9 @@ Rules for writing them:
 ## Visual walkthrough (opt-in)
 
 ```
-make walkthrough                                                    # every step; several minutes
+make walkthrough                                                    # every step; about a minute on 4 cores
 node --experimental-websocket scripts/walkthrough/run.mjs --only prepare,results#2   # some of them
+make walkthrough ARGS="--jobs 1"                                   # one at a time
 ```
 
 It does the browser steps of the guides on a throwaway home folder with made-up jobs, using real mouse and keyboard
@@ -83,6 +84,10 @@ events, so a button covered by something else fails. It screenshots each step, r
 `results#6` is the sixth step of [testing/results.md](testing/results.md), counted across its tables. **Look through
 the screenshots:** a step can pass and still look wrong. It does not cover the demo, a page opened from disk, or
 Chrome's file pickers.
+
+**Every step stands alone.** It starts from a fresh copy of the home folder with the browser's storage cleared, and
+sets up what it needs, so it passes by itself and in any order (`--shuffle 7` runs a shuffled one). Up to 5 run at once,
+or as many as the machine has cores if that's fewer.
 
 Needs Node 20.10 or later.
 
